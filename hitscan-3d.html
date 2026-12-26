@@ -23924,12 +23924,17 @@ class AimTrainerGame {
  *   POST /api/scores        a signed score from a signed-in player: saved when the
  *                           signature matches, dropped when not
  *   POST /api/xp            a signed-in player's XP from one round, added to their lifetime XP
+ *   POST /api/inventory     a signed-in player's device reports its coins and items, and collects
+ *                           the changes the admin has queued for that player
  *   GET  /api/health        {"ok":true}
+ *   /api/admin/...          the game's Admin panel (see THE ADMIN PANEL below)
  *
  * SETTINGS (environment variables)
  *   PORT                    default 8787
  *   HOST                    default 0.0.0.0
  *   LEADERBOARD_PASSPHRASE  the signing secret; set your own
+ *   ADMIN_KEY               the Admin panel's key, 12 or more letters or digits. Without it the
+ *                           server makes a new random key at every start and prints it
  *   DATABASE_FILE           default leaderboard.db next to this file
  *   PUBLIC_URL              the game's public address, for the share card's QR code
  *   GAME_FILE               the game page to serve (default: see above)
@@ -23948,7 +23953,11 @@ class AimTrainerGame {
  * the golden crown. Sessions: the SHA-256 of each signed-in session token
  * (never the token). XpLog: the rounds whose XP was added, so a retried
  * post never counts twice. Level boards rank players by their best run:
- * higher score, then higher accuracy, then the earlier run.
+ * higher score, then higher accuracy, then the earlier run. For the Admin
+ * panel: Users also keeps the highest level an admin opened for a player;
+ * Inventory holds the coins and items each player's device last reported;
+ * Gifts holds the admin's changes to coins and items until the player's
+ * device collects them; AdminLog lists what the admin changed.
  *
  * THE JOURNEY. Every account starts with Level 1. A standard round that
  * reaches a level's target beats it and opens the next level; beating
@@ -23965,6 +23974,23 @@ class AimTrainerGame {
  * Be aware: the browser must know the passphrase to sign, so anyone with
  * developer tools can read it and sign a made-up score. This stops casual
  * tampering, not a determined cheater.
+ *
+ * THE ADMIN PANEL. The game's menu and sign-in screen have an Admin link.
+ * Played from this server, it asks for the admin key (printed when the
+ * server starts, or ADMIN_KEY) and then manages the accounts kept here:
+ *   POST /api/admin/login    {key}: an admin token, good for 30 idle minutes
+ *   POST /api/admin/logout
+ *   GET  /api/admin/overview totals for the panel's header
+ *   GET  /api/admin/players  ?search=&sort=name|xp|coins|newest|active&offset=&limit=
+ *   GET  /api/admin/player   ?id=USR-...: one player in full
+ *   POST /api/admin/player   {id, action}: one change to a player (see applyAdminAction)
+ *   POST /api/admin/everyone {coins}: a gift of coins for every player
+ *   GET  /api/admin/log      what the admin changed, newest first
+ *   POST /api/admin/log/clear
+ * Every route but login needs "Authorization: Bearer <admin token>". XP, the
+ * crown, levels, runs, names, passwords and sessions change here at once.
+ * Coins and items live on each player's own device, so those changes wait
+ * in the Gifts table until that device next calls POST /api/inventory.
  *
  * PUTTING IT ONLINE. Any host that runs a Node.js 22.13+ process and keeps
  * files between restarts will do: upload this file and the game page, set
@@ -23990,6 +24016,7 @@ const SETTINGS = Object.freeze({
   port: Number(process.env.PORT) || 8787,
   host: process.env.HOST || '0.0.0.0',
   passphrase: process.env.LEADERBOARD_PASSPHRASE || DEFAULT_PASSPHRASE,
+  adminKey: resolveAdminKey(),
   databaseFile: process.env.DATABASE_FILE || path.join(__dirname, 'leaderboard.db'),
   publicUrl: /^https?:\/\//.test(process.env.PUBLIC_URL || '') ? process.env.PUBLIC_URL : null,
   gameFile: findGameFile(),
@@ -24014,6 +24041,22 @@ const LIMITS = Object.freeze({
   registrationsPerAddress: 40
 });
 
+// The Admin panel: sign-in tries per address per minute, how long an idle admin stays signed in,
+// page sizes for the player list, and ceilings for what an admin can set. A player's menu reports
+// its coins and asks for gifts every 20 seconds (a class may share one address).
+const ADMIN = Object.freeze({
+  loginsPerAddress: 5,
+  idleMinutes: 30,
+  pageSize: 50,
+  maxPageSize: 200,
+  logSize: 300,
+  runsShown: 300,
+  pendingGiftsPerPlayer: 20,
+  syncsPerAddress: 400,
+  maxCoins: 999999999,
+  maxXp: 1000000000000
+});
+
 const LEVEL_KEYS = ['SUPER_EASY', 'EASY', 'NORMAL', 'HARD', 'INSANE', 'DEMON_GOD', 'ULTRA_DEMON'];
 
 // Base points of one hit per level, as in the game.
@@ -24035,6 +24078,11 @@ const RECORD_ID_PATTERN = /^[A-Za-z0-9-]{4,48}$/;
 const ACCURACY_PATTERN = /^(?:100\.00|\d{1,2}\.\d{2})$/;
 const SIGNATURE_PATTERN = /^[0-9a-f]{64}$/;
 const TOKEN_PATTERN = /^[0-9a-f]{64}$/;
+const USER_ID_PATTERN = /^USR-[a-z0-9]{8,32}$/;
+const GIFT_ID_PATTERN = /^GFT-[a-z0-9-]{6,40}$/;
+// The names of the Armory's finishes and sound packs, such as "Royal Gold" or "Retro 16-Bit".
+const ITEM_NAME_PATTERN = /^[A-Za-z0-9][A-Za-z0-9 '.-]{0,39}$/;
+const ITEM_ID_PATTERN = /^[A-Z0-9_]{1,24}$/;
 
 // The column types read the same way in MySQL or PostgreSQL if the board ever moves there.
 const SCHEMA_SQL = [
@@ -24066,7 +24114,8 @@ const SCHEMA_SQL = [
   '  password_salt VARCHAR(32)  NOT NULL,',
   '  created_at    TIMESTAMP    NOT NULL,',
   '  xp            INTEGER      NOT NULL DEFAULT 0,', // lifetime XP
-  '  crown         TINYINT      NOT NULL DEFAULT 0',  // 1 once Level 7 is beaten
+  '  crown         TINYINT      NOT NULL DEFAULT 0,', // 1 once Level 7 is beaten
+  '  level_grant   TINYINT      NOT NULL DEFAULT 0',  // the highest level (0 to 6) the admin has opened for them
   ');',
   'CREATE INDEX IF NOT EXISTS users_xp ON Users (xp DESC, created_at, id);',
   'CREATE TABLE IF NOT EXISTS XpLog (',
@@ -24080,6 +24129,35 @@ const SCHEMA_SQL = [
   '  user_id    VARCHAR(40) NOT NULL,',
   '  created_at TIMESTAMP   NOT NULL,',
   '  expires_at TIMESTAMP   NOT NULL',
+  ');',
+  'CREATE INDEX IF NOT EXISTS sessions_player ON Sessions (user_id);',
+  // Coins and items live on each player's device. The device reports them here so the admin can see them.
+  'CREATE TABLE IF NOT EXISTS Inventory (',
+  '  user_id        VARCHAR(40) PRIMARY KEY,',
+  '  wallet         INTEGER     NOT NULL,',         // coins to spend
+  '  lifetime_coins INTEGER     NOT NULL,',
+  '  rounds_banked  INTEGER     NOT NULL,',
+  '  purchased      TEXT        NOT NULL,',         // JSON list of item names
+  '  equipped       TEXT        NOT NULL,',         // JSON {weaponSkin, soundPack}
+  '  reported_at    TIMESTAMP   NOT NULL',
+  ');',
+  // Changes the admin has queued for a player's coins and items, until that player's device collects them.
+  'CREATE TABLE IF NOT EXISTS Gifts (',
+  '  id         VARCHAR(48)  PRIMARY KEY,',         // e.g. GFT-mh2k1x9a-4f0c21aa
+  '  user_id    VARCHAR(40)  NOT NULL,',
+  '  payload    TEXT         NOT NULL,',            // JSON {coins: {mode, amount}, give: [names], take: [names], reset}
+  '  summary    VARCHAR(200) NOT NULL,',            // the same in words, e.g. "+5,000 coins"
+  '  created_at TIMESTAMP    NOT NULL',
+  ');',
+  'CREATE INDEX IF NOT EXISTS gifts_player ON Gifts (user_id, created_at);',
+  // What the admin changed, newest last (SQLite numbers the rows; elsewhere use an auto-increment key).
+  'CREATE TABLE IF NOT EXISTS AdminLog (',
+  '  id       INTEGER      PRIMARY KEY AUTOINCREMENT,',
+  '  at       TIMESTAMP    NOT NULL,',
+  '  user_id  VARCHAR(40),',
+  '  username VARCHAR(12),',
+  '  action   VARCHAR(24)  NOT NULL,',
+  '  detail   VARCHAR(300) NOT NULL',
   ');'
 ].join('\n');
 
@@ -24107,6 +24185,30 @@ function findGameFile() {
   return null;
 }
 
+/** Admin keys compare without case, spaces or dashes ("k7pm 2xq9" is "K7PM-2XQ9"). */
+function normalizeAdminKey(text) {
+  return typeof text === 'string' ? text.toUpperCase().replace(/[^A-Z0-9]/g, '') : '';
+}
+
+/**
+ * The key the game's Admin panel asks for: ADMIN_KEY when it is set (12 or
+ * more letters or digits), otherwise a new random key for every start,
+ * printed when the server starts and kept nowhere else.
+ */
+function resolveAdminKey() {
+  const fromEnvironment = normalizeAdminKey(process.env.ADMIN_KEY);
+  if (fromEnvironment.length >= 12) {
+    return { key: fromEnvironment, isGenerated: false };
+  }
+  if (process.env.ADMIN_KEY) {
+    console.warn('[hitscan] ADMIN_KEY is too short (it needs 12 or more letters or digits); using a random admin key instead');
+  }
+  // No 0 or O and no 1 or I, so the key reads the same on any screen.
+  const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  const key = Array.from(crypto.randomBytes(16), (byte) => alphabet[byte % alphabet.length]).join('');
+  return { key: key, isGenerated: true };
+}
+
 /* ---------------------------------------------------------------------------
    Database
    --------------------------------------------------------------------------- */
@@ -24129,6 +24231,10 @@ if (isFourLevelBoard) {
 const savedUserColumns = columnsOf('Users');
 if (savedUserColumns.length > 0 && savedUserColumns.indexOf('xp') === -1) {
   database.exec('ALTER TABLE Users ADD COLUMN xp INTEGER NOT NULL DEFAULT 0; ALTER TABLE Users ADD COLUMN crown TINYINT NOT NULL DEFAULT 0;');
+}
+// Accounts saved before the Admin panel gain the column for the levels an admin opens.
+if (savedUserColumns.length > 0 && savedUserColumns.indexOf('level_grant') === -1) {
+  database.exec('ALTER TABLE Users ADD COLUMN level_grant TINYINT NOT NULL DEFAULT 0;');
 }
 database.exec(SCHEMA_SQL);
 if (isFourLevelBoard) {
@@ -24185,7 +24291,69 @@ const statements = {
   insertSession: database.prepare('INSERT INTO Sessions (token_hash, user_id, created_at, expires_at) VALUES (?, ?, ?, ?)'),
   findSession: database.prepare('SELECT * FROM Sessions WHERE token_hash = ?'),
   deleteSession: database.prepare('DELETE FROM Sessions WHERE token_hash = ?'),
-  deleteExpiredSessions: database.prepare('DELETE FROM Sessions WHERE expires_at < ?')
+  deleteExpiredSessions: database.prepare('DELETE FROM Sessions WHERE expires_at < ?'),
+  // A player's device reports its coins and items, and collects the admin's gifts.
+  findInventory: database.prepare('SELECT * FROM Inventory WHERE user_id = ?'),
+  saveInventory: database.prepare(
+    'INSERT INTO Inventory (user_id, wallet, lifetime_coins, rounds_banked, purchased, equipped, reported_at) VALUES (?, ?, ?, ?, ?, ?, ?) '
+    + 'ON CONFLICT(user_id) DO UPDATE SET wallet = excluded.wallet, lifetime_coins = excluded.lifetime_coins, '
+    + 'rounds_banked = excluded.rounds_banked, purchased = excluded.purchased, equipped = excluded.equipped, reported_at = excluded.reported_at'
+  ),
+  giftsOf: database.prepare('SELECT id, payload, summary, created_at FROM Gifts WHERE user_id = ? ORDER BY created_at ASC, rowid ASC'),
+  countGiftsOf: database.prepare('SELECT COUNT(*) AS total FROM Gifts WHERE user_id = ?'),
+  giftCounts: database.prepare('SELECT u.id, (SELECT COUNT(*) FROM Gifts g WHERE g.user_id = u.id) AS gifts FROM Users u'),
+  findGiftOf: database.prepare('SELECT * FROM Gifts WHERE id = ? AND user_id = ?'),
+  insertGift: database.prepare('INSERT INTO Gifts (id, user_id, payload, summary, created_at) VALUES (?, ?, ?, ?, ?)'),
+  deleteGiftOf: database.prepare('DELETE FROM Gifts WHERE id = ? AND user_id = ?'),
+  // The Admin panel.
+  countUsers: database.prepare('SELECT COUNT(*) AS total FROM Users'),
+  countRuns: database.prepare('SELECT COUNT(*) AS total FROM Leaderboard'),
+  sumXp: database.prepare('SELECT COALESCE(SUM(xp), 0) AS total FROM Users'),
+  countGifts: database.prepare('SELECT COUNT(*) AS total FROM Gifts'),
+  sumWallets: database.prepare('SELECT COALESCE(SUM(wallet), 0) AS total FROM Inventory WHERE user_id IN (SELECT id FROM Users)'),
+  countMatchingUsers: database.prepare("SELECT COUNT(*) AS total FROM Users WHERE username_key LIKE ? ESCAPE '\\'"),
+  runsOf: database.prepare(
+    'SELECT id, difficulty, score, accuracy, max_streak, duration_seconds, finished_at FROM Leaderboard '
+    + 'WHERE user_id = ? ORDER BY difficulty ASC, ' + RANKING_ORDER + ' LIMIT ?'
+  ),
+  countRunsOf: database.prepare('SELECT COUNT(*) AS total, MAX(finished_at) AS latest FROM Leaderboard WHERE user_id = ?'),
+  findRunOf: database.prepare('SELECT * FROM Leaderboard WHERE id = ? AND user_id = ?'),
+  deleteRunOf: database.prepare('DELETE FROM Leaderboard WHERE id = ? AND user_id = ?'),
+  deleteRunsOf: database.prepare('DELETE FROM Leaderboard WHERE user_id = ?'),
+  deleteLevelRunsOf: database.prepare('DELETE FROM Leaderboard WHERE user_id = ? AND difficulty = ?'),
+  sessionsOf: database.prepare('SELECT COUNT(*) AS total, MAX(created_at) AS latest FROM Sessions WHERE user_id = ? AND expires_at >= ?'),
+  deleteSessionsOf: database.prepare('DELETE FROM Sessions WHERE user_id = ?'),
+  lastXpOf: database.prepare('SELECT MAX(created_at) AS latest FROM XpLog WHERE user_id = ?'),
+  deleteXpLogOf: database.prepare('DELETE FROM XpLog WHERE user_id = ?'),
+  setXp: database.prepare('UPDATE Users SET xp = ? WHERE id = ?'),
+  setCrownTo: database.prepare('UPDATE Users SET crown = ? WHERE id = ?'),
+  setLevelGrant: database.prepare('UPDATE Users SET level_grant = ? WHERE id = ?'),
+  renameUser: database.prepare('UPDATE Users SET username = ?, username_key = ? WHERE id = ?'),
+  renameRunsOf: database.prepare('UPDATE Leaderboard SET callsign = ? WHERE user_id = ?'),
+  setPassword: database.prepare('UPDATE Users SET password_hash = ?, password_salt = ? WHERE id = ?'),
+  deleteUser: database.prepare('DELETE FROM Users WHERE id = ?'),
+  deleteInventoryOf: database.prepare('DELETE FROM Inventory WHERE user_id = ?'),
+  deleteGiftsOf: database.prepare('DELETE FROM Gifts WHERE user_id = ?'),
+  insertLog: database.prepare('INSERT INTO AdminLog (at, user_id, username, action, detail) VALUES (?, ?, ?, ?, ?)'),
+  recentLog: database.prepare('SELECT id, at, username, action, detail FROM AdminLog ORDER BY id DESC LIMIT ?'),
+  trimLog: database.prepare('DELETE FROM AdminLog WHERE id <= (SELECT MAX(id) FROM AdminLog) - ?'),
+  clearLog: database.prepare('DELETE FROM AdminLog')
+};
+
+// The Admin panel's player list: one row per account with what the list shows, in the order asked for.
+const ADMIN_PLAYER_ROWS = 'SELECT u.id, u.username, u.created_at, u.xp, u.crown, u.level_grant, '
+  + '(SELECT COUNT(*) FROM Leaderboard l WHERE l.user_id = u.id) AS runs, '
+  + '(SELECT MAX(l.finished_at) FROM Leaderboard l WHERE l.user_id = u.id) AS last_run_at, '
+  + '(SELECT i.wallet FROM Inventory i WHERE i.user_id = u.id) AS wallet, '
+  + '(SELECT i.reported_at FROM Inventory i WHERE i.user_id = u.id) AS seen_at, '
+  + '(SELECT COUNT(*) FROM Gifts g WHERE g.user_id = u.id) AS gifts '
+  + "FROM Users u WHERE u.username_key LIKE ? ESCAPE '\\' ORDER BY ";
+const adminPlayerLists = {
+  name: database.prepare(ADMIN_PLAYER_ROWS + 'u.username_key ASC LIMIT ? OFFSET ?'),
+  xp: database.prepare(ADMIN_PLAYER_ROWS + 'u.xp DESC, u.username_key ASC LIMIT ? OFFSET ?'),
+  coins: database.prepare(ADMIN_PLAYER_ROWS + 'wallet IS NULL, wallet DESC, u.username_key ASC LIMIT ? OFFSET ?'),
+  newest: database.prepare(ADMIN_PLAYER_ROWS + 'u.created_at DESC, u.id ASC LIMIT ? OFFSET ?'),
+  active: database.prepare(ADMIN_PLAYER_ROWS + 'COALESCE(seen_at, last_run_at, u.created_at) DESC, u.username_key ASC LIMIT ? OFFSET ?')
 };
 
 /** A player's place among the players on a level, by their best run (0 when they have no run there). */
@@ -24209,14 +24377,21 @@ function hasBeaten(userId, difficulty) {
 }
 
 /**
- * The levels a player has opened: every level up to the highest one they have
- * runs on (runs moved over from the four-level board count), plus every level
- * after one they have beaten. Level 1 is always open.
+ * The levels a player has opened by playing: every level up to the highest
+ * one they have runs on (runs moved over from the four-level board count),
+ * plus every level after one they have beaten. Level 1 is always open.
+ * `granted` adds the levels an admin has opened for them (0 to 6).
  */
-function unlockedLevels(userId) {
+function openLevels(userId, granted) {
   const played = statements.highestPlayed.get(userId);
-  const highest = played && played.highest !== null ? Number(played.highest) : 0;
+  const highest = Math.max(played && played.highest !== null ? Number(played.highest) : 0, granted);
   return LEVEL_KEYS.filter((level, index) => index <= highest || hasBeaten(userId, index - 1));
+}
+
+/** The levels open for a player: the ones they earned, and the ones the admin opened. */
+function unlockedLevels(userId) {
+  const user = statements.findUserById.get(userId);
+  return openLevels(userId, user ? Number(user.level_grant) || 0 : 0);
 }
 
 /* ---------------------------------------------------------------------------
@@ -24409,6 +24584,12 @@ setInterval(() => {
     }
   }
   statements.deleteExpiredSessions.run(new Date(now).toISOString());
+  for (const [key, idleAt] of adminSessions) {
+    if (idleAt < now) {
+      adminSessions.delete(key);
+    }
+  }
+  statements.trimLog.run(ADMIN.logSize);
 }, 60000).unref();
 
 function clientAddress(request) {
@@ -24683,6 +24864,555 @@ async function handleSubmission(request, response) {
   });
 }
 
+/* ---------------------------------------------------------------------------
+   Coins and items. They live on each player's device: the device reports
+   them here, and collects the changes the admin has queued for the player.
+   --------------------------------------------------------------------------- */
+
+function parseJson(text, fallback) {
+  try {
+    const parsed = JSON.parse(text);
+    return parsed === null || typeof parsed !== 'object' ? fallback : parsed;
+  } catch (error) {
+    return fallback;
+  }
+}
+
+/** A device's report of its coins and items, cleaned of anything unexpected. */
+function cleanInventoryReport(report) {
+  const count = (value) => (Number.isSafeInteger(value) && value >= 0 ? Math.min(value, ADMIN.maxCoins) : 0);
+  const equipped = report.equipped !== null && typeof report.equipped === 'object' ? report.equipped : {};
+  const itemId = (value) => (typeof value === 'string' && ITEM_ID_PATTERN.test(value) ? value : '');
+  return {
+    wallet: count(report.wallet),
+    lifetimeCoins: count(report.lifetimeCoins),
+    roundsBanked: count(report.roundsBanked),
+    purchased: (Array.isArray(report.purchased) ? report.purchased : [])
+      .filter((name) => typeof name === 'string' && ITEM_NAME_PATTERN.test(name)).slice(0, 60),
+    equipped: { weaponSkin: itemId(equipped.weaponSkin), soundPack: itemId(equipped.soundPack) }
+  };
+}
+
+function giftAnswer(row) {
+  return { id: row.id, change: parseJson(row.payload, {}), summary: row.summary, createdAt: row.created_at };
+}
+
+/**
+ * POST /api/inventory {inventory, applied: [gift ids]} from a signed-in player's device.
+ * The gifts the device has applied are finished; its coins and items are noted for the admin.
+ * The answer is the account as it is now (name, levels, XP, crown: the admin may have changed
+ * them) and the gifts still waiting, oldest first.
+ */
+async function handleInventorySync(request, response) {
+  if (isRateLimited('sync:' + clientAddress(request), ADMIN.syncsPerAddress)) {
+    sendJson(response, 429, { reason: 'too many requests; wait a minute' });
+    return;
+  }
+  const user = authenticate(request);
+  if (user === null) {
+    sendJson(response, 401, { reason: 'not signed in' });
+    return;
+  }
+  const body = await readJsonBody(request);
+  if (body === null || typeof body !== 'object' || Array.isArray(body)) {
+    sendJson(response, 400, { reason: 'the body must be a JSON object' });
+    return;
+  }
+  const applied = (Array.isArray(body.applied) ? body.applied : []).filter((id) => typeof id === 'string' && GIFT_ID_PATTERN.test(id)).slice(0, 60);
+  for (const giftId of applied) {
+    const gift = statements.findGiftOf.get(giftId, user.id);
+    if (gift) {
+      statements.deleteGiftOf.run(giftId, user.id);
+      logAdmin(user, 'delivered', user.username + ' received: ' + gift.summary);
+    }
+  }
+  if (body.inventory !== null && typeof body.inventory === 'object' && !Array.isArray(body.inventory)) {
+    const report = cleanInventoryReport(body.inventory);
+    statements.saveInventory.run(user.id, report.wallet, report.lifetimeCoins, report.roundsBanked,
+      JSON.stringify(report.purchased), JSON.stringify(report.equipped), new Date().toISOString());
+  }
+  sendJson(response, 200, Object.assign(accountAnswer(user, null), { gifts: statements.giftsOf.all(user.id).map(giftAnswer) }));
+}
+
+/* ---------------------------------------------------------------------------
+   The Admin panel
+   --------------------------------------------------------------------------- */
+
+// Signed-in admins: the SHA-256 of each admin token and when it goes idle. Kept in memory only,
+// so a restart signs every admin out.
+const adminSessions = new Map();
+
+function badRequest(reason) {
+  return Object.assign(new Error(reason), { status: 400 });
+}
+
+function formatCount(value) {
+  return Number(value).toLocaleString('en-US');
+}
+
+/** Notes a change in the Admin panel's activity log. */
+function logAdmin(user, action, detail) {
+  statements.insertLog.run(new Date().toISOString(), user ? user.id : null, user ? user.username : null, action, String(detail).slice(0, 300));
+}
+
+/** Runs several statements as one change: all of them, or none. */
+function inTransaction(work) {
+  database.exec('BEGIN');
+  try {
+    const result = work();
+    database.exec('COMMIT');
+    return result;
+  } catch (error) {
+    database.exec('ROLLBACK');
+    throw error;
+  }
+}
+
+/** POST /api/admin/login {key}: an admin token for the right key. */
+async function handleAdminLogin(request, response) {
+  const address = clientAddress(request);
+  if (isRateLimited('admin:' + address, ADMIN.loginsPerAddress)) {
+    sendJson(response, 429, { reason: 'too many admin sign-in tries; wait a minute' });
+    return;
+  }
+  const body = await readJsonBody(request);
+  const typed = normalizeAdminKey(body && body.key);
+  // Both sides are hashed first, so the comparison takes the same time whatever was typed.
+  const matches = typed.length > 0
+    && crypto.timingSafeEqual(Buffer.from(sha256(typed), 'hex'), Buffer.from(sha256(SETTINGS.adminKey.key), 'hex'));
+  if (!matches) {
+    console.warn('[hitscan] wrong admin key from ' + address);
+    sendJson(response, 401, { reason: 'wrong admin key' });
+    return;
+  }
+  const token = crypto.randomBytes(32).toString('hex');
+  adminSessions.set(sha256(token), Date.now() + ADMIN.idleMinutes * 60000);
+  console.log('[hitscan] admin signed in from ' + address);
+  sendJson(response, 200, { token: token, idleMinutes: ADMIN.idleMinutes });
+}
+
+/** True for a request that carries a live admin token. Using the panel keeps the token alive. */
+function authenticateAdmin(request) {
+  const token = bearerToken(request);
+  if (token === null) {
+    return false;
+  }
+  const key = sha256(token);
+  const idleAt = adminSessions.get(key);
+  if (idleAt === undefined || idleAt < Date.now()) {
+    adminSessions.delete(key);
+    return false;
+  }
+  adminSessions.set(key, Date.now() + ADMIN.idleMinutes * 60000);
+  return true;
+}
+
+function latestOf(times) {
+  return times.filter((time) => typeof time === 'string' && time !== '').sort().pop() || null;
+}
+
+function adminPlayerRow(row) {
+  return {
+    id: row.id,
+    username: row.username,
+    createdAt: row.created_at,
+    xp: Number(row.xp) || 0,
+    crown: Number(row.crown) === 1,
+    highestLevel: openLevels(row.id, Number(row.level_grant) || 0).length - 1,
+    runs: Number(row.runs) || 0,
+    coins: row.wallet === null ? null : Number(row.wallet),
+    lastActiveAt: latestOf([row.seen_at, row.last_run_at]),
+    gifts: Number(row.gifts) || 0
+  };
+}
+
+/** GET /api/admin/players: a page of accounts, searched by name and sorted. */
+function handleAdminPlayers(url, response) {
+  const search = (url.searchParams.get('search') || '').toLowerCase().replace(/[^a-z0-9._-]/g, '').slice(0, 12);
+  // An underscore is a wildcard in LIKE; names may contain one.
+  const pattern = '%' + search.replace(/_/g, '\\_') + '%';
+  const sortAsked = url.searchParams.get('sort');
+  const sort = Object.prototype.hasOwnProperty.call(adminPlayerLists, sortAsked) ? sortAsked : 'name';
+  const limit = Number(url.searchParams.get('limit') || ADMIN.pageSize);
+  const offset = Number(url.searchParams.get('offset') || 0);
+  if (!Number.isInteger(limit) || limit < 1 || limit > ADMIN.maxPageSize || !Number.isInteger(offset) || offset < 0) {
+    sendJson(response, 400, { reason: 'limit must be 1 to ' + ADMIN.maxPageSize + ', and offset 0 or more' });
+    return;
+  }
+  sendJson(response, 200, {
+    total: Number(statements.countMatchingUsers.get(pattern).total),
+    offset: offset,
+    players: adminPlayerLists[sort].all(pattern, limit, offset).map(adminPlayerRow)
+  });
+}
+
+/** One player in full, for the Admin panel. */
+function adminPlayerDetail(user) {
+  const runTotals = statements.countRunsOf.get(user.id);
+  const sessions = statements.sessionsOf.get(user.id, new Date().toISOString());
+  const inventory = statements.findInventory.get(user.id);
+  const granted = Number(user.level_grant) || 0;
+  return {
+    id: user.id,
+    username: user.username,
+    createdAt: user.created_at,
+    xp: Number(user.xp) || 0,
+    crown: Number(user.crown) === 1,
+    unlocked: openLevels(user.id, granted),
+    // The highest level (0 to 6) they opened by playing, whatever the admin opened.
+    earnedHighest: openLevels(user.id, 0).length - 1,
+    runCount: Number(runTotals.total) || 0,
+    runs: statements.runsOf.all(user.id, ADMIN.runsShown).map((row) => ({
+      id: row.id,
+      level: LEVEL_KEYS[row.difficulty],
+      score: Number(row.score),
+      accuracy: Math.round(Number(row.accuracy) * 100) / 100,
+      maxStreak: Number(row.max_streak),
+      durationSeconds: Number(row.duration_seconds),
+      finishedAt: row.finished_at
+    })),
+    sessions: Number(sessions.total) || 0,
+    lastActiveAt: latestOf([inventory ? inventory.reported_at : null, runTotals.latest, sessions.latest, statements.lastXpOf.get(user.id).latest]),
+    inventory: inventory ? {
+      wallet: Number(inventory.wallet),
+      lifetimeCoins: Number(inventory.lifetime_coins),
+      roundsBanked: Number(inventory.rounds_banked),
+      purchased: parseJson(inventory.purchased, []),
+      equipped: parseJson(inventory.equipped, {}),
+      reportedAt: inventory.reported_at
+    } : null,
+    gifts: statements.giftsOf.all(user.id).map(giftAnswer)
+  };
+}
+
+/** A whole number from 0 to a ceiling, or a 400. */
+function wholeNumber(value, maximum, what) {
+  if (!Number.isSafeInteger(value) || value < 0 || value > maximum) {
+    throw badRequest(what + ' must be a whole number from 0 to ' + formatCount(maximum));
+  }
+  return value;
+}
+
+/** Add, remove or set: the new total, kept between 0 and the ceiling. */
+function adjusted(before, mode, amount, maximum) {
+  if (mode !== 'add' && mode !== 'remove' && mode !== 'set') {
+    throw badRequest('the mode must be add, remove or set');
+  }
+  const after = mode === 'add' ? before + amount : mode === 'remove' ? before - amount : amount;
+  return Math.min(maximum, Math.max(0, after));
+}
+
+/** A change to a player's coins and items, checked, together with the same in words. */
+function cleanGift(change) {
+  if (change === null || typeof change !== 'object' || Array.isArray(change)) {
+    throw badRequest('a gift needs a change');
+  }
+  const clean = {};
+  const parts = [];
+  if (change.reset === true) {
+    clean.reset = true;
+    parts.push('coins and items reset');
+  }
+  if (change.coins !== undefined) {
+    const coins = change.coins !== null && typeof change.coins === 'object' ? change.coins : {};
+    const amount = wholeNumber(coins.amount, ADMIN.maxCoins, 'coins');
+    adjusted(0, coins.mode, amount, ADMIN.maxCoins);
+    if (amount === 0 && coins.mode !== 'set') {
+      throw badRequest('type how many coins to ' + coins.mode);
+    }
+    clean.coins = { mode: coins.mode, amount: amount };
+    if (coins.mode === 'set') {
+      parts.push('coins set to ' + formatCount(amount));
+    } else {
+      parts.push((coins.mode === 'add' ? '+' : '−') + formatCount(amount) + (amount === 1 ? ' coin' : ' coins'));
+    }
+  }
+  [['give', '+ '], ['take', '− ']].forEach(([field, sign]) => {
+    if (change[field] === undefined) {
+      return;
+    }
+    const names = Array.isArray(change[field]) ? Array.from(new Set(change[field])) : [];
+    if (names.length === 0 || names.length > 40 || !names.every((name) => typeof name === 'string' && ITEM_NAME_PATTERN.test(name))) {
+      throw badRequest('items are given by name, 1 to 40 at a time');
+    }
+    clean[field] = names;
+    parts.push(sign + names.join(', '));
+  });
+  if (parts.length === 0) {
+    throw badRequest('nothing to change');
+  }
+  return { change: clean, summary: parts.join('; ').slice(0, 200) };
+}
+
+/** Saves a checked gift for a player's device to collect. */
+function saveGift(userId, gift) {
+  const id = 'GFT-' + Date.now().toString(36) + '-' + crypto.randomBytes(4).toString('hex');
+  statements.insertGift.run(id, userId, JSON.stringify(gift.change), gift.summary, new Date().toISOString());
+}
+
+/** Queues a change to a player's coins and items for their device. Returns the change in words. */
+function queueGift(user, change) {
+  const gift = cleanGift(change);
+  if (Number(statements.countGiftsOf.get(user.id).total) >= ADMIN.pendingGiftsPerPlayer) {
+    throw badRequest(user.username + ' already has ' + ADMIN.pendingGiftsPerPlayer + ' changes waiting; cancel one, or wait until their device collects them');
+  }
+  saveGift(user.id, gift);
+  return gift.summary;
+}
+
+/**
+ * The crown stays with players who have beaten Level 7, or whom the admin
+ * gave every level. Returns true when it was taken away.
+ */
+function settleCrown(userId) {
+  const user = statements.findUserById.get(userId);
+  const top = LEVEL_KEYS.length - 1;
+  if (Number(user.crown) === 1 && Number(user.level_grant) < top && !hasBeaten(userId, top)) {
+    statements.setCrownTo.run(0, userId);
+    return true;
+  }
+  return false;
+}
+
+/**
+ * One change to a player from the Admin panel. Resolves { message, deleted }.
+ * action.type, and what else the action carries:
+ *   xp         {mode: add|remove|set, amount}   lifetime XP
+ *   crown      {value: true|false}              the golden crown; giving it opens every level
+ *   levels     {highest: 0 to 6}                the highest level the admin opens for them
+ *   deleteRun  {runId}                          one run off the boards
+ *   clearRuns  {level: 0 to 6}, or no level     their runs on a level, or all of them
+ *   rename     {username}
+ *   password   {password}                       a new password; signs them out everywhere
+ *   signOut                                     ends their sessions
+ *   gift       {change}                         coins and items, collected by their device
+ *   cancelGift {giftId}
+ *   reset                                       XP, crown, levels and runs now; coins and items by gift
+ *   delete                                      the account and everything it has here
+ */
+async function applyAdminAction(user, action) {
+  const name = user.username;
+  const top = LEVEL_KEYS.length - 1;
+  switch (action.type) {
+    case 'xp': {
+      const before = Number(user.xp) || 0;
+      const after = adjusted(before, action.mode, wholeNumber(action.amount, ADMIN.maxXp, 'XP'), ADMIN.maxXp);
+      statements.setXp.run(after, user.id);
+      return { message: name + ': XP ' + formatCount(before) + ' → ' + formatCount(after) };
+    }
+    case 'crown': {
+      if (typeof action.value !== 'boolean') {
+        throw badRequest('the crown is true or false');
+      }
+      inTransaction(() => {
+        statements.setCrownTo.run(action.value ? 1 : 0, user.id);
+        if (action.value) {
+          // The crown means Level 7 is beaten, so every level is open.
+          statements.setLevelGrant.run(top, user.id);
+        }
+      });
+      return { message: action.value ? name + ' has the golden crown, and every level is open' : name + ' no longer has the golden crown' };
+    }
+    case 'levels': {
+      const highest = wholeNumber(action.highest, top, 'the highest level');
+      statements.setLevelGrant.run(highest, user.id);
+      const open = unlockedLevels(user.id).length;
+      const lostCrown = settleCrown(user.id);
+      const levels = open === 1 ? 'only Level 1 is open' : 'Levels 1 to ' + open + ' are open';
+      const earned = open - 1 > highest ? ' (earned by playing; delete runs to take levels away)' : '';
+      return { message: name + ': ' + levels + earned + (lostCrown ? '. The crown went with Level 7' : '') };
+    }
+    case 'deleteRun': {
+      const run = typeof action.runId === 'string' && RECORD_ID_PATTERN.test(action.runId) ? statements.findRunOf.get(action.runId, user.id) : null;
+      if (!run) {
+        throw badRequest('that run is not on the board any more');
+      }
+      statements.deleteRunOf.run(run.id, user.id);
+      const lostCrown = settleCrown(user.id);
+      return { message: 'Deleted ' + name + "'s run of " + formatCount(run.score) + ' on Level ' + (Number(run.difficulty) + 1) + (lostCrown ? '. The crown went with it' : '') };
+    }
+    case 'clearRuns': {
+      const everyLevel = action.level === undefined || action.level === null;
+      const removed = Number(everyLevel
+        ? statements.deleteRunsOf.run(user.id).changes
+        : statements.deleteLevelRunsOf.run(user.id, wholeNumber(action.level, top, 'the level')).changes);
+      const lostCrown = settleCrown(user.id);
+      return {
+        message: 'Deleted ' + formatCount(removed) + (removed === 1 ? ' run' : ' runs') + ' of ' + name
+          + (everyLevel ? '' : ' on Level ' + (action.level + 1)) + (lostCrown ? '. The crown went with them' : '')
+      };
+    }
+    case 'rename': {
+      const username = typeof action.username === 'string' ? action.username.trim() : '';
+      if (!USERNAME_PATTERN.test(username)) {
+        throw badRequest('usernames are 3 to 12 letters, numbers, dots, dashes or underscores');
+      }
+      if (username === name) {
+        throw badRequest(name + ' already has that name');
+      }
+      const holder = statements.findUserByKey.get(username.toLowerCase());
+      if (holder && holder.id !== user.id) {
+        throw badRequest('the username ' + holder.username + ' is already taken');
+      }
+      inTransaction(() => {
+        statements.renameUser.run(username, username.toLowerCase(), user.id);
+        statements.renameRunsOf.run(username, user.id);
+      });
+      return { message: name + ' is now ' + username };
+    }
+    case 'password': {
+      const password = typeof action.password === 'string' ? action.password : '';
+      if (password.length < PASSWORD_LENGTH.minimum || password.length > PASSWORD_LENGTH.maximum) {
+        throw badRequest('passwords need ' + PASSWORD_LENGTH.minimum + ' to ' + PASSWORD_LENGTH.maximum + ' characters');
+      }
+      const salt = crypto.randomBytes(16).toString('hex');
+      const hash = await hashPassword(password, salt);
+      inTransaction(() => {
+        statements.setPassword.run(hash, salt, user.id);
+        statements.deleteSessionsOf.run(user.id);
+      });
+      return { message: name + ' has a new password and is signed out everywhere' };
+    }
+    case 'signOut': {
+      const ended = Number(statements.deleteSessionsOf.run(user.id).changes);
+      return { message: ended > 0 ? name + ' is signed out on ' + ended + (ended === 1 ? ' device' : ' devices') : name + ' was not signed in anywhere' };
+    }
+    case 'gift': {
+      return { message: 'Waiting for ' + name + "'s device: " + queueGift(user, action.change) };
+    }
+    case 'cancelGift': {
+      const gift = typeof action.giftId === 'string' && GIFT_ID_PATTERN.test(action.giftId) ? statements.findGiftOf.get(action.giftId, user.id) : null;
+      if (!gift) {
+        throw badRequest('that change was already collected or cancelled');
+      }
+      statements.deleteGiftOf.run(gift.id, user.id);
+      return { message: 'Cancelled for ' + name + ': ' + gift.summary };
+    }
+    case 'reset': {
+      inTransaction(() => {
+        statements.setXp.run(0, user.id);
+        statements.setCrownTo.run(0, user.id);
+        statements.setLevelGrant.run(0, user.id);
+        statements.deleteRunsOf.run(user.id);
+        statements.deleteXpLogOf.run(user.id);
+        statements.deleteGiftsOf.run(user.id);
+        queueGift(user, { reset: true });
+      });
+      return { message: name + ' starts over: XP, levels, crown and runs are gone. Coins and items follow when their device next opens the menu' };
+    }
+    case 'delete': {
+      inTransaction(() => {
+        statements.deleteRunsOf.run(user.id);
+        statements.deleteSessionsOf.run(user.id);
+        statements.deleteXpLogOf.run(user.id);
+        statements.deleteInventoryOf.run(user.id);
+        statements.deleteGiftsOf.run(user.id);
+        statements.deleteUser.run(user.id);
+      });
+      return { message: 'Deleted the account ' + name + ' and its runs', deleted: true };
+    }
+    default: {
+      throw badRequest('unknown change');
+    }
+  }
+}
+
+/** POST /api/admin/player {id, action}: applies one change and answers with the player as they are now. */
+async function handleAdminPlayerChange(request, response) {
+  const body = await readJsonBody(request);
+  const user = body !== null && typeof body === 'object' && typeof body.id === 'string' && USER_ID_PATTERN.test(body.id)
+    ? statements.findUserById.get(body.id)
+    : null;
+  if (!user) {
+    sendJson(response, 404, { reason: 'no such player (the account may have been deleted)' });
+    return;
+  }
+  const action = body.action;
+  if (action === null || typeof action !== 'object' || Array.isArray(action) || typeof action.type !== 'string') {
+    sendJson(response, 400, { reason: 'the change needs a type' });
+    return;
+  }
+  const result = await applyAdminAction(user, action);
+  const updated = result.deleted ? null : statements.findUserById.get(user.id);
+  if (!result.deleted && !updated) {
+    sendJson(response, 404, { reason: 'no such player (the account may have been deleted)' });
+    return;
+  }
+  logAdmin(updated || user, action.type.slice(0, 24), result.message);
+  console.log('[hitscan] admin: ' + result.message);
+  sendJson(response, 200, { message: result.message, player: updated ? adminPlayerDetail(updated) : null });
+}
+
+/** POST /api/admin/everyone {coins}: the same gift of coins for every account. */
+async function handleAdminEveryone(request, response) {
+  const body = await readJsonBody(request);
+  const gift = cleanGift({ coins: { mode: 'add', amount: body === null ? null : body.coins } });
+  let given = 0;
+  let skipped = 0;
+  inTransaction(() => {
+    for (const row of statements.giftCounts.all()) {
+      if (Number(row.gifts) >= ADMIN.pendingGiftsPerPlayer) {
+        skipped += 1;
+      } else {
+        saveGift(row.id, gift);
+        given += 1;
+      }
+    }
+  });
+  const message = gift.summary + ' waiting for ' + formatCount(given) + (given === 1 ? ' player' : ' players')
+    + (skipped > 0 ? ' (' + formatCount(skipped) + ' skipped: they already have ' + ADMIN.pendingGiftsPerPlayer + ' changes waiting)' : '');
+  logAdmin(null, 'everyone', message);
+  console.log('[hitscan] admin: ' + message);
+  sendJson(response, 200, { message: message });
+}
+
+/** Every /api/admin/ route. All but the sign-in need a live admin token. */
+async function handleAdmin(route, url, request, response) {
+  if (route === 'POST /api/admin/login') {
+    await handleAdminLogin(request, response);
+    return;
+  }
+  if (!authenticateAdmin(request)) {
+    sendJson(response, 401, { reason: 'the admin panel is locked; type the admin key again' });
+    return;
+  }
+  if (route === 'POST /api/admin/logout') {
+    adminSessions.delete(sha256(bearerToken(request)));
+    sendJson(response, 200, { ok: true });
+  } else if (route === 'GET /api/admin/overview') {
+    sendJson(response, 200, {
+      players: Number(statements.countUsers.get().total),
+      coins: Number(statements.sumWallets.get().total),
+      xp: Number(statements.sumXp.get().total),
+      runs: Number(statements.countRuns.get().total),
+      gifts: Number(statements.countGifts.get().total)
+    });
+  } else if (route === 'GET /api/admin/players') {
+    handleAdminPlayers(url, response);
+  } else if (route === 'GET /api/admin/player') {
+    const id = url.searchParams.get('id') || '';
+    const user = USER_ID_PATTERN.test(id) ? statements.findUserById.get(id) : null;
+    if (!user) {
+      sendJson(response, 404, { reason: 'no such player (the account may have been deleted)' });
+    } else {
+      sendJson(response, 200, { player: adminPlayerDetail(user) });
+    }
+  } else if (route === 'POST /api/admin/player') {
+    await handleAdminPlayerChange(request, response);
+  } else if (route === 'POST /api/admin/everyone') {
+    await handleAdminEveryone(request, response);
+  } else if (route === 'GET /api/admin/log') {
+    sendJson(response, 200, {
+      entries: statements.recentLog.all(ADMIN.logSize).map((row) => ({ id: Number(row.id), at: row.at, username: row.username, action: row.action, detail: row.detail }))
+    });
+  } else if (route === 'POST /api/admin/log/clear') {
+    statements.clearLog.run();
+    sendJson(response, 200, { ok: true });
+  } else {
+    sendJson(response, 404, { reason: 'not found' });
+  }
+}
+
 /** Runs an async route, answering with its error's status (or 500) if it throws. */
 function runRoute(handler, request, response) {
   handler(request, response).catch((error) => {
@@ -24735,6 +25465,10 @@ const server = http.createServer((request, response) => {
       runRoute(handleSubmission, request, response);
     } else if (route === 'POST /api/xp') {
       runRoute(handleXp, request, response);
+    } else if (route === 'POST /api/inventory') {
+      runRoute(handleInventorySync, request, response);
+    } else if (url.pathname.indexOf('/api/admin/') === 0) {
+      runRoute((adminRequest, adminResponse) => handleAdmin(route, url, adminRequest, adminResponse), request, response);
     } else if (route === 'GET /api/health') {
       sendJson(response, 200, { ok: true });
     } else {
@@ -24753,6 +25487,12 @@ server.listen(SETTINGS.port, SETTINGS.host, () => {
   }
   if (SETTINGS.passphrase === DEFAULT_PASSPHRASE) {
     console.warn('[hitscan] using the default passphrase; set LEADERBOARD_PASSPHRASE to your own secret');
+  }
+  if (SETTINGS.adminKey.isGenerated) {
+    console.log('[hitscan] admin key: ' + SETTINGS.adminKey.key.match(/.{1,4}/g).join('-')
+      + ' (the game\'s Admin panel asks for it; keep it to yourself. It changes at every start unless you set ADMIN_KEY)');
+  } else {
+    console.log('[hitscan] the Admin panel opens with the key from ADMIN_KEY');
   }
 });
 
