@@ -161,6 +161,7 @@ kbd {
 /* The overlay carries the reticle and effects during a round, and premium finish effects in the Armory. */
 .app[data-state="SIGN_IN"] .overlay,
 .app[data-state="MENU"] .overlay,
+.app[data-state="ADMIN"] .overlay,
 .app[data-state="GAMEOVER"] .overlay {
   visibility: hidden;
 }
@@ -3392,6 +3393,663 @@ kbd {
 }
 
 /* ------------------------------------------------------------------
+   Admin panel: a locked door, then the players on the left and the
+   open player's cards on the right
+   ------------------------------------------------------------------ */
+.console.admin {
+  max-width: 1180px;
+}
+
+.admin-gate {
+  max-width: 520px;
+  margin: 0 auto;
+}
+
+.admin-gate__text {
+  margin: 10px 0 0;
+  color: var(--steel-muted);
+}
+
+.admin-gate__help {
+  margin-top: 18px;
+  font-size: var(--step--1);
+  color: var(--steel-muted);
+}
+
+.admin-gate__help summary {
+  width: max-content;
+  max-width: 100%;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.admin-gate__help summary:focus-visible {
+  outline: 2px solid var(--brass);
+  outline-offset: 3px;
+}
+
+.admin-gate__help p {
+  margin: 8px 0;
+}
+
+.admin code {
+  font-family: var(--font-data);
+  font-size: 0.92em;
+  color: var(--steel-bright);
+}
+
+.admin-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 10px 16px;
+}
+
+.admin-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.admin-line .admin-input {
+  flex: 1 1 110px;
+  width: 110px;
+}
+
+.admin-label,
+.admin-stats dt {
+  margin: 0;
+  font-size: var(--step--2);
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--steel-muted);
+}
+
+.admin-note {
+  margin: 0;
+  font-size: var(--step--1);
+  color: var(--steel-muted);
+}
+
+.admin-stats {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 1px;
+  margin: 16px 0 0;
+  overflow: hidden;
+  background: var(--steel-line);
+  border: 1px solid var(--steel-line);
+  border-radius: var(--radius-s);
+}
+
+.admin-stats > div {
+  min-width: 0;
+  padding: 9px 12px;
+  background: var(--gunmetal);
+}
+
+.admin-stats dd {
+  margin: 3px 0 0;
+  overflow: hidden;
+  font-family: var(--font-data);
+  font-weight: 600;
+  font-size: var(--step-1);
+  font-variant-numeric: tabular-nums;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.admin-tabs {
+  margin-top: 16px;
+  gap: 6px;
+}
+
+/* What just happened: it stays at the bottom of the screen while the panel scrolls. */
+.admin-status {
+  position: sticky;
+  bottom: 4px;
+  z-index: 3;
+  margin: 14px 0 0;
+  padding: 10px 14px;
+  font-weight: 600;
+  background: var(--gunmetal-raised);
+  border: 1px solid var(--signal-hit);
+  border-radius: var(--radius-s);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.6);
+  overflow-wrap: anywhere;
+}
+
+.admin-status[data-tone="miss"] {
+  color: var(--signal-miss);
+  border-color: var(--signal-miss);
+}
+
+.admin-players {
+  display: grid;
+  grid-template-columns: minmax(230px, 310px) minmax(0, 1fr);
+  align-items: start;
+  gap: clamp(14px, 2.2vw, 26px);
+  margin-top: 16px;
+}
+
+.admin-list-pane {
+  position: sticky;
+  top: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.admin-list-tools {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px;
+}
+
+.admin-input {
+  min-width: 0;
+  padding: 8px 10px;
+  font-family: var(--font-data);
+  font-weight: 600;
+  font-size: var(--step-0);
+  color: var(--steel-bright);
+  background: var(--range-black);
+  border: 1px solid var(--steel-line);
+  border-radius: var(--radius-s);
+}
+
+.admin-input:focus-visible {
+  outline: 2px solid var(--brass);
+  outline-offset: 1px;
+  border-color: var(--brass-dim);
+}
+
+.admin-input::placeholder {
+  color: var(--steel-muted);
+  opacity: 0.75;
+}
+
+.admin-list,
+.admin-items,
+.admin-rows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.admin-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-height: min(62vh, 560px);
+  padding: 2px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.admin-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 1px 10px;
+  width: 100%;
+  padding: 7px 10px;
+  text-align: left;
+  color: var(--steel-bright);
+  background: var(--gunmetal-raised);
+  border: 1px solid var(--steel-line);
+  border-radius: var(--radius-s);
+  cursor: pointer;
+  transition: border-color 140ms ease;
+}
+
+.admin-row:hover {
+  border-color: var(--brass-dim);
+}
+
+.admin-row[aria-current="true"] {
+  border-color: var(--brass);
+  box-shadow: inset 3px 0 0 var(--brass);
+}
+
+.admin-row:focus-visible,
+.admin-level:focus-visible,
+.admin-scroll:focus-visible {
+  outline: 2px solid var(--brass);
+  outline-offset: 1px;
+}
+
+.admin-row .level-face {
+  grid-row: 1 / span 2;
+  width: 30px;
+  height: 30px;
+}
+
+.admin-row__name,
+.admin-row__meta {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.admin-row__name {
+  font-weight: 700;
+}
+
+.admin-row__meta {
+  grid-column: 2;
+  font-size: var(--step--2);
+  color: var(--steel-muted);
+}
+
+.admin-row__coins {
+  grid-row: 1 / span 2;
+  grid-column: 3;
+  font-family: var(--font-data);
+  font-weight: 600;
+  font-size: var(--step--1);
+  font-variant-numeric: tabular-nums;
+  color: #f3c969;
+}
+
+.admin-detail {
+  min-width: 0;
+}
+
+.admin-detail__empty {
+  margin: 0;
+  padding: 28px 16px;
+  text-align: center;
+  color: var(--steel-muted);
+  border: 1px dashed var(--steel-line);
+  border-radius: var(--radius-s);
+}
+
+.admin-player {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 6px 14px;
+}
+
+.admin-player__back {
+  display: none;
+  grid-column: 1 / -1;
+  justify-self: start;
+}
+
+.admin-player .level-face {
+  width: 56px;
+  height: 56px;
+}
+
+.admin-player__name {
+  margin: 0;
+  font-family: var(--font-stencil);
+  font-weight: 800;
+  font-size: 2rem;
+  line-height: 1;
+  letter-spacing: 0.03em;
+  overflow-wrap: anywhere;
+}
+
+.admin-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 6px 0 0;
+}
+
+.admin-chip {
+  padding: 2px 8px;
+  font-size: var(--step--2);
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--steel-muted);
+  border: 1px solid var(--steel-line);
+  border-radius: 2px;
+}
+
+.admin-chip[data-tone="hit"] {
+  color: var(--signal-hit);
+  border-color: rgba(70, 227, 167, 0.55);
+}
+
+.admin-chip[data-tone="brass"] {
+  color: var(--brass);
+  border-color: var(--brass-dim);
+}
+
+.admin-cards {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: 12px;
+  margin-top: 14px;
+}
+
+.admin-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+  padding: 12px 14px;
+  background: var(--gunmetal-raised);
+  border: 1px solid var(--steel-line);
+  border-radius: var(--radius-s);
+}
+
+.admin-card--wide {
+  grid-column: 1 / -1;
+}
+
+.admin-card--danger {
+  border-color: rgba(255, 90, 108, 0.45);
+}
+
+.admin-figure {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  margin: 0;
+}
+
+.admin-figure__value {
+  font-family: var(--font-data);
+  font-weight: 600;
+  font-size: 1.7rem;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+.admin-figure__value--coins {
+  color: #f3c969;
+}
+
+.admin-meter {
+  height: 4px;
+  overflow: hidden;
+  border-radius: 2px;
+  background: var(--steel-line);
+}
+
+.admin-meter > span {
+  display: block;
+  height: 100%;
+  background: var(--neon);
+}
+
+.admin-levels {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 4px;
+}
+
+.admin-level {
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  padding: 6px 0 4px;
+  font-family: var(--font-data);
+  font-size: var(--step--1);
+  font-weight: 600;
+  color: var(--steel-muted);
+  background: transparent;
+  border: 1px solid var(--steel-line);
+  border-radius: var(--radius-s);
+  cursor: pointer;
+}
+
+.admin-level .level-face {
+  width: 30px;
+  height: 30px;
+  filter: grayscale(1) brightness(0.45);
+}
+
+.admin-level[data-open="true"] {
+  color: var(--steel-bright);
+}
+
+.admin-level[data-open="true"] .level-face {
+  filter: none;
+}
+
+.admin-level:hover {
+  border-color: var(--brass-dim);
+}
+
+.admin-level[aria-pressed="true"] {
+  border-color: var(--brass);
+  box-shadow: inset 0 -3px 0 var(--brass);
+}
+
+.admin-items {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.admin-item {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  padding: 7px 9px;
+  background: var(--gunmetal);
+  border: 1px solid var(--steel-line);
+  border-radius: var(--radius-s);
+}
+
+.admin-item[data-owned="true"] {
+  border-color: rgba(70, 227, 167, 0.45);
+}
+
+.admin-item .skin-chip {
+  display: grid;
+  place-items: center;
+}
+
+.admin-item__labels {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.admin-item__labels small {
+  font-size: var(--step--2);
+  color: var(--steel-muted);
+}
+
+.admin-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.admin-rows li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 5px 5px 5px 10px;
+  overflow-wrap: anywhere;
+  border: 1px solid var(--steel-line);
+  border-radius: var(--radius-s);
+}
+
+.admin-scroll {
+  max-height: 320px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  border: 1px solid var(--steel-line);
+  border-radius: var(--radius-s);
+}
+
+.admin-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--step--1);
+  font-variant-numeric: tabular-nums;
+}
+
+.admin-table th {
+  position: sticky;
+  top: 0;
+  padding: 6px 9px;
+  font-size: var(--step--2);
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-align: left;
+  text-transform: uppercase;
+  white-space: nowrap;
+  color: var(--ink-on-brass);
+  background: var(--brass);
+}
+
+.admin-table td {
+  padding: 5px 9px;
+  border-bottom: 1px solid var(--steel-line);
+}
+
+.admin-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.admin-table .admin-table__num {
+  font-family: var(--font-data);
+  white-space: nowrap;
+}
+
+.admin-table .admin-table__nowrap {
+  white-space: nowrap;
+}
+
+.admin-log__tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 14px;
+  margin: 16px 0 10px;
+}
+
+#admin-section-log .admin-scroll {
+  max-height: min(60vh, 520px);
+}
+
+#admin-section-log th:first-child {
+  width: 11rem;
+}
+
+.button-danger {
+  color: var(--signal-miss);
+  border-color: rgba(255, 90, 108, 0.5);
+}
+
+.button-danger:hover {
+  color: #ffffff;
+  background: var(--miss-wash);
+  border-color: var(--signal-miss);
+}
+
+/* A change that cannot be undone waits for its second press. */
+.button-secondary[data-armed="true"] {
+  color: var(--ink-on-brass);
+  background: var(--brass);
+  border-color: var(--brass);
+}
+
+.admin-panel[aria-busy="true"] .admin-detail {
+  opacity: 0.6;
+  pointer-events: none;
+}
+
+.account__admin {
+  margin: 12px 0 0;
+}
+
+.loadout__links {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+/* A gift from the admin, in the player card on the menu. */
+.loadout__gift {
+  grid-column: 1 / -1;
+  margin: 0;
+  padding: 8px 10px;
+  font-size: var(--step--1);
+  font-weight: 600;
+  color: #f3c969;
+  background: rgba(243, 201, 105, 0.1);
+  border: 1px solid rgba(243, 201, 105, 0.35);
+  border-radius: var(--radius-s);
+}
+
+@media (max-width: 1020px) {
+  .admin-cards {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* One column: the list and the open player take turns. */
+@media (max-width: 760px) {
+  .admin-players {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .admin-list-pane {
+    position: static;
+  }
+
+  .admin-list {
+    max-height: none;
+  }
+
+  .admin-players[data-view="detail"] .admin-list-pane,
+  .admin-players[data-view="list"] .admin-detail {
+    display: none;
+  }
+
+  .admin-player__back {
+    display: inline-block;
+  }
+
+  .admin-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 520px) {
+  .admin-items {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  /* A field gets a row of its own, with its buttons under it. */
+  .admin-line .admin-input {
+    flex-basis: 100%;
+  }
+
+  .admin-line .button-small {
+    padding-left: 9px;
+    padding-right: 9px;
+  }
+
+  .admin-level .level-face {
+    width: 24px;
+    height: 24px;
+  }
+}
+
+/* ------------------------------------------------------------------
    Responsive
    ------------------------------------------------------------------ */
 @media (max-width: 880px) {
@@ -3641,6 +4299,16 @@ kbd {
 
   .slider input[type="range"] {
     height: 30px;
+  }
+
+  .admin .button-small,
+  .admin-input {
+    min-height: 40px;
+  }
+
+  /* Smaller text makes iPhones zoom in on a field when it is tapped. */
+  .admin-input {
+    font-size: 16px;
   }
 
   .actions--start {
@@ -4012,6 +4680,7 @@ kbd {
         </div>
       </form>
       <p class="account__rules" id="account-rules">Usernames: 3 to 12 letters, numbers, dots, dashes or underscores. Passwords: at least 6 characters.</p>
+      <p class="account__admin"><button class="link-button" id="account-admin-button" type="button">Admin panel</button></p>
     </div>
   </section>
 
@@ -4196,8 +4865,12 @@ kbd {
           <aside class="loadout" aria-label="Player, wallet and equipped finish">
             <div class="loadout__player">
               <span class="loadout__labels"><small id="player-where">Player</small><b id="player-name">—</b></span>
-              <button class="link-button" id="sign-out-button" type="button">Log out</button>
+              <span class="loadout__links">
+                <button class="link-button" id="admin-button" type="button">Admin</button>
+                <button class="link-button" id="sign-out-button" type="button">Log out</button>
+              </span>
             </div>
+            <p class="loadout__gift" id="menu-gift" role="status" hidden></p>
             <div class="wallet" title="Every 10 points you score in a finished round bank 1 coin, times the level bonus">
               <svg class="coin-icon" viewBox="0 0 24 24" aria-hidden="true"><circle class="coin-icon__rim" cx="12" cy="12" r="10.2"/><circle class="coin-icon__face" cx="12" cy="12" r="6.8"/><path class="coin-icon__mark" d="M12 7.4v2.8M12 13.8v2.8M7.4 12h2.8M13.8 12h2.8"/></svg>
               <span class="wallet__amount" id="wallet-amount">0</span>
@@ -4250,7 +4923,7 @@ kbd {
               <details class="board__server" id="board-server-help" hidden>
                 <summary class="board__server-link"><span>How do I turn on the global board?</span></summary>
                 <div class="board__server-body">
-                  <p>The global top 500 runs on a small server that comes inside this file. Save it next to this game, run it with Node.js 22.13 or newer, then play at <b>http://localhost:8787</b>. Accounts made there work on every device that plays from it.</p>
+                  <p>The global top 500 runs on a small server that comes inside this file. Save it next to this game, run it with Node.js 22.13 or newer, then play at <b>http://localhost:8787</b>. Accounts made there work on every device that plays from it. The server also prints an admin key, which opens the Admin panel for its players.</p>
                   <code class="board__command">node hitscan-server.js</code>
                   <button class="button-secondary button-small" id="board-server-download" type="button">Download the server</button>
                 </div>
@@ -4455,6 +5128,242 @@ kbd {
       </div>
     </div>
   </section>
+
+  <!-- ADMIN ------------------------------------------------------------ -->
+  <section class="screen screen--admin" id="screen-admin" aria-label="Admin panel" hidden>
+    <div class="console admin">
+      <div class="admin-gate" id="admin-gate">
+        <p class="eyebrow">Hitscan · admin</p>
+        <h2 class="screen__title" id="admin-gate-title">Admin panel</h2>
+        <p class="admin-gate__text" id="admin-gate-text"></p>
+        <form class="account__form" id="admin-gate-form" novalidate>
+          <label class="account__field" for="admin-secret">
+            <span id="admin-secret-label">Admin password</span>
+            <input id="admin-secret" type="password" autocomplete="off" maxlength="64">
+          </label>
+          <label class="account__field" for="admin-secret-again" id="admin-secret-again-field">
+            <span>Type it again</span>
+            <input id="admin-secret-again" type="password" autocomplete="off" maxlength="64">
+          </label>
+          <p class="notice" id="admin-gate-error" data-tone="miss" role="alert" hidden></p>
+          <div class="actions">
+            <button class="cta" id="admin-gate-submit" type="submit">Open</button>
+            <button class="button-secondary" id="admin-gate-back" type="button">Back <kbd>Esc</kbd></button>
+          </div>
+        </form>
+        <details class="admin-gate__help" data-admin-only="server">
+          <summary>Where is the admin key?</summary>
+          <p>The leaderboard server prints it when it starts: look for “admin key” in the window where it runs. It is a new key at every start. To keep one key, start the server with your own in <code>ADMIN_KEY</code> (12 or more letters or digits).</p>
+          <p>No key there? Then the server is an older one. Save the new server in its place and start it again; the players and scores stay.</p>
+          <button class="button-secondary button-small" id="admin-server-download" type="button">Download the server</button>
+        </details>
+      </div>
+
+      <div class="admin-panel" id="admin-panel" aria-busy="false" hidden>
+        <div class="admin-head">
+          <div>
+            <p class="eyebrow" id="admin-where">Players on this device</p>
+            <h2 class="screen__title">Admin panel</h2>
+          </div>
+          <div class="admin-line">
+            <button class="button-secondary button-small" id="admin-refresh" type="button">Refresh</button>
+            <button class="button-secondary button-small" id="admin-lock" type="button">Lock</button>
+            <button class="button-secondary button-small" id="admin-close" type="button">Close <kbd>Esc</kbd></button>
+          </div>
+        </div>
+        <dl class="admin-stats">
+          <div><dt>Players</dt><dd id="admin-stat-players">–</dd></div>
+          <div><dt>Coins in all</dt><dd id="admin-stat-coins">–</dd></div>
+          <div><dt>XP in all</dt><dd id="admin-stat-xp">–</dd></div>
+          <div><dt>Saved runs</dt><dd id="admin-stat-runs">–</dd></div>
+        </dl>
+        <div class="tabs admin-tabs" id="admin-tabs" role="tablist" aria-label="Admin sections">
+          <button class="tab" type="button" role="tab" aria-selected="true" tabindex="0" aria-controls="admin-section-players" data-admin-tab="PLAYERS" id="admin-tab-players">Players</button>
+          <button class="tab" type="button" role="tab" aria-selected="false" tabindex="-1" aria-controls="admin-section-log" data-admin-tab="LOG" id="admin-tab-log">Activity</button>
+          <button class="tab" type="button" role="tab" aria-selected="false" tabindex="-1" aria-controls="admin-section-tools" data-admin-tab="TOOLS" id="admin-tab-tools">Tools</button>
+        </div>
+
+        <div class="admin-players" id="admin-section-players" role="tabpanel" aria-labelledby="admin-tab-players" data-view="list">
+          <div class="admin-list-pane">
+            <div class="admin-list-tools">
+              <input class="admin-input" id="admin-search" type="search" maxlength="12" placeholder="Search" aria-label="Search players by name" autocomplete="off" autocapitalize="off" spellcheck="false">
+              <select class="admin-input" id="admin-sort" aria-label="Sort players">
+                <option value="name">Name</option>
+                <option value="coins">Most coins</option>
+                <option value="xp">Most XP</option>
+                <option value="newest">Newest</option>
+                <option value="active">Last active</option>
+              </select>
+            </div>
+            <p class="admin-label" id="admin-count" aria-live="polite"></p>
+            <ul class="admin-list" id="admin-list"></ul>
+            <button class="button-secondary button-small" id="admin-more" type="button" hidden>Show more</button>
+          </div>
+
+          <div class="admin-detail">
+            <p class="admin-detail__empty" id="admin-detail-empty">Pick a player to see and change their coins, XP, levels, items, runs and account.</p>
+            <div id="admin-detail" hidden>
+              <div class="admin-player">
+                <button class="link-button admin-player__back" id="admin-back" type="button">‹ All players</button>
+                <span class="level-face" id="admin-face" aria-hidden="true"></span>
+                <div>
+                  <h3 class="admin-player__name" id="admin-name"></h3>
+                  <p class="admin-note" id="admin-meta"></p>
+                  <p class="admin-chips" id="admin-chips"></p>
+                </div>
+              </div>
+
+              <div class="admin-cards">
+                <form class="admin-card" id="admin-coins-form" novalidate>
+                  <h4 class="admin-label">Coins</h4>
+                  <p class="admin-figure">
+                    <svg class="coin-icon" viewBox="0 0 24 24" aria-hidden="true"><circle class="coin-icon__rim" cx="12" cy="12" r="10.2"/><circle class="coin-icon__face" cx="12" cy="12" r="6.8"/><path class="coin-icon__mark" d="M12 7.4v2.8M12 13.8v2.8M7.4 12h2.8M13.8 12h2.8"/></svg>
+                    <span class="admin-figure__value admin-figure__value--coins" id="admin-coins">0</span>
+                    <span class="admin-note" id="admin-coins-note"></span>
+                  </p>
+                  <div class="admin-line">
+                    <button class="button-secondary button-small" type="button" data-admin-coins="100">+100</button>
+                    <button class="button-secondary button-small" type="button" data-admin-coins="1000">+1,000</button>
+                    <button class="button-secondary button-small" type="button" data-admin-coins="10000">+10,000</button>
+                    <button class="button-secondary button-small" type="button" data-admin-coins="100000">+100,000</button>
+                  </div>
+                  <div class="admin-line">
+                    <input class="admin-input" id="admin-coins-amount" type="text" inputmode="numeric" maxlength="15" placeholder="How many" aria-label="Number of coins" autocomplete="off">
+                    <button class="button-secondary button-small" type="submit">Add</button>
+                    <button class="button-secondary button-small" type="button" data-admin-mode="remove">Take</button>
+                    <button class="button-secondary button-small" type="button" data-admin-mode="set">Set to</button>
+                  </div>
+                </form>
+
+                <form class="admin-card" id="admin-xp-form" novalidate>
+                  <h4 class="admin-label">XP</h4>
+                  <p class="admin-figure">
+                    <span class="admin-figure__value" id="admin-xp">0</span>
+                    <span class="admin-note" id="admin-xp-note"></span>
+                  </p>
+                  <div class="admin-meter" aria-hidden="true"><span id="admin-xp-fill"></span></div>
+                  <div class="admin-line">
+                    <input class="admin-input" id="admin-xp-amount" type="text" inputmode="numeric" maxlength="19" placeholder="How much" aria-label="Amount of XP" autocomplete="off">
+                    <button class="button-secondary button-small" type="submit">Add</button>
+                    <button class="button-secondary button-small" type="button" data-admin-mode="remove">Take</button>
+                    <button class="button-secondary button-small" type="button" data-admin-mode="set">Set to</button>
+                  </div>
+                </form>
+
+                <div class="admin-card admin-card--wide" id="admin-gifts-card" hidden>
+                  <h4 class="admin-label">Waiting for their device</h4>
+                  <p class="admin-note">Coins and items change when the game's menu is next open on this player's device.</p>
+                  <ul class="admin-rows" id="admin-gifts"></ul>
+                </div>
+
+                <div class="admin-card admin-card--wide">
+                  <h4 class="admin-label">Levels</h4>
+                  <div class="admin-levels" id="admin-levels" role="group" aria-label="Highest open level"></div>
+                  <p class="admin-note" id="admin-levels-note"></p>
+                  <label class="toggle" for="admin-crown"><input type="checkbox" id="admin-crown"><span>Golden crown (beat Level 7; giving it opens every level)</span></label>
+                </div>
+
+                <div class="admin-card admin-card--wide">
+                  <h4 class="admin-label">Finishes and sound packs</h4>
+                  <ul class="admin-items" id="admin-items"></ul>
+                  <div class="admin-line">
+                    <button class="button-secondary button-small" id="admin-items-all" type="button">Give everything</button>
+                    <button class="button-secondary button-small button-danger" id="admin-items-none" type="button">Take everything</button>
+                  </div>
+                </div>
+
+                <div class="admin-card admin-card--wide">
+                  <h4 class="admin-label">Saved runs</h4>
+                  <div class="admin-line">
+                    <select class="admin-input" id="admin-runs-level" aria-label="Which runs to show">
+                      <option value="ALL">All levels</option>
+                    </select>
+                    <button class="button-secondary button-small button-danger" id="admin-runs-clear" type="button">Delete these runs</button>
+                  </div>
+                  <div class="admin-scroll" id="admin-runs-scroll" tabindex="0" role="group" aria-label="Runs. Scroll for more.">
+                    <table class="admin-table">
+                      <thead><tr><th scope="col">Level</th><th scope="col">Score</th><th scope="col">Accuracy</th><th scope="col">Streak</th><th scope="col">Round</th><th scope="col">Finished</th><th scope="col"><span class="visually-hidden">Delete</span></th></tr></thead>
+                      <tbody id="admin-runs"></tbody>
+                    </table>
+                  </div>
+                  <p class="admin-note" id="admin-runs-note"></p>
+                </div>
+
+                <div class="admin-card admin-card--wide" id="admin-bests-card" hidden>
+                  <h4 class="admin-label">Arcade bests</h4>
+                  <ul class="admin-rows" id="admin-bests"></ul>
+                </div>
+
+                <div class="admin-card">
+                  <h4 class="admin-label">Name and password</h4>
+                  <form class="admin-line" id="admin-rename-form" novalidate>
+                    <input class="admin-input" id="admin-rename" type="text" maxlength="12" aria-label="Username" autocomplete="off" autocapitalize="off" spellcheck="false">
+                    <button class="button-secondary button-small" type="submit">Rename</button>
+                  </form>
+                  <form class="admin-line" id="admin-password-form" novalidate>
+                    <input class="admin-input" id="admin-password" type="text" maxlength="64" placeholder="New password" aria-label="New password" autocomplete="off" autocapitalize="off" spellcheck="false">
+                    <button class="button-secondary button-small" type="submit">Change</button>
+                  </form>
+                  <p class="admin-note">Tell the player their new password: nobody can look it up later.</p>
+                  <div class="admin-line" data-admin-only="server">
+                    <button class="button-secondary button-small" id="admin-sign-out" type="button">Sign out everywhere</button>
+                  </div>
+                </div>
+
+                <div class="admin-card admin-card--danger">
+                  <h4 class="admin-label">Start over or delete</h4>
+                  <p class="admin-note">Reset takes away coins, items, XP, levels and runs but keeps the account. Delete removes the player. Neither can be undone.</p>
+                  <div class="admin-line">
+                    <button class="button-secondary button-small button-danger" id="admin-reset" type="button">Reset player</button>
+                    <button class="button-secondary button-small button-danger" id="admin-delete" type="button">Delete player</button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div id="admin-section-log" role="tabpanel" aria-labelledby="admin-tab-log" hidden>
+          <div class="admin-log__tools">
+            <p class="admin-note" id="admin-log-note"></p>
+            <button class="button-secondary button-small button-danger" id="admin-log-clear" type="button">Clear the log</button>
+          </div>
+          <div class="admin-scroll" tabindex="0" role="group" aria-label="Activity. Scroll for more.">
+            <table class="admin-table">
+              <thead><tr><th scope="col">When</th><th scope="col">What changed</th></tr></thead>
+              <tbody id="admin-log"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="admin-cards" id="admin-section-tools" role="tabpanel" aria-labelledby="admin-tab-tools" hidden>
+          <form class="admin-card" id="admin-everyone-form" novalidate>
+            <h3 class="admin-label">Coins for everyone</h3>
+            <p class="admin-note" id="admin-everyone-note"></p>
+            <div class="admin-line">
+              <input class="admin-input" id="admin-everyone-amount" type="text" inputmode="numeric" maxlength="15" placeholder="How many" aria-label="Coins for every player" autocomplete="off">
+              <button class="button-secondary button-small" id="admin-everyone-give" type="submit">Give to everyone</button>
+            </div>
+          </form>
+          <form class="admin-card" id="admin-own-password-form" data-admin-only="device" novalidate>
+            <h3 class="admin-label">Admin password</h3>
+            <p class="admin-note">It keeps other players out of this panel. It cannot stop someone who knows their way around the browser's developer tools.</p>
+            <div class="admin-line">
+              <input class="admin-input" id="admin-own-password" type="password" maxlength="64" placeholder="New password" aria-label="New admin password" autocomplete="off">
+              <input class="admin-input" id="admin-own-password-again" type="password" maxlength="64" placeholder="Type it again" aria-label="New admin password again" autocomplete="off">
+              <button class="button-secondary button-small" type="submit">Change</button>
+            </div>
+          </form>
+          <div class="admin-card" data-admin-only="server">
+            <h3 class="admin-label">Admin key</h3>
+            <p class="admin-note">The server makes a new admin key at every start and prints it. To keep one key, start the server with your own in <code>ADMIN_KEY</code> (12 or more letters or digits). Whoever has the key can change every player, so keep it to yourself.</p>
+          </div>
+        </div>
+
+        <p class="admin-status" id="admin-status" role="status" hidden></p>
+      </div>
+    </div>
+  </section>
 </div>
 <script>
 (function hitscanModuleScope() {
@@ -4504,6 +5413,7 @@ const GAME_STATES = deepFreeze({
   SIGN_IN: 'SIGN_IN',
   MENU: 'MENU',
   ARMORY: 'ARMORY',
+  ADMIN: 'ADMIN',
   PLAYING: 'PLAYING',
   PAUSED: 'PAUSED',
   GAMEOVER: 'GAMEOVER'
@@ -5095,6 +6005,8 @@ const GAME_RULES = deepFreeze({
   pointsPerCoin: 10,
   // Beating a level for the first time (opening the next one, or the crown) pays this bonus.
   milestoneBonusCoins: 500,
+  // While the menu is open, an online player's device asks the server for the admin's changes this often.
+  serverSyncIntervalMs: 20000,
   maximumCoinBalance: 999999999,
   demonEmberIntervalMs: 70,
   demonEmberMaximum: 48,
@@ -5737,6 +6649,16 @@ const Formatters = {
     }
     const monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
     return parsedDate.getDate() + ' ' + monthNames[parsedDate.getMonth()];
+  },
+
+  /** "15 Nov 2026, 14:05", in the player's own time zone. */
+  formatDateTime(isoString) {
+    const parsedDate = new Date(isoString);
+    if (Number.isNaN(parsedDate.getTime())) {
+      return '';
+    }
+    return Formatters.formatShortDate(isoString) + ' ' + parsedDate.getFullYear() + ', '
+      + String(parsedDate.getHours()).padStart(2, '0') + ':' + String(parsedDate.getMinutes()).padStart(2, '0');
   }
 };
 
@@ -12470,6 +13392,9 @@ const STORAGE_KEYS = deepFreeze({
   // Each account's inventory file and progress (unlocked levels, arcade bests): prefix + account id.
   inventoryPrefix: 'hitscan3d.inventory.v2:',
   profilePrefix: 'hitscan3d.profile.v1:',
+  // This device's admin password and the log of what the admin changed. Removing this key from the
+  // browser's storage removes a forgotten admin password; the players keep everything.
+  admin: 'hitscan3d.admin.v1',
   // Data from before accounts. The first account to sign in on this device takes it over.
   armory: 'hitscan3d.armory.v1',
   inventory: 'hitscan3d.inventory.v2',
@@ -12925,6 +13850,33 @@ class LeaderboardManager {
     return (this.entriesByMode[mode] || []).filter((entry) => entry.userId === userId).slice(0, limit);
   }
 
+  /** Every run a player has saved on this device: by level, best first. */
+  runsOf(userId) {
+    return DIFFICULTY_KEYS.reduce((runs, levelKey) => runs.concat(this.playerRuns(levelKey, userId)), []);
+  }
+
+  /** Removes a player's runs that pass the test. Returns how many went. */
+  removeRuns(userId, matches) {
+    this.load();
+    let removed = 0;
+    DIFFICULTY_KEYS.forEach((levelKey) => {
+      const kept = this.entriesByMode[levelKey].filter((entry) => entry.userId !== userId || !matches(entry));
+      removed += this.entriesByMode[levelKey].length - kept.length;
+      this.entriesByMode[levelKey] = kept;
+    });
+    this.save();
+    return removed;
+  }
+
+  /** Puts a player's new name on their runs. */
+  renamePlayer(userId, name) {
+    this.load();
+    this.runsOf(userId).forEach((entry) => {
+      entry.name = name;
+    });
+    this.save();
+  }
+
   /** A player's place among the players on a level (rank 0 when they have no run there). */
   standingOf(mode, source, playerKey) {
     const players = this.topPlayers(mode, source, Infinity);
@@ -13034,6 +13986,21 @@ class DeviceAccounts {
     return digest;
   }
 
+  /** What is stored of a password: { salt, hash, rounds }. */
+  static credentials(password) {
+    const salt = DeviceAccounts.randomSalt();
+    const rounds = ACCOUNT_RULES.passwordHashRounds;
+    return { salt: salt, hash: DeviceAccounts.hashPassword(password, salt, rounds), rounds: rounds };
+  }
+
+  /** True for a stored password that can be checked (nothing from storage is trusted as-is). */
+  static areCredentials(candidate) {
+    return candidate !== null && typeof candidate === 'object'
+      && typeof candidate.salt === 'string' && /^[0-9a-f]{16,64}$/.test(candidate.salt)
+      && typeof candidate.hash === 'string' && /^[0-9a-f]{64}$/.test(candidate.hash)
+      && Number.isInteger(candidate.rounds) && candidate.rounds >= 1 && candidate.rounds <= 1000000;
+  }
+
   static randomSalt() {
     const bytes = new Uint8Array(16);
     try {
@@ -13058,12 +14025,9 @@ class DeviceAccounts {
     const candidates = parsed !== null && typeof parsed === 'object' && Array.isArray(parsed.accounts) ? parsed.accounts : [];
     for (let index = 0; index < candidates.length; index += 1) {
       const candidate = candidates[index];
-      const isValid = candidate !== null && typeof candidate === 'object'
+      const isValid = DeviceAccounts.areCredentials(candidate)
         && typeof candidate.id === 'string' && /^USR-[a-z0-9]{8,32}$/.test(candidate.id)
-        && typeof candidate.username === 'string' && ACCOUNT_RULES.usernamePattern.test(candidate.username)
-        && typeof candidate.salt === 'string' && /^[0-9a-f]{16,64}$/.test(candidate.salt)
-        && typeof candidate.hash === 'string' && /^[0-9a-f]{64}$/.test(candidate.hash)
-        && Number.isInteger(candidate.rounds) && candidate.rounds >= 1 && candidate.rounds <= 1000000;
+        && typeof candidate.username === 'string' && ACCOUNT_RULES.usernamePattern.test(candidate.username);
       if (isValid && !accounts.some((account) => account.username.toLowerCase() === candidate.username.toLowerCase())) {
         accounts.push({
           id: candidate.id,
@@ -13117,15 +14081,11 @@ class DeviceAccounts {
     if (this.find(username) !== null) {
       return { ok: false, reason: 'That username is already taken on this device. Pick another one, or sign in.' };
     }
-    const salt = DeviceAccounts.randomSalt();
-    const account = {
+    const account = Object.assign({
       id: IdentifierFactory.createUserId(),
       username: username,
-      salt: salt,
-      hash: DeviceAccounts.hashPassword(password, salt, ACCOUNT_RULES.passwordHashRounds),
-      rounds: ACCOUNT_RULES.passwordHashRounds,
       createdAt: new Date().toISOString()
-    };
+    }, DeviceAccounts.credentials(password));
     this.state.accounts.push(account);
     this.state.signedInId = account.id;
     this.state.lastUsername = account.username;
@@ -13148,6 +14108,62 @@ class DeviceAccounts {
   signOut() {
     this.load();
     this.state.signedInId = null;
+    this.save();
+  }
+
+  byId(id) {
+    return this.state.accounts.find((account) => account.id === id) || null;
+  }
+
+  /** @returns {{ok: boolean, reason?: string}} */
+  rename(id, username) {
+    this.load();
+    const account = this.byId(id);
+    const problem = AccountRules.usernameProblem(username);
+    if (account === null || problem !== null) {
+      return { ok: false, reason: problem || 'That player is no longer on this device.' };
+    }
+    const holder = this.find(username);
+    if (holder !== null && holder.id !== id) {
+      return { ok: false, reason: 'The username ' + holder.username + ' is already taken on this device.' };
+    }
+    if (account.username === username) {
+      return { ok: false, reason: username + ' already has that name.' };
+    }
+    if (this.state.lastUsername === account.username) {
+      this.state.lastUsername = username;
+    }
+    account.username = username;
+    this.save();
+    return { ok: true };
+  }
+
+  /** @returns {{ok: boolean, reason?: string}} */
+  setPassword(id, password) {
+    this.load();
+    const account = this.byId(id);
+    const problem = AccountRules.passwordProblem(password);
+    if (account === null || problem !== null) {
+      return { ok: false, reason: problem || 'That player is no longer on this device.' };
+    }
+    Object.assign(account, DeviceAccounts.credentials(password));
+    this.save();
+    return { ok: true };
+  }
+
+  remove(id) {
+    this.load();
+    const account = this.byId(id);
+    if (account === null) {
+      return;
+    }
+    this.state.accounts = this.state.accounts.filter((other) => other.id !== id);
+    if (this.state.signedInId === id) {
+      this.state.signedInId = null;
+    }
+    if (this.state.lastUsername === account.username) {
+      this.state.lastUsername = '';
+    }
     this.save();
   }
 }
@@ -13247,6 +14263,11 @@ class PlayerProfile {
     return levelKey === DIFFICULTY_KEYS[0] || this.state.unlocked.indexOf(levelKey) !== -1;
   }
 
+  /** The highest open level, 0 (Level 1) to 6 (Level 7). */
+  get highestLevel() {
+    return Math.max(...this.state.unlocked.map((levelKey) => DIFFICULTY_KEYS.indexOf(levelKey)));
+  }
+
   /** @returns {boolean} true when the level was locked until now */
   unlock(levelKey) {
     this.load();
@@ -13330,6 +14351,20 @@ class PlayerProfile {
       merged[key] = Math.max(merged[key] || 0, incoming[key]);
     });
     this.state.personalBests = merged;
+    this.save();
+  }
+
+  clearBest(key) {
+    this.load();
+    const bests = Object.assign({}, this.state.personalBests);
+    delete bests[key];
+    this.state.personalBests = bests;
+    this.save();
+  }
+
+  /** Back to a new player: Level 1, with no XP, crown or bests. */
+  reset() {
+    this.state = PlayerProfile.createDefaultState();
     this.save();
   }
 }
@@ -13418,6 +14453,47 @@ class AccountService {
     this.storage.write(STORAGE_KEYS.session, JSON.stringify({ token: token, id: answer.user.id, username: answer.user.username, origin: window.location.origin }));
     this.device.rememberUsername(answer.user.username);
     return this.current;
+  }
+
+  /** After the admin changed accounts on this device: the signed-in player as they are now, or null when deleted. */
+  refreshDevicePlayer() {
+    if (this.current !== null && !this.current.isOnline) {
+      this.device.load();
+      const account = this.device.byId(this.current.id);
+      this.current = account !== null ? { id: account.id, username: account.username, isOnline: false } : null;
+    }
+    return this.current;
+  }
+
+  /**
+   * Takes in what the server now says about the signed-in player's progress, and tells what is
+   * different from the last time it said so. The game's own copy can be ahead of the server (a
+   * round that could not be posted), so only a change on the server's side counts.
+   * @param {{unlocked?: string[], xp?: number, crown?: boolean}} answer
+   * @returns {{unlocked: boolean, xp: boolean, crown: boolean}}
+   */
+  noteServerProgress(answer) {
+    const changed = { unlocked: false, xp: false, crown: false };
+    if (Array.isArray(answer.unlocked)) {
+      changed.unlocked = answer.unlocked.join() !== (this.serverUnlocked || []).join();
+      this.serverUnlocked = answer.unlocked;
+    }
+    if (typeof answer.xp === 'number') {
+      changed.xp = answer.xp !== this.serverXp;
+      this.serverXp = answer.xp;
+    }
+    if (typeof answer.crown === 'boolean') {
+      changed.crown = answer.crown !== this.serverCrown;
+      this.serverCrown = answer.crown;
+    }
+    return changed;
+  }
+
+  /** The admin gave the signed-in online player a new name. */
+  acceptNewName(username) {
+    this.current = { id: this.current.id, username: username, isOnline: true };
+    this.storage.write(STORAGE_KEYS.session, JSON.stringify({ token: this.token, id: this.current.id, username: username, origin: window.location.origin }));
+    this.device.rememberUsername(username);
   }
 
   static serverReason(error) {
@@ -13649,6 +14725,14 @@ class GlobalLeaderboardClient {
     }, token);
   }
 
+  /**
+   * Tells the server this device's coins and items and which gifts it has applied. Resolves the
+   * account as it is now ({ user, unlocked, xp, crown }) and the gifts still waiting for it.
+   */
+  syncInventory(inventory, appliedGifts, token) {
+    return this.requestJson('POST', '/api/inventory', { inventory: inventory, applied: appliedGifts }, token);
+  }
+
   /** One player's runs on a level, best first. */
   fetchPlayerRuns(difficultyIndex, username, limit) {
     return this.requestJson('GET', '/api/leaderboard?difficulty=' + difficultyIndex + '&player=' + encodeURIComponent(username) + '&limit=' + limit);
@@ -13689,6 +14773,41 @@ class GlobalLeaderboardClient {
    purchase in another tab is never lost. Signed out, it keeps nothing.
    ------------------------------------------------------------------------- */
 
+/**
+ * An admin's change to a player's coins and items, made in this order:
+ * { reset: true, coins: { mode: 'add' | 'remove' | 'set', amount }, give: [names], take: [names] }.
+ * The leaderboard server sends its gifts in the same shape.
+ */
+const InventoryChange = {
+  /** Applies a change to { wallet, lifetimeCoins, roundsBanked, purchased }. */
+  apply(state, change) {
+    if (change.reset === true) {
+      state.wallet = 0;
+      state.lifetimeCoins = 0;
+      state.roundsBanked = 0;
+      state.purchased = [];
+    }
+    if (change.coins) {
+      const before = state.wallet;
+      const amount = InventoryStore.toCoinCount(change.coins.amount);
+      const totals = { add: before + amount, remove: before - amount, set: amount };
+      state.wallet = InventoryStore.toCoinCount(totals[change.coins.mode] === undefined ? before : totals[change.coins.mode]);
+      state.lifetimeCoins = InventoryStore.toCoinCount(state.lifetimeCoins + Math.max(0, state.wallet - before));
+    }
+    const names = (list) => (Array.isArray(list) ? list : []);
+    names(change.give).forEach((name) => {
+      const item = InventoryStore.itemByName(name);
+      if (item !== null && item.price > 0 && state.purchased.indexOf(name) === -1) {
+        state.purchased = state.purchased.concat(name);
+      }
+    });
+    state.purchased = state.purchased.filter((name) => names(change.take).indexOf(name) === -1);
+  }
+};
+
+/** Gifts from the leaderboard server carry an id, so one is never applied twice. */
+const GIFT_ID_PATTERN = /^GFT-[a-z0-9-]{6,40}$/;
+
 class InventoryStore {
   /**
    * @param {SafeStorage} storage
@@ -13716,7 +14835,9 @@ class InventoryStore {
         crosshairStyle: crosshair.style,
         soundPack: DEFAULT_SOUND_PACK_ID
       },
-      crosshair: { thickness: crosshair.thickness, gap: crosshair.gap, color: crosshair.color, dynamic: crosshair.dynamic }
+      crosshair: { thickness: crosshair.thickness, gap: crosshair.gap, color: crosshair.color, dynamic: crosshair.dynamic },
+      // Gifts applied here that the leaderboard server has not confirmed yet.
+      appliedGifts: []
     };
   }
 
@@ -13785,6 +14906,8 @@ class InventoryStore {
     const crosshair = CrosshairRenderer.normalize(Object.assign({}, candidate.crosshair, { style: equipped.crosshairStyle }));
     validated.equipped.crosshairStyle = crosshair.style;
     validated.crosshair = { thickness: crosshair.thickness, gap: crosshair.gap, color: crosshair.color, dynamic: crosshair.dynamic };
+    validated.appliedGifts = (Array.isArray(candidate.appliedGifts) ? candidate.appliedGifts : [])
+      .filter((giftId) => typeof giftId === 'string' && GIFT_ID_PATTERN.test(giftId));
     return validated;
   }
 
@@ -13852,9 +14975,56 @@ class InventoryStore {
       roundsBanked: state.roundsBanked,
       purchased: state.purchased,
       equipped: state.equipped,
-      crosshair: state.crosshair
+      crosshair: state.crosshair,
+      appliedGifts: state.appliedGifts
     });
     return this.storage.write(this.storageKey, payload);
+  }
+
+  /**
+   * Applies an admin's change (see InventoryChange). When the equipped finish
+   * or sound pack is taken, the free one goes back on. A gift's id is saved in
+   * the same write as its coins, so a gift counts once, or not at all.
+   * @returns {boolean} true when the change is saved
+   */
+  applyChange(change, giftId) {
+    this.load();
+    const state = this.state;
+    InventoryChange.apply(state, change);
+    if (!this.isOwned(state.equipped.weaponSkin)) {
+      state.equipped.weaponSkin = DEFAULT_SKIN_ID;
+    }
+    if (!this.ownsItem(SoundPackCatalog.byId(state.equipped.soundPack))) {
+      state.equipped.soundPack = DEFAULT_SOUND_PACK_ID;
+    }
+    if (giftId) {
+      state.appliedGifts = state.appliedGifts.concat(giftId);
+    }
+    return this.save();
+  }
+
+  /** The server has crossed these gifts off its list. */
+  finishGifts(giftIds) {
+    this.load();
+    this.state.appliedGifts = this.state.appliedGifts.filter((giftId) => giftIds.indexOf(giftId) === -1);
+    this.save();
+  }
+
+  get appliedGifts() {
+    return this.state.appliedGifts;
+  }
+
+  /** The coins and items, as the leaderboard server and the Admin panel are told about them. */
+  report() {
+    this.load();
+    const state = this.state;
+    return {
+      wallet: state.wallet,
+      lifetimeCoins: state.lifetimeCoins,
+      roundsBanked: state.roundsBanked,
+      purchased: state.purchased.slice(),
+      equipped: { weaponSkin: state.equipped.weaponSkin, soundPack: state.equipped.soundPack }
+    };
   }
 
   get userId() {
@@ -13984,6 +15154,416 @@ class InventoryStore {
     this.state.equipped.crosshairStyle = crosshair.style;
     this.state.crosshair = { thickness: crosshair.thickness, gap: crosshair.gap, color: crosshair.color, dynamic: crosshair.dynamic };
     return this.save();
+  }
+}
+
+/* -------------------------------------------------------------------------
+   The Admin panel's two ways to reach players. DeviceAdmin changes the
+   accounts made in this browser; ServerAdmin asks the leaderboard server to
+   change the online ones. Both answer the same calls with promises, and a
+   refused call rejects with the reason to show. One change to a player is
+   { type, ... }:
+     gift       { change }             coins and items (see InventoryChange)
+     xp         { mode: add | remove | set, amount }
+     crown      { value }              giving it opens every level
+     levels     { highest: 0 to 6 }    the highest open level
+     deleteRun  { runId }              one run
+     clearRuns  { level: 0 to 6 }      a level's runs, or every run without a level
+     clearBest  { key }                an arcade best (device only)
+     rename     { username }
+     password   { password }
+     signOut    ends the player's sessions (server only)
+     cancelGift { giftId }             a gift no device has collected yet (server only)
+     reset      back to a new player
+     delete     the account and everything it has
+   ------------------------------------------------------------------------- */
+
+const ADMIN_RULES = deepFreeze({
+  logSize: 300,
+  pageSize: 50,
+  maxPageSize: 200,
+  maximumXp: 1e12,
+  // An open panel locks itself after this long without a click or a key.
+  idleLockMs: 10 * 60 * 1000
+});
+
+class DeviceAdmin {
+  /**
+   * @param {SafeStorage} storage
+   * @param {DeviceAccounts} accounts
+   * @param {LeaderboardManager} leaderboard
+   */
+  constructor(storage, accounts, leaderboard) {
+    this.storage = storage;
+    this.accounts = accounts;
+    this.leaderboard = leaderboard;
+    this.isOnline = false;
+    this.isUnlocked = false;
+    this.lockFile = null;
+    this.entries = [];
+  }
+
+  /** The admin password, kept like the players' (salted and stretched), and what the admin changed. */
+  load() {
+    let file = null;
+    try {
+      file = JSON.parse(this.storage.read(STORAGE_KEYS.admin) || 'null');
+    } catch (error) {
+      file = null;
+    }
+    const isFile = file !== null && typeof file === 'object';
+    this.lockFile = isFile && DeviceAccounts.areCredentials(file.lock)
+      ? { salt: file.lock.salt, hash: file.lock.hash, rounds: file.lock.rounds }
+      : null;
+    this.entries = (isFile && Array.isArray(file.log) ? file.log : [])
+      .filter((entry) => entry !== null && typeof entry === 'object' && typeof entry.at === 'string' && typeof entry.detail === 'string')
+      .slice(0, ADMIN_RULES.logSize)
+      .map((entry) => ({ at: entry.at, detail: entry.detail.slice(0, 300) }));
+  }
+
+  save() {
+    return this.storage.write(STORAGE_KEYS.admin, JSON.stringify({ version: 1, lock: this.lockFile, log: this.entries }));
+  }
+
+  /** True until this device has an admin password; the first one typed becomes it. */
+  get needsPassword() {
+    this.load();
+    return this.lockFile === null;
+  }
+
+  unlock(password) {
+    this.load();
+    if (this.lockFile === null) {
+      return this.changePassword(password).then(() => {
+        this.isUnlocked = true;
+      });
+    }
+    if (DeviceAccounts.hashPassword(password, this.lockFile.salt, this.lockFile.rounds) !== this.lockFile.hash) {
+      return Promise.reject(new Error('Wrong admin password.'));
+    }
+    this.isUnlocked = true;
+    return Promise.resolve();
+  }
+
+  lock() {
+    this.isUnlocked = false;
+  }
+
+  changePassword(password) {
+    const problem = AccountRules.passwordProblem(password);
+    if (problem !== null) {
+      return Promise.reject(new Error(problem));
+    }
+    this.load();
+    this.lockFile = DeviceAccounts.credentials(password);
+    this.save();
+    return Promise.resolve();
+  }
+
+  note(detail) {
+    this.load();
+    this.entries.unshift({ at: new Date().toISOString(), detail: detail });
+    this.entries.length = Math.min(this.entries.length, ADMIN_RULES.logSize);
+    this.save();
+  }
+
+  /** One row per account, with what the player list shows. */
+  rows() {
+    this.accounts.load();
+    this.leaderboard.load();
+    return this.accounts.state.accounts.map((account) => {
+      const profile = new PlayerProfile(this.storage, account.id);
+      const runs = this.leaderboard.runsOf(account.id);
+      return {
+        id: account.id,
+        username: account.username,
+        createdAt: account.createdAt,
+        xp: profile.xp,
+        crown: profile.hasCrown,
+        highestLevel: profile.highestLevel,
+        runs: runs.length,
+        coins: new InventoryStore(this.storage, account.id).coins,
+        lastActiveAt: DeviceAdmin.latestRunAt(runs),
+        gifts: 0
+      };
+    });
+  }
+
+  static latestRunAt(runs) {
+    return runs.reduce((latest, run) => (latest === null || run.dateIso > latest ? run.dateIso : latest), null);
+  }
+
+  overview() {
+    const rows = this.rows();
+    const sum = (field) => rows.reduce((total, row) => total + row[field], 0);
+    return Promise.resolve({ players: rows.length, coins: sum('coins'), xp: sum('xp'), runs: sum('runs'), gifts: 0 });
+  }
+
+  /** A page of the accounts whose name contains `search`, in one of the panel's orders. */
+  players(query) {
+    const byName = (first, second) => (first.username.toLowerCase() < second.username.toLowerCase() ? -1 : 1);
+    const newestFirst = (first, second) => (first === second ? 0 : first < second ? 1 : -1);
+    const orders = {
+      name: byName,
+      xp: (first, second) => second.xp - first.xp || byName(first, second),
+      coins: (first, second) => second.coins - first.coins || byName(first, second),
+      newest: (first, second) => newestFirst(first.createdAt, second.createdAt) || byName(first, second),
+      active: (first, second) => newestFirst(first.lastActiveAt || first.createdAt, second.lastActiveAt || second.createdAt) || byName(first, second)
+    };
+    const wanted = query.search.toLowerCase();
+    const rows = this.rows().filter((row) => row.username.toLowerCase().indexOf(wanted) !== -1).sort(orders[query.sort] || byName);
+    return Promise.resolve({ total: rows.length, offset: query.offset, players: rows.slice(query.offset, query.offset + query.limit) });
+  }
+
+  detail(account) {
+    this.leaderboard.load();
+    const profile = new PlayerProfile(this.storage, account.id);
+    const inventory = new InventoryStore(this.storage, account.id);
+    const runs = this.leaderboard.runsOf(account.id);
+    return {
+      id: account.id,
+      username: account.username,
+      createdAt: account.createdAt,
+      xp: profile.xp,
+      crown: profile.hasCrown,
+      unlocked: profile.state.unlocked.slice(),
+      earnedHighest: 0,
+      runCount: runs.length,
+      runs: runs.map((run) => ({
+        id: run.id,
+        level: run.mode,
+        score: run.score,
+        accuracy: Math.round(run.accuracy * 10000) / 100,
+        maxStreak: run.bestStreak,
+        durationSeconds: run.roundSeconds !== null ? run.roundSeconds : Math.round(run.durationMs / 1000),
+        finishedAt: run.dateIso
+      })),
+      bests: Object.assign({}, profile.personalBests),
+      sessions: this.accounts.state.signedInId === account.id ? 1 : 0,
+      lastActiveAt: DeviceAdmin.latestRunAt(runs),
+      inventory: Object.assign(inventory.report(), { reportedAt: null }),
+      gifts: []
+    };
+  }
+
+  player(id) {
+    this.accounts.load();
+    const account = this.accounts.byId(id);
+    return account !== null
+      ? Promise.resolve(this.detail(account))
+      : Promise.reject(new Error('That player is no longer on this device.'));
+  }
+
+  /** Applies one change. Resolves { message, player }: the player as they are now, or null once deleted. */
+  change(id, action) {
+    this.accounts.load();
+    const account = this.accounts.byId(id);
+    if (account === null) {
+      return Promise.reject(new Error('That player is no longer on this device.'));
+    }
+    let message = '';
+    try {
+      message = this.apply(account, action);
+    } catch (error) {
+      return Promise.reject(error);
+    }
+    this.note(message);
+    const updated = this.accounts.byId(id);
+    return Promise.resolve({ message: message, player: updated !== null ? this.detail(updated) : null });
+  }
+
+  /** Makes the change and says it in words; throws with the reason when it is refused. */
+  apply(account, action) {
+    const name = account.username;
+    const profile = new PlayerProfile(this.storage, account.id);
+    const inventory = new InventoryStore(this.storage, account.id);
+    const topLevel = DIFFICULTY_KEYS.length - 1;
+    const count = (total) => Formatters.formatInteger(total);
+    const requireOk = (result) => {
+      if (!result.ok) {
+        throw new Error(result.reason);
+      }
+    };
+    switch (action.type) {
+      case 'gift': {
+        const before = inventory.coins;
+        inventory.applyChange(action.change);
+        const parts = [];
+        if (action.change.coins) {
+          parts.push('coins ' + count(before) + ' → ' + count(inventory.coins));
+        }
+        if (action.change.give) {
+          parts.push('+ ' + action.change.give.join(', '));
+        }
+        if (action.change.take) {
+          parts.push('− ' + action.change.take.join(', '));
+        }
+        return name + ': ' + parts.join('; ');
+      }
+      case 'xp': {
+        const before = profile.xp;
+        const after = action.mode === 'add' ? before + action.amount : action.mode === 'remove' ? before - action.amount : action.amount;
+        profile.setXp(MathUtils.clamp(after, 0, ADMIN_RULES.maximumXp));
+        return name + ': XP ' + count(before) + ' → ' + count(profile.xp);
+      }
+      case 'crown': {
+        if (action.value) {
+          // The crown means Level 7 is beaten, so every level is open.
+          profile.setUnlocked(DIFFICULTY_KEYS);
+        }
+        profile.setCrown(action.value);
+        return action.value ? name + ' has the golden crown, and every level is open' : name + ' no longer has the golden crown';
+      }
+      case 'levels': {
+        const losesCrown = profile.hasCrown && action.highest < topLevel;
+        profile.setUnlocked(DIFFICULTY_KEYS.slice(0, action.highest + 1));
+        if (losesCrown) {
+          profile.setCrown(false);
+        }
+        return name + ': ' + (action.highest === 0 ? 'only Level 1 is open' : 'Levels 1 to ' + (action.highest + 1) + ' are open')
+          + (losesCrown ? '. The crown went with Level 7' : '');
+      }
+      case 'deleteRun': {
+        const run = this.leaderboard.runsOf(account.id).find((entry) => entry.id === action.runId);
+        if (run === undefined) {
+          throw new Error('That run is not on the board any more.');
+        }
+        this.leaderboard.removeRuns(account.id, (entry) => entry.id === run.id);
+        return 'Deleted ' + name + "'s run of " + count(run.score) + ' on ' + DIFFICULTY_CONFIG[run.mode].label;
+      }
+      case 'clearRuns': {
+        const levelKey = action.level === undefined ? null : DIFFICULTY_KEYS[action.level];
+        const removed = this.leaderboard.removeRuns(account.id, (entry) => levelKey === null || entry.mode === levelKey);
+        return 'Deleted ' + count(removed) + (removed === 1 ? ' run' : ' runs') + ' of ' + name + (levelKey === null ? '' : ' on ' + DIFFICULTY_CONFIG[levelKey].label);
+      }
+      case 'clearBest': {
+        profile.clearBest(action.key);
+        return 'Deleted ' + name + "'s arcade best: " + AdminPanel.bestLabel(action.key);
+      }
+      case 'rename': {
+        requireOk(this.accounts.rename(account.id, action.username));
+        this.leaderboard.renamePlayer(account.id, action.username);
+        return name + ' is now ' + action.username;
+      }
+      case 'password': {
+        requireOk(this.accounts.setPassword(account.id, action.password));
+        return name + ' has a new password';
+      }
+      case 'reset': {
+        profile.reset();
+        inventory.applyChange({ reset: true });
+        this.leaderboard.removeRuns(account.id, () => true);
+        return name + ' starts over: coins, items, XP, levels, crown, runs and bests are gone';
+      }
+      case 'delete': {
+        this.accounts.remove(account.id);
+        this.storage.remove(STORAGE_KEYS.profilePrefix + account.id);
+        this.storage.remove(STORAGE_KEYS.inventoryPrefix + account.id);
+        this.leaderboard.removeRuns(account.id, () => true);
+        return 'Deleted the account ' + name + ' and everything it had';
+      }
+      default: {
+        throw new Error('That cannot be changed here.');
+      }
+    }
+  }
+
+  /** The same number of coins for every player on this device. Resolves the change in words. */
+  giveEveryone(coins) {
+    this.accounts.load();
+    const accounts = this.accounts.state.accounts;
+    accounts.forEach((account) => new InventoryStore(this.storage, account.id).applyChange({ coins: { mode: 'add', amount: coins } }));
+    const message = '+' + Formatters.formatInteger(coins) + (coins === 1 ? ' coin' : ' coins') + ' for ' + accounts.length + (accounts.length === 1 ? ' player' : ' players');
+    this.note(message);
+    return Promise.resolve(message);
+  }
+
+  log() {
+    this.load();
+    return Promise.resolve(this.entries.slice());
+  }
+
+  clearLog() {
+    this.load();
+    this.entries = [];
+    this.save();
+    return Promise.resolve();
+  }
+}
+
+class ServerAdmin {
+  /** @param {GlobalLeaderboardClient} globalBoard */
+  constructor(globalBoard) {
+    this.globalBoard = globalBoard;
+    this.isOnline = true;
+    // The server's admin has a key, never a password to choose here.
+    this.needsPassword = false;
+    // Kept in memory only: a reload locks the panel.
+    this.token = null;
+  }
+
+  get isUnlocked() {
+    return this.token !== null;
+  }
+
+  /** An admin request. Rejects with the reason to show; `isLocked` marks a token the server no longer accepts. */
+  request(method, path, body) {
+    return this.globalBoard.requestJson(method, '/api/admin/' + path, body, this.token).catch((error) => {
+      const failure = new Error(AccountService.serverReason(error));
+      if (error && error.status === 401 && this.token !== null) {
+        this.token = null;
+        failure.isLocked = true;
+      }
+      failure.status = error ? error.status : undefined;
+      throw failure;
+    });
+  }
+
+  unlock(key) {
+    return this.request('POST', 'login', { key: key }).then((answer) => {
+      this.token = answer.token;
+    }, (error) => {
+      if (error.status === 404) {
+        throw new Error('This leaderboard server is an older one without admin tools. Get the new server below, then start it again.');
+      }
+      throw error;
+    });
+  }
+
+  lock() {
+    if (this.token !== null) {
+      const token = this.token;
+      this.token = null;
+      this.globalBoard.requestJson('POST', '/api/admin/logout', {}, token).catch(() => {});
+    }
+  }
+
+  overview() {
+    return this.request('GET', 'overview');
+  }
+
+  players(query) {
+    return this.request('GET', 'players?search=' + encodeURIComponent(query.search) + '&sort=' + query.sort + '&offset=' + query.offset + '&limit=' + query.limit);
+  }
+
+  player(id) {
+    return this.request('GET', 'player?id=' + encodeURIComponent(id)).then((answer) => answer.player);
+  }
+
+  change(id, action) {
+    return this.request('POST', 'player', { id: id, action: action });
+  }
+
+  giveEveryone(coins) {
+    return this.request('POST', 'everyone', { coins: coins }).then((answer) => answer.message);
+  }
+
+  log() {
+    return this.request('GET', 'log').then((answer) => answer.entries);
+  }
+
+  clearLog() {
+    return this.request('POST', 'log/clear', {});
   }
 }
 
@@ -15221,6 +16801,7 @@ class UIController {
       pauseScreen: requireElement(documentRef, 'screen-pause'),
       overScreen: requireElement(documentRef, 'screen-over'),
       armoryScreen: requireElement(documentRef, 'screen-armory'),
+      adminScreen: requireElement(documentRef, 'screen-admin'),
       walletAmount: requireElement(documentRef, 'wallet-amount'),
       loadoutSwatch: requireElement(documentRef, 'loadout-swatch'),
       loadoutSkinName: requireElement(documentRef, 'loadout-skin-name'),
@@ -15229,6 +16810,8 @@ class UIController {
       playerName: requireElement(documentRef, 'player-name'),
       playerWhere: requireElement(documentRef, 'player-where'),
       signOutButton: requireElement(documentRef, 'sign-out-button'),
+      adminButton: requireElement(documentRef, 'admin-button'),
+      menuGift: requireElement(documentRef, 'menu-gift'),
       overCoins: requireElement(documentRef, 'over-coins'),
       overCoinsEarned: requireElement(documentRef, 'over-coins-earned'),
       overCoinsLabel: requireElement(documentRef, 'over-coins-label'),
@@ -15378,6 +16961,7 @@ class UIController {
     elements.armoryButton.addEventListener('click', () => callbacks.onOpenArmory('FINISHES'));
     elements.crosshairButton.addEventListener('click', () => callbacks.onOpenArmory('CROSSHAIR'));
     elements.signOutButton.addEventListener('click', () => callbacks.onSignOut());
+    elements.adminButton.addEventListener('click', () => callbacks.onOpenAdmin());
   }
 
   /** Arrow-key roving focus inside a radio group or tab list. */
@@ -15424,6 +17008,7 @@ class UIController {
     this.elements.pauseScreen.hidden = stateName !== GAME_STATES.PAUSED;
     this.elements.overScreen.hidden = stateName !== GAME_STATES.GAMEOVER;
     this.elements.armoryScreen.hidden = stateName !== GAME_STATES.ARMORY;
+    this.elements.adminScreen.hidden = stateName !== GAME_STATES.ADMIN;
   }
 
   /** The level being played (Demon re-tints the HUD accents through CSS). */
@@ -15436,6 +17021,12 @@ class UIController {
   setPlayer(account) {
     this.elements.playerName.textContent = account !== null ? account.username : '—';
     this.elements.playerWhere.textContent = account !== null && account.isOnline ? 'Player · online account' : 'Player · on this device';
+  }
+
+  /** What the admin just sent this player ("+5,000 coins"), in the menu's player card; '' hides it. */
+  showGift(text) {
+    this.elements.menuGift.hidden = text === '';
+    this.elements.menuGift.textContent = text === '' ? '' : 'From the admin: ' + text;
   }
 
   /**
@@ -16247,7 +17838,8 @@ class LeaderboardPanel {
 class AccountView {
   /**
    * @param {Document} documentRef
-   * @param {{onSubmit: function(string, string, string, string): void}} callbacks mode, username, password, password again
+   * @param {{onSubmit: function(string, string, string, string): void, onOpenAdmin: function(): void}} callbacks
+   *   onSubmit: mode, username, password, password again
    */
   constructor(documentRef, callbacks) {
     this.documentRef = documentRef;
@@ -16262,7 +17854,8 @@ class AccountView {
       confirm: requireElement(documentRef, 'account-confirm'),
       confirmField: requireElement(documentRef, 'account-confirm-field'),
       error: requireElement(documentRef, 'account-error'),
-      submit: requireElement(documentRef, 'account-submit')
+      submit: requireElement(documentRef, 'account-submit'),
+      admin: requireElement(documentRef, 'account-admin-button')
     };
     this.tabButtons = Array.prototype.slice.call(this.elements.tabs.querySelectorAll('[data-account-mode]'));
     this.mode = 'CREATE';
@@ -16275,6 +17868,7 @@ class AccountView {
       tab.addEventListener('click', () => this.setMode(tab.getAttribute('data-account-mode')));
       tab.addEventListener('keydown', (event) => radioKeys(event, this.tabButtons, (nextTab) => this.setMode(nextTab.getAttribute('data-account-mode'))));
     }
+    this.elements.admin.addEventListener('click', () => this.callbacks.onOpenAdmin());
     this.elements.form.addEventListener('submit', (event) => {
       event.preventDefault();
       if (this.isBusy) {
@@ -16329,6 +17923,8 @@ class AccountView {
   setBusy(isBusy, label) {
     this.isBusy = isBusy;
     this.elements.submit.disabled = isBusy;
+    // Which players the panel manages depends on the server check, which this waits for too.
+    this.elements.admin.disabled = isBusy;
     if (isBusy) {
       this.elements.submit.textContent = label || 'One moment…';
     } else {
@@ -17235,6 +18831,891 @@ class ArmoryView {
   }
 }
 
+/* -------------------------------------------------------------------------
+   AdminPanel — the admin's screen: a locked door (this device's admin
+   password, or the leaderboard server's admin key), then the players, a log
+   of every change and a few tools. It works through DeviceAdmin or
+   ServerAdmin, so both kinds of player are changed the same way; an online
+   player's coins and items wait as gifts until that player's device collects
+   them. Changes that cannot be undone need a second press.
+   ------------------------------------------------------------------------- */
+
+class AdminPanel {
+  /**
+   * @param {Document} documentRef
+   * @param {{onClose: function(): void, onSuccess: function(): void, onDenied: function(): void, onDownloadServer: function(): void}} callbacks
+   */
+  constructor(documentRef, callbacks) {
+    this.documentRef = documentRef;
+    this.callbacks = callbacks;
+    const byId = (id) => requireElement(documentRef, 'admin-' + id);
+    this.elements = {
+      screen: requireElement(documentRef, 'screen-admin'),
+      gate: byId('gate'),
+      gateTitle: byId('gate-title'),
+      gateText: byId('gate-text'),
+      gateForm: byId('gate-form'),
+      secretLabel: byId('secret-label'),
+      secret: byId('secret'),
+      secretAgainField: byId('secret-again-field'),
+      secretAgain: byId('secret-again'),
+      gateError: byId('gate-error'),
+      gateSubmit: byId('gate-submit'),
+      gateBack: byId('gate-back'),
+      serverDownload: byId('server-download'),
+      panel: byId('panel'),
+      where: byId('where'),
+      refresh: byId('refresh'),
+      lock: byId('lock'),
+      close: byId('close'),
+      statPlayers: byId('stat-players'),
+      statCoins: byId('stat-coins'),
+      statXp: byId('stat-xp'),
+      statRuns: byId('stat-runs'),
+      tabs: byId('tabs'),
+      status: byId('status'),
+      sectionPlayers: byId('section-players'),
+      sectionLog: byId('section-log'),
+      sectionTools: byId('section-tools'),
+      search: byId('search'),
+      sort: byId('sort'),
+      count: byId('count'),
+      list: byId('list'),
+      more: byId('more'),
+      detailEmpty: byId('detail-empty'),
+      detail: byId('detail'),
+      back: byId('back'),
+      face: byId('face'),
+      name: byId('name'),
+      meta: byId('meta'),
+      chips: byId('chips'),
+      coins: byId('coins'),
+      coinsNote: byId('coins-note'),
+      coinsForm: byId('coins-form'),
+      coinsAmount: byId('coins-amount'),
+      xp: byId('xp'),
+      xpNote: byId('xp-note'),
+      xpFill: byId('xp-fill'),
+      xpForm: byId('xp-form'),
+      xpAmount: byId('xp-amount'),
+      levels: byId('levels'),
+      levelsNote: byId('levels-note'),
+      crown: byId('crown'),
+      items: byId('items'),
+      itemsAll: byId('items-all'),
+      itemsNone: byId('items-none'),
+      giftsCard: byId('gifts-card'),
+      gifts: byId('gifts'),
+      runsLevel: byId('runs-level'),
+      runsClear: byId('runs-clear'),
+      runsScroll: byId('runs-scroll'),
+      runs: byId('runs'),
+      runsNote: byId('runs-note'),
+      bestsCard: byId('bests-card'),
+      bests: byId('bests'),
+      renameForm: byId('rename-form'),
+      rename: byId('rename'),
+      passwordForm: byId('password-form'),
+      password: byId('password'),
+      signOut: byId('sign-out'),
+      reset: byId('reset'),
+      remove: byId('delete'),
+      log: byId('log'),
+      logNote: byId('log-note'),
+      logClear: byId('log-clear'),
+      everyoneForm: byId('everyone-form'),
+      everyoneNote: byId('everyone-note'),
+      everyoneAmount: byId('everyone-amount'),
+      everyoneGive: byId('everyone-give'),
+      ownPasswordForm: byId('own-password-form'),
+      ownPassword: byId('own-password'),
+      ownPasswordAgain: byId('own-password-again')
+    };
+    this.tabButtons = Array.prototype.slice.call(this.elements.tabs.querySelectorAll('[data-admin-tab]'));
+    this.backend = null;
+    this.tab = 'PLAYERS';
+    this.players = [];
+    this.playerTotal = 0;
+    /** The open player in full (see DeviceAdmin.detail), or null. */
+    this.player = null;
+    // The newest list and player asked for; older answers are dropped.
+    this.listRequestId = 0;
+    this.playerRequestId = 0;
+    this.isOpen = false;
+    this.isBusy = false;
+    this.lastUseMs = -Infinity;
+    this.searchTimerId = 0;
+    this.statusTimerId = 0;
+    // The button waiting for its second press.
+    this.armed = null;
+  }
+
+  /** "Time Attack · Hard" for TIME_ATTACK_HARD, "Gridshot · 9 nodes" for GRIDSHOT_9. */
+  static bestLabel(key) {
+    const level = DIFFICULTY_CONFIG[key.replace(/^TIME_ATTACK_/, '')];
+    return level ? 'Time Attack · ' + level.label : 'Gridshot · ' + key.replace(/^GRIDSHOT_/, '') + ' nodes';
+  }
+
+  /** The coins and items a player will have once their device has collected every waiting gift. */
+  static afterGifts(detail) {
+    const state = Object.assign({ wallet: 0, lifetimeCoins: 0, roundsBanked: 0, purchased: [] }, detail.inventory);
+    detail.gifts.forEach((gift) => InventoryChange.apply(state, gift.change));
+    return state;
+  }
+
+  make(tagName, className, text) {
+    const element = this.documentRef.createElement(tagName);
+    if (className) {
+      element.className = className;
+    }
+    if (text !== undefined) {
+      element.textContent = text;
+    }
+    return element;
+  }
+
+  makeButton(text, attribute, value, isDanger) {
+    const button = this.make('button', 'button-secondary button-small' + (isDanger ? ' button-danger' : ''), text);
+    button.type = 'button';
+    button.setAttribute(attribute, value);
+    return button;
+  }
+
+  bind(radioKeys) {
+    const elements = this.elements;
+    const onClick = (element, handler) => element.addEventListener('click', handler);
+    const onSubmit = (form, handler) => form.addEventListener('submit', (event) => {
+      event.preventDefault();
+      handler();
+    });
+    /** Clicks on the buttons inside a list that is redrawn: handler(attribute value, button). */
+    const onListClick = (list, attribute, handler) => list.addEventListener('click', (event) => {
+      const button = event.target.closest('[' + attribute + ']');
+      if (button !== null) {
+        handler(button.getAttribute(attribute), button);
+      }
+    });
+
+    const touch = () => this.touch();
+    elements.screen.addEventListener('pointerdown', touch);
+    elements.screen.addEventListener('keydown', touch);
+    window.setInterval(() => this.lockWhenIdle(), 15000);
+
+    onSubmit(elements.gateForm, () => this.submitGate());
+    onClick(elements.gateBack, () => this.callbacks.onClose());
+    onClick(elements.serverDownload, () => this.callbacks.onDownloadServer());
+    onClick(elements.refresh, () => this.refresh());
+    onClick(elements.lock, () => this.lock(''));
+    onClick(elements.close, () => this.callbacks.onClose());
+    this.tabButtons.forEach((tab) => {
+      onClick(tab, () => this.setTab(tab.getAttribute('data-admin-tab')));
+      tab.addEventListener('keydown', (event) => radioKeys(event, this.tabButtons, (nextTab) => this.setTab(nextTab.getAttribute('data-admin-tab'))));
+    });
+
+    elements.search.addEventListener('input', () => {
+      window.clearTimeout(this.searchTimerId);
+      this.searchTimerId = window.setTimeout(() => this.loadPlayers(false), 200);
+    });
+    elements.sort.addEventListener('change', () => this.loadPlayers(false));
+    onClick(elements.more, () => this.loadPlayers(true));
+    onListClick(elements.list, 'data-player-id', (id) => this.openPlayer(id));
+    onClick(elements.back, () => this.closePlayer());
+
+    this.bindAmounts(elements.coinsForm, elements.coinsAmount, GAME_RULES.maximumCoinBalance, (mode, amount) => this.giveCoins(mode, amount));
+    onListClick(elements.coinsForm, 'data-admin-coins', (amount) => this.giveCoins('add', Number(amount)));
+    this.bindAmounts(elements.xpForm, elements.xpAmount, ADMIN_RULES.maximumXp, (mode, amount) => this.changePlayer({ type: 'xp', mode: mode, amount: amount }));
+    onListClick(elements.levels, 'data-admin-level', (level) => this.changePlayer({ type: 'levels', highest: Number(level) }));
+    elements.crown.addEventListener('change', () => this.changePlayer({ type: 'crown', value: elements.crown.checked }));
+    onListClick(elements.items, 'data-admin-give', (name) => this.changeItems({ give: [name] }));
+    onListClick(elements.items, 'data-admin-take', (name) => this.changeItems({ take: [name] }));
+    onClick(elements.itemsAll, () => this.changeItems({ give: this.paidItemNames(false) }));
+    onClick(elements.itemsNone, () => {
+      if (this.confirmPress(elements.itemsNone, 'Press again to take all')) {
+        this.changeItems({ take: this.paidItemNames(true) });
+      }
+    });
+    onListClick(elements.gifts, 'data-admin-gift', (giftId) => this.changePlayer({ type: 'cancelGift', giftId: giftId }));
+
+    elements.runsLevel.addEventListener('change', () => this.renderRuns());
+    onListClick(elements.runs, 'data-admin-run', (runId, button) => {
+      if (this.confirmPress(button, 'Sure?')) {
+        this.changePlayer({ type: 'deleteRun', runId: runId });
+      }
+    });
+    onClick(elements.runsClear, () => {
+      if (this.confirmPress(elements.runsClear, 'Press again to delete')) {
+        const level = DIFFICULTY_KEYS.indexOf(elements.runsLevel.value);
+        this.changePlayer(level === -1 ? { type: 'clearRuns' } : { type: 'clearRuns', level: level });
+      }
+    });
+    onListClick(elements.bests, 'data-admin-best', (key, button) => {
+      if (this.confirmPress(button, 'Sure?')) {
+        this.changePlayer({ type: 'clearBest', key: key });
+      }
+    });
+
+    onSubmit(elements.renameForm, () => this.changePlayer({ type: 'rename', username: elements.rename.value.trim() }));
+    onSubmit(elements.passwordForm, () => this.changePlayer({ type: 'password', password: elements.password.value }));
+    onClick(elements.signOut, () => this.changePlayer({ type: 'signOut' }));
+    onClick(elements.reset, () => {
+      if (this.confirmPress(elements.reset, 'Press again to reset')) {
+        this.changePlayer({ type: 'reset' });
+      }
+    });
+    onClick(elements.remove, () => {
+      if (this.confirmPress(elements.remove, 'Press again to delete')) {
+        this.changePlayer({ type: 'delete' });
+      }
+    });
+
+    onClick(elements.logClear, () => {
+      if (this.confirmPress(elements.logClear, 'Press again to clear')) {
+        this.perform(() => this.backend.clearLog().then(() => {
+          this.loadLog();
+          return 'The activity log is empty now.';
+        }));
+      }
+    });
+    onSubmit(elements.everyoneForm, () => {
+      const amount = this.readAmount(elements.everyoneAmount, GAME_RULES.maximumCoinBalance, 1);
+      if (amount !== null && this.confirmPress(elements.everyoneGive, 'Press again to give')) {
+        this.perform(() => this.backend.giveEveryone(amount).then((message) => {
+          elements.everyoneAmount.value = '';
+          this.refresh();
+          return message;
+        }));
+      }
+    });
+    onSubmit(elements.ownPasswordForm, () => {
+      if (elements.ownPassword.value !== elements.ownPasswordAgain.value) {
+        this.refuse('The two passwords are not the same. Type them again.');
+        return;
+      }
+      this.perform(() => this.backend.changePassword(elements.ownPassword.value).then(() => {
+        elements.ownPassword.value = '';
+        elements.ownPasswordAgain.value = '';
+        return 'The admin password is changed.';
+      }));
+    });
+
+    DIFFICULTY_KEYS.forEach((levelKey, index) => {
+      const button = this.make('button', 'admin-level');
+      button.type = 'button';
+      button.setAttribute('data-admin-level', String(index));
+      button.title = index === 0 ? 'Only Level 1 open' : 'Open Levels 1 to ' + (index + 1);
+      button.setAttribute('aria-label', button.title);
+      const face = this.make('span', 'level-face');
+      face.innerHTML = LevelFaces.markup(levelKey);
+      button.appendChild(face);
+      button.appendChild(this.make('span', '', String(index + 1)));
+      elements.levels.appendChild(button);
+      const option = this.make('option', '', 'Level ' + (index + 1) + ' · ' + DIFFICULTY_CONFIG[levelKey].label);
+      option.value = levelKey;
+      elements.runsLevel.appendChild(option);
+    });
+  }
+
+  /** The Add, Take and Set to buttons beside a number field; Enter in the field adds. */
+  bindAmounts(form, input, maximum, onAmount) {
+    const change = (mode) => {
+      const amount = this.readAmount(input, maximum, mode === 'set' ? 0 : 1);
+      if (amount !== null) {
+        onAmount(mode, amount).then((isDone) => {
+          if (isDone) {
+            input.value = '';
+          }
+        });
+      }
+    };
+    form.addEventListener('submit', (event) => {
+      event.preventDefault();
+      change('add');
+    });
+    form.querySelectorAll('[data-admin-mode]').forEach((button) => {
+      button.addEventListener('click', () => change(button.getAttribute('data-admin-mode')));
+    });
+  }
+
+  /* ---- the door ---- */
+
+  /** Opens the screen on the players of `backend`: the door first, unless it was opened a moment ago. */
+  open(backend) {
+    if (backend.isUnlocked && performance.now() - this.lastUseMs > ADMIN_RULES.idleLockMs) {
+      backend.lock();
+    }
+    if (this.backend !== backend) {
+      this.backend = backend;
+      this.elements.search.value = '';
+    }
+    this.isOpen = true;
+    this.touch();
+    this.closePlayer();
+    this.setStatus('', '');
+    const isServer = backend.isOnline;
+    this.elements.screen.querySelectorAll('[data-admin-only]').forEach((element) => {
+      element.hidden = (element.getAttribute('data-admin-only') === 'server') !== isServer;
+    });
+    if (backend.isUnlocked) {
+      this.showPanel();
+    } else {
+      this.showGate('');
+    }
+  }
+
+  close() {
+    this.isOpen = false;
+    this.disarm();
+  }
+
+  touch() {
+    this.lastUseMs = performance.now();
+  }
+
+  lockWhenIdle() {
+    if (this.isOpen && this.backend.isUnlocked && performance.now() - this.lastUseMs > ADMIN_RULES.idleLockMs) {
+      this.lock('The panel locked itself because nobody was using it.');
+    }
+  }
+
+  lock(message) {
+    this.backend.lock();
+    this.closePlayer();
+    this.showGate(message);
+  }
+
+  showGate(message) {
+    const elements = this.elements;
+    const isServer = this.backend.isOnline;
+    const isNew = this.backend.needsPassword;
+    elements.gate.hidden = false;
+    elements.panel.hidden = true;
+    elements.gateTitle.textContent = isNew ? 'Set an admin password' : 'Admin panel';
+    if (isServer) {
+      elements.gateText.textContent = 'Type the admin key of the leaderboard server to manage its players.';
+    } else if (isNew) {
+      elements.gateText.textContent = 'Choose a password only you know. Whoever types it can change every player on this device: their coins, levels, name and password.';
+    } else {
+      elements.gateText.textContent = 'Type the admin password of this device to manage its players.';
+    }
+    elements.secretLabel.textContent = isServer ? 'Admin key' : 'Admin password';
+    elements.secret.value = '';
+    elements.secretAgain.value = '';
+    elements.secretAgainField.hidden = !isNew;
+    this.setGateBusy(false);
+    this.showGateError(message);
+    if (typeof window.matchMedia === 'function' && window.matchMedia('(pointer: fine)').matches) {
+      elements.secret.focus({ preventScroll: true });
+    }
+  }
+
+  showGateError(text) {
+    this.elements.gateError.hidden = text === '';
+    this.elements.gateError.textContent = text;
+  }
+
+  setGateBusy(isBusy) {
+    this.isBusy = isBusy;
+    this.elements.gateSubmit.disabled = isBusy;
+    this.elements.gateSubmit.textContent = isBusy ? 'One moment…' : this.backend.needsPassword ? 'Save and open' : 'Open';
+  }
+
+  submitGate() {
+    if (this.isBusy) {
+      return;
+    }
+    const elements = this.elements;
+    const backend = this.backend;
+    const secret = elements.secret.value;
+    if (backend.needsPassword && secret !== elements.secretAgain.value) {
+      this.showGateError('The two passwords are not the same. Type them again.');
+      this.callbacks.onDenied();
+      return;
+    }
+    this.showGateError('');
+    this.setGateBusy(true);
+    // Let the button repaint before the password is stretched (a fraction of a second).
+    window.setTimeout(() => {
+      backend.unlock(secret).then(() => {
+        this.callbacks.onSuccess();
+        this.setGateBusy(false);
+        this.showPanel();
+      }, (error) => {
+        this.setGateBusy(false);
+        this.showGateError(error.message);
+        this.callbacks.onDenied();
+      });
+    }, 30);
+  }
+
+  showPanel() {
+    const elements = this.elements;
+    elements.gate.hidden = true;
+    elements.panel.hidden = false;
+    elements.secret.value = '';
+    elements.secretAgain.value = '';
+    elements.where.textContent = this.backend.isOnline ? 'Online players · leaderboard server' : 'Players on this device';
+    elements.everyoneNote.textContent = this.backend.isOnline
+      ? 'Every online player gets the same number of coins, the next time the game is open on their device.'
+      : 'Every player on this device gets the same number of coins.';
+    this.setBusy(false);
+    this.setStatus('', '');
+    this.setTab('PLAYERS');
+    this.refresh();
+  }
+
+  /* ---- shared by every section ---- */
+
+  setTab(tab) {
+    this.tab = tab;
+    this.disarm();
+    this.tabButtons.forEach((button) => {
+      const isSelected = button.getAttribute('data-admin-tab') === tab;
+      button.setAttribute('aria-selected', isSelected ? 'true' : 'false');
+      button.setAttribute('tabindex', isSelected ? '0' : '-1');
+    });
+    this.elements.sectionPlayers.hidden = tab !== 'PLAYERS';
+    this.elements.sectionLog.hidden = tab !== 'LOG';
+    this.elements.sectionTools.hidden = tab !== 'TOOLS';
+    if (tab === 'LOG') {
+      this.loadLog();
+    }
+  }
+
+  /** The line at the bottom of the panel: what just happened, for a few seconds. */
+  setStatus(text, tone) {
+    window.clearTimeout(this.statusTimerId);
+    this.elements.status.hidden = text === '';
+    this.elements.status.textContent = text;
+    this.elements.status.setAttribute('data-tone', tone);
+    if (text !== '') {
+      this.statusTimerId = window.setTimeout(() => this.setStatus('', ''), 9000);
+    }
+  }
+
+  setBusy(isBusy) {
+    this.isBusy = isBusy;
+    this.elements.panel.setAttribute('aria-busy', isBusy ? 'true' : 'false');
+  }
+
+  refuse(text) {
+    this.setStatus(text, 'miss');
+    this.callbacks.onDenied();
+  }
+
+  /** A call failed: back to the door when the server no longer accepts this admin, else says why. */
+  fail(error) {
+    if (error.isLocked) {
+      this.closePlayer();
+      this.showGate('The panel is locked again. Type the admin key to go on.');
+      return;
+    }
+    this.refuse(error.message);
+  }
+
+  /**
+   * Makes one change at a time and says what happened. Resolves true when it worked.
+   * @param {function(): Promise<string>} change resolves the message to show
+   */
+  perform(change) {
+    if (this.isBusy) {
+      return Promise.resolve(false);
+    }
+    const backend = this.backend;
+    this.disarm();
+    this.setBusy(true);
+    // Let the panel repaint before a password is stretched (a fraction of a second).
+    return new Promise((resolve) => window.setTimeout(resolve, 0)).then(change).then((message) => {
+      this.setBusy(false);
+      if (this.backend === backend) {
+        this.setStatus(message, 'hit');
+        this.callbacks.onSuccess();
+      }
+      return true;
+    }, (error) => {
+      this.setBusy(false);
+      if (this.backend === backend) {
+        this.fail(error);
+      }
+      return false;
+    });
+  }
+
+  /** The first press of a change that cannot be undone asks for a second one within 4 seconds. */
+  confirmPress(button, question) {
+    if (this.armed !== null && this.armed.button === button) {
+      this.disarm();
+      return true;
+    }
+    this.disarm();
+    this.armed = { button: button, label: button.textContent, timerId: window.setTimeout(() => this.disarm(), 4000) };
+    button.setAttribute('data-armed', 'true');
+    button.textContent = question;
+    return false;
+  }
+
+  disarm() {
+    if (this.armed !== null) {
+      window.clearTimeout(this.armed.timerId);
+      this.armed.button.removeAttribute('data-armed');
+      this.armed.button.textContent = this.armed.label;
+      this.armed = null;
+    }
+  }
+
+  /** The whole number in a field ("5,000" is fine too), or null after saying what it should be. */
+  readAmount(input, maximum, minimum) {
+    const digits = input.value.replace(/[\s,]/g, '');
+    const amount = /^\d{1,15}$/.test(digits) ? Number(digits) : NaN;
+    if (!(amount >= minimum && amount <= maximum)) {
+      this.refuse('Type a whole number from ' + minimum + ' to ' + Formatters.formatInteger(maximum) + '.');
+      input.focus();
+      return null;
+    }
+    return amount;
+  }
+
+  refresh() {
+    this.loadOverview();
+    this.loadPlayers(false);
+    if (this.player !== null) {
+      this.openPlayer(this.player.id);
+    }
+    if (this.tab === 'LOG') {
+      this.loadLog();
+    }
+  }
+
+  /** Loads something to show; ignores the answer when the panel has moved on to other players meanwhile. */
+  load(request, onAnswer) {
+    const backend = this.backend;
+    return request.then((answer) => {
+      if (this.backend === backend && backend.isUnlocked) {
+        onAnswer(answer);
+      }
+    }, (error) => {
+      // Of several calls refused because the door is locked, the first one speaks.
+      if (this.backend === backend && (backend.isUnlocked || error.isLocked)) {
+        this.fail(error);
+      }
+    });
+  }
+
+  loadOverview() {
+    this.load(this.backend.overview(), (totals) => {
+      this.elements.statPlayers.textContent = Formatters.formatInteger(totals.players);
+      this.elements.statCoins.textContent = Formatters.formatInteger(totals.coins);
+      this.elements.statXp.textContent = Formatters.formatInteger(totals.xp);
+      this.elements.statRuns.textContent = Formatters.formatInteger(totals.runs);
+    });
+  }
+
+  /* ---- the players ---- */
+
+  /** Loads the list; with `more`, the next page below what is already shown. */
+  loadPlayers(more) {
+    this.listRequestId += 1;
+    const requestId = this.listRequestId;
+    const offset = more ? this.players.length : 0;
+    const limit = more ? ADMIN_RULES.pageSize : MathUtils.clamp(this.players.length, ADMIN_RULES.pageSize, ADMIN_RULES.maxPageSize);
+    const query = { search: this.elements.search.value.trim(), sort: this.elements.sort.value, offset: offset, limit: limit };
+    this.load(this.backend.players(query), (page) => {
+      if (requestId === this.listRequestId) {
+        this.players = more ? this.players.concat(page.players) : page.players;
+        this.playerTotal = page.total;
+        this.renderList();
+      }
+    });
+  }
+
+  renderList() {
+    const elements = this.elements;
+    elements.list.textContent = '';
+    this.players.forEach((player) => {
+      const item = this.make('li');
+      const button = this.make('button', 'admin-row');
+      button.type = 'button';
+      button.setAttribute('data-player-id', player.id);
+      const face = this.make('span', 'level-face');
+      face.innerHTML = LevelFaces.markup(DIFFICULTY_KEYS[player.highestLevel]);
+      button.appendChild(face);
+      button.appendChild(this.make('span', 'admin-row__name', player.username + (player.crown ? ' \u{1F451}' : '')));
+      const meta = ['Lv ' + Experience.progress(player.xp).level, Formatters.formatInteger(player.runs) + (player.runs === 1 ? ' run' : ' runs')];
+      if (player.gifts > 0) {
+        meta.push(player.gifts + ' waiting');
+      }
+      button.appendChild(this.make('span', 'admin-row__meta', meta.join(' · ')));
+      button.appendChild(this.make('span', 'admin-row__coins', player.coins === null ? '?' : Formatters.formatInteger(player.coins)));
+      item.appendChild(button);
+      elements.list.appendChild(item);
+    });
+    this.markOpenPlayer();
+    const total = Formatters.formatInteger(this.playerTotal) + (this.playerTotal === 1 ? ' player' : ' players');
+    elements.count.textContent = this.playerTotal === 0 && elements.search.value.trim() !== '' ? 'No player with that name' : total;
+    elements.more.hidden = this.players.length >= this.playerTotal;
+  }
+
+  markOpenPlayer() {
+    this.elements.list.querySelectorAll('[data-player-id]').forEach((row) => {
+      const isOpen = this.player !== null && row.getAttribute('data-player-id') === this.player.id;
+      row.setAttribute('aria-current', isOpen ? 'true' : 'false');
+    });
+  }
+
+  openPlayer(id) {
+    this.disarm();
+    this.playerRequestId += 1;
+    const requestId = this.playerRequestId;
+    this.load(this.backend.player(id), (detail) => {
+      if (requestId !== this.playerRequestId) {
+        return;
+      }
+      const isNew = this.player === null || this.player.id !== detail.id;
+      if (isNew) {
+        [this.elements.coinsAmount, this.elements.xpAmount, this.elements.password].forEach((input) => {
+          input.value = '';
+        });
+        this.elements.runsLevel.value = 'ALL';
+      }
+      this.showPlayer(detail);
+      if (isNew) {
+        this.elements.rename.value = detail.username;
+        if (this.isOneColumn) {
+          this.elements.screen.scrollTop = 0;
+        }
+      }
+    });
+  }
+
+  /** On a narrow screen the list and the open player take turns. */
+  get isOneColumn() {
+    return typeof window.matchMedia === 'function' && window.matchMedia('(max-width: 760px)').matches;
+  }
+
+  closePlayer() {
+    this.disarm();
+    this.playerRequestId += 1;
+    this.player = null;
+    this.elements.detail.hidden = true;
+    this.elements.detailEmpty.hidden = false;
+    this.elements.sectionPlayers.setAttribute('data-view', 'list');
+    this.markOpenPlayer();
+  }
+
+  /** Escape: from a player back to the list on a narrow screen, else out of the panel. */
+  handleEscape() {
+    if (this.player !== null && this.isOneColumn) {
+      this.closePlayer();
+    } else {
+      this.callbacks.onClose();
+    }
+  }
+
+  /** Makes a change to the open player, then shows the player as they are now. Resolves true when it worked. */
+  changePlayer(action) {
+    const id = this.player.id;
+    return this.perform(() => this.backend.change(id, action).then((result) => {
+      if (this.player !== null && this.player.id === id) {
+        if (result.player === null) {
+          this.closePlayer();
+        } else {
+          this.showPlayer(result.player);
+          this.elements.password.value = '';
+          this.elements.rename.value = result.player.username;
+        }
+      }
+      this.loadOverview();
+      this.loadPlayers(false);
+      return result.message;
+    })).then((isDone) => {
+      if (!isDone && this.player !== null) {
+        // A refused switch goes back to how the player really is.
+        this.elements.crown.checked = this.player.crown;
+      }
+      return isDone;
+    });
+  }
+
+  giveCoins(mode, amount) {
+    return this.changePlayer({ type: 'gift', change: { coins: { mode: mode, amount: amount } } });
+  }
+
+  changeItems(change) {
+    return this.changePlayer({ type: 'gift', change: change });
+  }
+
+  /** The names of the paid finishes and sound packs the open player has (or does not have), waiting gifts included. */
+  paidItemNames(isOwned) {
+    const owned = AdminPanel.afterGifts(this.player).purchased;
+    return SKIN_CATALOG.concat(SOUND_PACKS).filter((item) => item.price > 0 && (owned.indexOf(item.name) !== -1) === isOwned).map((item) => item.name);
+  }
+
+  showPlayer(detail) {
+    const elements = this.elements;
+    const count = (value) => Formatters.formatInteger(value);
+    this.player = detail;
+    elements.detailEmpty.hidden = true;
+    elements.detail.hidden = false;
+    elements.sectionPlayers.setAttribute('data-view', 'detail');
+    this.markOpenPlayer();
+
+    const highest = DIFFICULTY_KEYS.indexOf(detail.unlocked[detail.unlocked.length - 1]);
+    elements.face.innerHTML = LevelFaces.markup(DIFFICULTY_KEYS[highest]);
+    elements.name.textContent = detail.username;
+    elements.meta.textContent = 'Joined ' + (Formatters.formatDateTime(detail.createdAt) || 'before dates were kept')
+      + (detail.lastActiveAt ? ' · ' + (this.backend.isOnline ? 'last seen ' : 'last run ') + Formatters.formatDateTime(detail.lastActiveAt) : '');
+
+    const progress = Experience.progress(detail.xp);
+    elements.chips.textContent = '';
+    const addChip = (text, tone) => {
+      const chip = this.make('span', 'admin-chip', text);
+      chip.setAttribute('data-tone', tone || '');
+      elements.chips.appendChild(chip);
+    };
+    addChip('Player level ' + count(progress.level));
+    if (detail.crown) {
+      addChip('Golden crown', 'brass');
+    }
+    if (detail.sessions > 0) {
+      addChip(!this.backend.isOnline ? 'Signed in here' : 'Signed in on ' + detail.sessions + (detail.sessions === 1 ? ' device' : ' devices'), 'hit');
+    }
+
+    const after = AdminPanel.afterGifts(detail);
+    elements.coins.textContent = detail.inventory === null ? '?' : count(detail.inventory.wallet);
+    if (detail.gifts.length > 0) {
+      elements.coinsNote.textContent = (detail.inventory === null ? 'not seen yet' : count(after.wallet)) + ' after the changes waiting below';
+    } else if (detail.inventory === null) {
+      elements.coinsNote.textContent = 'Not seen yet: their device tells the server when the game is open.';
+    } else {
+      elements.coinsNote.textContent = count(detail.inventory.lifetimeCoins) + ' earned in all'
+        + (detail.inventory.reportedAt ? ' · seen ' + Formatters.formatDateTime(detail.inventory.reportedAt) : '');
+    }
+
+    elements.xp.textContent = count(detail.xp);
+    elements.xpNote.textContent = count(progress.intoLevel) + ' of ' + count(progress.levelSpan) + ' to player level ' + count(progress.level + 1);
+    elements.xpFill.style.width = (100 * progress.intoLevel / progress.levelSpan).toFixed(1) + '%';
+
+    elements.levels.querySelectorAll('[data-admin-level]').forEach((button, index) => {
+      button.setAttribute('data-open', detail.unlocked.indexOf(DIFFICULTY_KEYS[index]) !== -1 ? 'true' : 'false');
+      button.setAttribute('aria-pressed', index === highest ? 'true' : 'false');
+    });
+    elements.levelsNote.textContent = 'Press the highest level this player may play.'
+      + (detail.earnedHighest > 0 ? ' Levels 1 to ' + (detail.earnedHighest + 1) + ' were earned by playing; delete runs to take those away.' : '');
+    elements.crown.checked = detail.crown;
+
+    this.renderItems(detail, after);
+    elements.giftsCard.hidden = detail.gifts.length === 0;
+    elements.gifts.textContent = '';
+    detail.gifts.forEach((gift) => {
+      const item = this.make('li', '', gift.summary);
+      item.appendChild(this.makeButton('Cancel', 'data-admin-gift', gift.id));
+      elements.gifts.appendChild(item);
+    });
+    this.renderRuns();
+    this.renderBests(detail.bests || {});
+  }
+
+  /** Every finish and sound pack: whether the player has it, and a button to give or take it. */
+  renderItems(detail, after) {
+    const elements = this.elements;
+    const owned = detail.inventory !== null ? detail.inventory.purchased : [];
+    const equipped = detail.inventory !== null ? [detail.inventory.equipped.weaponSkin, detail.inventory.equipped.soundPack] : [];
+    elements.items.textContent = '';
+    SKIN_CATALOG.concat(SOUND_PACKS).forEach((item) => {
+      const isFinish = item.swatch !== undefined;
+      const isFree = item.price === 0;
+      const hasIt = isFree || owned.indexOf(item.name) !== -1;
+      const willHaveIt = isFree || after.purchased.indexOf(item.name) !== -1;
+      const row = this.make('li', 'admin-item');
+      row.setAttribute('data-owned', willHaveIt ? 'true' : 'false');
+      const chip = this.make('span', 'skin-chip', isFinish ? undefined : '♪');
+      if (isFinish) {
+        chip.style.background = item.swatch;
+      }
+      row.appendChild(chip);
+      const labels = this.make('span', 'admin-item__labels');
+      labels.appendChild(this.make('b', '', item.name));
+      const kind = isFinish ? SKIN_RARITIES[item.rarity].label : 'Sound pack';
+      let state = isFree ? 'free' : Formatters.formatInteger(item.price) + ' coins';
+      if (hasIt !== willHaveIt) {
+        state = 'waiting for their device';
+      } else if (equipped.indexOf(item.id) !== -1) {
+        state = 'equipped';
+      } else if (hasIt && !isFree) {
+        state = 'owned';
+      }
+      labels.appendChild(this.make('small', '', kind + ' · ' + state));
+      row.appendChild(labels);
+      if (!isFree) {
+        row.appendChild(willHaveIt ? this.makeButton('Take', 'data-admin-take', item.name) : this.makeButton('Give', 'data-admin-give', item.name));
+      }
+      elements.items.appendChild(row);
+    });
+    elements.itemsAll.disabled = this.paidItemNames(false).length === 0;
+    elements.itemsNone.disabled = this.paidItemNames(true).length === 0;
+  }
+
+  /** The open player's runs on the picked level (or all of them). */
+  renderRuns() {
+    this.disarm();
+    const elements = this.elements;
+    const detail = this.player;
+    const level = elements.runsLevel.value;
+    const runs = detail.runs.filter((run) => level === 'ALL' || run.level === level);
+    elements.runs.textContent = '';
+    runs.forEach((run) => {
+      const row = this.make('tr');
+      const cell = (className, text) => row.appendChild(this.make('td', className, text));
+      cell('admin-table__nowrap', DIFFICULTY_CONFIG[run.level].number + ' · ' + DIFFICULTY_CONFIG[run.level].label);
+      cell('admin-table__num', Formatters.formatInteger(run.score));
+      cell('admin-table__num', run.accuracy.toFixed(1) + '%');
+      cell('admin-table__num', String(run.maxStreak));
+      cell('admin-table__num', run.durationSeconds + ' s');
+      cell('admin-table__nowrap', Formatters.formatDateTime(run.finishedAt));
+      cell('admin-table__num').appendChild(this.makeButton('Delete', 'data-admin-run', run.id, true));
+      elements.runs.appendChild(row);
+    });
+    elements.runsScroll.hidden = runs.length === 0;
+    elements.runsClear.disabled = runs.length === 0;
+    const shown = detail.runs.length < detail.runCount ? 'Showing ' + detail.runs.length + ' of ' + Formatters.formatInteger(detail.runCount) + ' runs.' : '';
+    elements.runsNote.textContent = runs.length === 0 ? 'No saved runs' + (level === 'ALL' ? '' : ' on this level') + '.' : shown;
+    elements.runsNote.hidden = elements.runsNote.textContent === '';
+  }
+
+  /** Time Attack and Gridshot bests, which only the player's own device knows. */
+  renderBests(bests) {
+    const elements = this.elements;
+    const keys = Object.keys(bests);
+    elements.bestsCard.hidden = keys.length === 0;
+    elements.bests.textContent = '';
+    keys.forEach((key) => {
+      const isRate = key.indexOf('GRIDSHOT_') === 0;
+      const value = isRate ? bests[key].toFixed(2) + ' hits/s' : Formatters.formatInteger(bests[key]) + ' points';
+      const item = this.make('li', '', AdminPanel.bestLabel(key) + ': ' + value);
+      item.appendChild(this.makeButton('Delete', 'data-admin-best', key, true));
+      elements.bests.appendChild(item);
+    });
+  }
+
+  /* ---- the activity log ---- */
+
+  loadLog() {
+    this.load(this.backend.log(), (entries) => {
+      const elements = this.elements;
+      elements.log.textContent = '';
+      entries.forEach((entry) => {
+        const row = this.make('tr');
+        row.appendChild(this.make('td', 'admin-table__nowrap', Formatters.formatDateTime(entry.at)));
+        row.appendChild(this.make('td', '', entry.detail));
+        elements.log.appendChild(row);
+      });
+      elements.logNote.textContent = entries.length === 0
+        ? 'Nothing changed yet. Every change you make in this panel is noted here.'
+        : entries.length + (entries.length === 1 ? ' change' : ' changes') + ', newest first.';
+      elements.logClear.disabled = entries.length === 0;
+    });
+  }
+}
+
 /* =========================================================================
    Module 11 · GameStateMachine — explicit, table-driven finite state machine
    SIGN_IN ⇄ MENU ⇄ ARMORY; MENU → PLAYING ⇄ PAUSED → GAMEOVER → (PLAYING | MENU | ARMORY)
@@ -17248,9 +19729,10 @@ class GameStateMachine {
     this.currentState = initialState;
     this.previousState = null;
     this.transitionTable = deepFreeze({
-      SIGN_IN: [GAME_STATES.MENU],
-      MENU: [GAME_STATES.PLAYING, GAME_STATES.ARMORY, GAME_STATES.SIGN_IN],
+      SIGN_IN: [GAME_STATES.MENU, GAME_STATES.ADMIN],
+      MENU: [GAME_STATES.PLAYING, GAME_STATES.ARMORY, GAME_STATES.ADMIN, GAME_STATES.SIGN_IN],
       ARMORY: [GAME_STATES.MENU],
+      ADMIN: [GAME_STATES.MENU, GAME_STATES.SIGN_IN],
       PLAYING: [GAME_STATES.PAUSED, GAME_STATES.GAMEOVER, GAME_STATES.MENU],
       PAUSED: [GAME_STATES.PLAYING, GAME_STATES.MENU],
       GAMEOVER: [GAME_STATES.PLAYING, GAME_STATES.MENU, GAME_STATES.ARMORY]
@@ -20656,6 +23138,7 @@ class AimTrainerGame {
       onBackToMenu: () => this.quitToMenu(),
       onShareScore: () => this.shareScore(),
       onOpenArmory: (tab) => this.openArmory(tab),
+      onOpenAdmin: () => this.openAdmin(),
       onSignOut: () => this.signOut()
     });
     this.boardPanel = new LeaderboardPanel(documentRef, {
@@ -20665,8 +23148,23 @@ class AimTrainerGame {
       onDownloadServer: () => this.downloadServer()
     });
     this.accountView = new AccountView(documentRef, {
-      onSubmit: (mode, username, password, confirmation) => this.submitAccount(mode, username, password, confirmation)
+      onSubmit: (mode, username, password, confirmation) => this.submitAccount(mode, username, password, confirmation),
+      onOpenAdmin: () => this.openAdmin()
     });
+    // The Admin panel manages the leaderboard server's players when the game is played from it, else this device's.
+    this.deviceAdmin = new DeviceAdmin(this.storage, this.accounts.device, this.leaderboard);
+    this.serverAdmin = new ServerAdmin(this.globalBoard);
+    this.adminPanel = new AdminPanel(documentRef, {
+      onClose: () => this.closeAdmin(),
+      onSuccess: () => this.audio.playUiConfirm(),
+      onDenied: () => this.audio.playDenied(),
+      onDownloadServer: () => this.downloadServer()
+    });
+    this.isSyncing = false;
+    this.syncAgain = false;
+    this.syncTimerId = 0;
+    // Counts rounds posted to the server and their answers, so a sync that crosses one is not mistaken for news.
+    this.onlinePostEvents = 0;
     this.armoryView = new ArmoryView(documentRef, {
       onSelect: (skinId) => this.previewFinish(skinId),
       onHoverPreview: (skinId) => this.hoverFinish(skinId),
@@ -20805,6 +23303,7 @@ class AimTrainerGame {
     this.ui.bind();
     this.boardPanel.bind(radioKeys);
     this.accountView.bind(radioKeys);
+    this.adminPanel.bind(radioKeys);
     this.armoryView.build();
     this.armoryView.bind(radioKeys);
     this.armoryView.crosshairEditor.setLook(this.inventory.crosshair);
@@ -20866,6 +23365,11 @@ class AimTrainerGame {
       }
     });
     window.addEventListener('blur', () => this.pauseGame());
+    this.syncTimerId = window.setInterval(() => {
+      if (this.documentRef.visibilityState !== 'hidden') {
+        this.syncOnlineAccount();
+      }
+    }, GAME_RULES.serverSyncIntervalMs);
 
     if (this.documentRef.fonts && this.documentRef.fonts.ready && typeof this.documentRef.fonts.ready.then === 'function') {
       this.documentRef.fonts.ready.then(() => {
@@ -20981,8 +23485,14 @@ class AimTrainerGame {
   registerStateHandlers() {
     const fsm = this.fsm;
     fsm.onTransition((fromState, toState) => {
-      if (toState === GAME_STATES.MENU || toState === GAME_STATES.ARMORY || toState === GAME_STATES.GAMEOVER) {
+      if (toState === GAME_STATES.MENU || toState === GAME_STATES.ARMORY || toState === GAME_STATES.ADMIN || toState === GAME_STATES.GAMEOVER) {
         this.resetOverlay();
+      }
+      if (fromState === GAME_STATES.MENU) {
+        this.ui.showGift('');
+      }
+      if (fromState === GAME_STATES.ADMIN) {
+        this.adminPanel.close();
       }
       if (fromState === GAME_STATES.PLAYING || toState === GAME_STATES.PLAYING) {
         // A finger that was down across a pause or a round change can neither aim nor fire afterwards.
@@ -21025,6 +23535,14 @@ class AimTrainerGame {
       this.refreshLevelLocks();
       this.refreshBoard();
       this.ui.focusPrimaryAction(GAME_STATES.MENU);
+      this.syncOnlineAccount();
+    });
+
+    fsm.onEnter(GAME_STATES.ADMIN, () => {
+      this.ui.showState(GAME_STATES.ADMIN);
+      this.hud.setVisible(false);
+      this.toasts.clear();
+      this.adminPanel.open(this.globalBoard.isOnline ? this.serverAdmin : this.deviceAdmin);
     });
 
     fsm.onEnter(GAME_STATES.ARMORY, (payload) => {
@@ -21372,7 +23890,7 @@ class AimTrainerGame {
 
   /** The menu and the sign-in screen float over the demo range. */
   get isAttractState() {
-    return this.fsm.is(GAME_STATES.MENU) || this.fsm.is(GAME_STATES.SIGN_IN);
+    return this.fsm.is(GAME_STATES.MENU) || this.fsm.is(GAME_STATES.SIGN_IN) || this.fsm.is(GAME_STATES.ADMIN);
   }
 
   /** Gridshot holds the camera perfectly still: no sway, no shake. */
@@ -21682,9 +24200,12 @@ class AimTrainerGame {
     const account = this.accounts.current;
     if (earned > 0 && account !== null && account.isOnline) {
       const roundSeconds = Math.max(1, Math.round(session.elapsedLiveMs / 1000));
+      this.onlinePostEvents += 1;
       this.globalBoard.postXp({ id: IdentifierFactory.createEntryId(), callsign: account.username, xp: earned, durationSeconds: roundSeconds }, this.accounts.token)
         .then((answer) => {
+          this.onlinePostEvents += 1;
           if (this.accounts.current !== null && this.accounts.current.id === account.id && answer && typeof answer.xp === 'number') {
+            this.accounts.noteServerProgress(answer);
             this.profile.setXp(answer.xp);
             this.profile.setCrown(answer.crown === true);
           }
@@ -22921,6 +25442,7 @@ class AimTrainerGame {
   postRunOnline(summary, entry, bestNote) {
     const account = this.accounts.current;
     const label = DIFFICULTY_CONFIG[summary.levelKey].label;
+    this.onlinePostEvents += 1;
     this.globalBoard.submit({
       id: entry.id,
       callsign: account.username,
@@ -22931,8 +25453,10 @@ class AimTrainerGame {
       durationSeconds: Math.round(summary.roundDurationMs / 1000),
       finishedAt: summary.finishedAt
     }, this.accounts.token).then((answer) => {
+      this.onlinePostEvents += 1;
       this.lastGlobalEntryId = answer.id;
       if (Array.isArray(answer.unlocked)) {
+        this.accounts.noteServerProgress(answer);
         this.profile.setUnlocked(answer.unlocked);
         this.profile.setCrown(answer.crown === true);
         this.refreshLevelLocks();
@@ -23038,12 +25562,21 @@ class AimTrainerGame {
     this.lastLocalEntryId = null;
     this.lastGlobalEntryId = null;
     this.boardView.revealPending = false;
+    // Signing in opens the board on lifetime XP.
+    this.boardView.levelKey = XP_BOARD_KEY;
+    this.settings.set('boardTab', XP_BOARD_KEY);
+    this.lockAdminPanel();
+    this.showSignedInPlayer();
+    this.fsm.transition(GAME_STATES.MENU);
+  }
+
+  /** Puts the signed-in player's name, sound pack, crosshair and open levels into the game. */
+  showSignedInPlayer() {
     this.audio.setSoundPack(this.inventory.equippedSoundPackId);
     this.crosshair.setSettings(this.inventory.crosshair);
     this.armoryView.crosshairEditor.setLook(this.inventory.crosshair);
-    this.ui.setPlayer(account);
+    this.ui.setPlayer(this.accounts.current);
     this.ensureUnlockedSelection();
-    this.fsm.transition(GAME_STATES.MENU);
   }
 
   /** Log out (menu): back to the sign-in screen, so someone else can play. */
@@ -23051,14 +25584,159 @@ class AimTrainerGame {
     if (!this.fsm.is(GAME_STATES.MENU)) {
       return;
     }
+    this.leaveAccount();
+    this.audio.playUiConfirm();
+    this.fsm.transition(GAME_STATES.SIGN_IN);
+  }
+
+  /** Forgets the signed-in player; nobody's inventory or progress is loaded until someone signs in. */
+  leaveAccount() {
+    this.lockAdminPanel();
     this.accounts.signOut();
     this.inventory = new InventoryStore(this.storage, null);
     this.profile = new PlayerProfile(this.storage, null);
     this.audio.setSoundPack(this.inventory.equippedSoundPackId);
     this.crosshair.setSettings(this.inventory.crosshair);
     this.ui.setPlayer(null);
-    this.audio.playUiConfirm();
+  }
+
+  /* =====================================================================
+     The Admin panel, and the admin's changes to online players
+     ===================================================================== */
+
+  /** Admin (menu or sign-in screen). The panel asks for the admin password or key itself. */
+  openAdmin() {
+    if (this.fsm.is(GAME_STATES.MENU) || (this.fsm.is(GAME_STATES.SIGN_IN) && !this.accountView.isBusy)) {
+      this.audio.unlock();
+      this.audio.playUiConfirm();
+      this.fsm.transition(GAME_STATES.ADMIN);
+    }
+  }
+
+  /** Back to the menu with whatever the admin changed about the signed-in player, or to the sign-in screen. */
+  closeAdmin() {
+    if (!this.fsm.is(GAME_STATES.ADMIN)) {
+      return;
+    }
+    const wasSignedIn = this.accounts.current !== null;
+    const account = this.accounts.refreshDevicePlayer();
+    if (account === null) {
+      if (wasSignedIn) {
+        // The admin deleted the player who was signed in.
+        this.leaveAccount();
+      }
+      this.fsm.transition(GAME_STATES.SIGN_IN);
+      return;
+    }
+    if (!account.isOnline) {
+      this.inventory.load();
+      this.profile.load();
+      this.showSignedInPlayer();
+    }
+    this.fsm.transition(GAME_STATES.MENU);
+  }
+
+  /** Whoever signs in or out next should not find the panel open. */
+  lockAdminPanel() {
+    this.deviceAdmin.lock();
+    this.serverAdmin.lock();
+  }
+
+  /**
+   * For an online player, whenever the menu opens and every few seconds while
+   * it stays open: tells the leaderboard server this device's coins and items,
+   * collects the coins and items the admin sent, and picks up a new name,
+   * levels, XP or crown. A device that cannot keep data leaves the gifts for
+   * one that can.
+   */
+  syncOnlineAccount() {
+    const account = this.accounts.current;
+    if (account === null || !account.isOnline || !this.fsm.is(GAME_STATES.MENU)) {
+      return Promise.resolve();
+    }
+    if (this.isSyncing) {
+      // The running one may have left before the latest coins were banked: go again after it.
+      this.syncAgain = true;
+      return Promise.resolve();
+    }
+    this.isSyncing = true;
+    const postEvents = this.onlinePostEvents;
+    const received = [];
+    const exchange = () => {
+      const report = this.inventory.report();
+      const confirmed = this.inventory.appliedGifts.slice();
+      return this.globalBoard.syncInventory(report, confirmed, this.accounts.token).then((answer) => {
+        // Dropped when the player has started a round or signed out meanwhile: the next sync asks again.
+        if (this.accounts.current === null || this.accounts.current.id !== account.id || !this.fsm.is(GAME_STATES.MENU)) {
+          return undefined;
+        }
+        if (confirmed.length > 0) {
+          this.inventory.finishGifts(confirmed);
+        }
+        if (this.onlinePostEvents === postEvents) {
+          this.acceptServerChanges(answer);
+        }
+        const gifts = (Array.isArray(answer.gifts) ? answer.gifts : []).filter((gift) => confirmed.indexOf(gift.id) === -1);
+        const applied = this.storage.isPersistent
+          ? gifts.filter((gift) => GIFT_ID_PATTERN.test(gift.id) && this.inventory.applyChange(gift.change, gift.id))
+          : [];
+        if (applied.length === 0) {
+          return undefined;
+        }
+        applied.forEach((gift) => received.push(String(gift.summary)));
+        this.ui.showGift(received.join(' · '));
+        this.audio.setSoundPack(this.inventory.equippedSoundPackId);
+        this.refreshWalletViews();
+        // Tells the server they arrived, with the coins as they are now.
+        return exchange();
+      });
+    };
+    return exchange().catch((error) => {
+      if (error && error.status === 401) {
+        this.endOnlineSession(account);
+      }
+    }).then(() => {
+      this.isSyncing = false;
+      if (this.syncAgain) {
+        this.syncAgain = false;
+        this.syncOnlineAccount();
+      }
+    });
+  }
+
+  /** The admin changed the signed-in online player's name, levels, XP or crown. */
+  acceptServerChanges(answer) {
+    const changed = this.accounts.noteServerProgress(answer);
+    const username = answer.user !== null && typeof answer.user === 'object' ? answer.user.username : '';
+    const isRenamed = ACCOUNT_RULES.usernamePattern.test(username) && username !== this.accounts.current.username;
+    if (!changed.unlocked && !changed.xp && !changed.crown && !isRenamed) {
+      return;
+    }
+    if (changed.unlocked) {
+      this.profile.setUnlocked(answer.unlocked);
+    }
+    if (changed.xp) {
+      this.profile.setXp(answer.xp);
+    }
+    if (changed.crown) {
+      this.profile.setCrown(answer.crown);
+    }
+    if (isRenamed) {
+      this.accounts.acceptNewName(username);
+      this.leaderboard.renamePlayer(this.accounts.current.id, username);
+    }
+    this.showSignedInPlayer();
+    this.refreshBoard();
+  }
+
+  /** The server no longer knows this session: the admin signed the player out, set a new password or deleted the account. */
+  endOnlineSession(account) {
+    if (this.accounts.current === null || this.accounts.current.id !== account.id || !this.fsm.is(GAME_STATES.MENU)) {
+      return;
+    }
+    this.leaveAccount();
     this.fsm.transition(GAME_STATES.SIGN_IN);
+    this.accountView.showError('You were signed out of the leaderboard server. Sign in again to keep playing.');
   }
 
   isLevelUnlocked(levelKey) {
@@ -23154,9 +25832,6 @@ class AimTrainerGame {
     this.journeyLevel = DIFFICULTY_KEYS.indexOf(this.selectedDifficulty) !== -1 ? this.selectedDifficulty : highestOpen;
     this.ui.setSelectedDifficulty(this.selectedDifficulty);
     this.ui.setLevel(this.levelKeyFor(this.selectedDifficulty) || this.trainingLevel);
-    // Signing in opens the board on lifetime XP.
-    this.boardView.levelKey = XP_BOARD_KEY;
-    this.settings.set('boardTab', XP_BOARD_KEY);
     this.refreshLevelLocks();
   }
 
@@ -23315,7 +25990,7 @@ class AimTrainerGame {
     const focusedTag = event.target && event.target.tagName ? event.target.tagName : '';
     const isControlFocused = focusedTag === 'BUTTON' || focusedTag === 'A';
 
-    if (code === 'KeyL' && !event.repeat && state !== GAME_STATES.ARMORY) {
+    if (code === 'KeyL' && !event.repeat && state !== GAME_STATES.ARMORY && state !== GAME_STATES.ADMIN) {
       event.preventDefault();
       this.setLaserEnabled(!this.laserEnabled, true);
       return;
@@ -23351,6 +26026,13 @@ class AimTrainerGame {
         } else if (code === 'KeyM') {
           event.preventDefault();
           this.toggleMute();
+        }
+        break;
+      }
+      case GAME_STATES.ADMIN: {
+        if (code === 'Escape' && !event.repeat) {
+          event.preventDefault();
+          this.adminPanel.handleEscape();
         }
         break;
       }
@@ -23449,7 +26131,7 @@ class AimTrainerGame {
     renderer.setTheme(arenaState.themeAmount);
     renderer.drawArena(arenaState, timeSeconds);
 
-    const visibleTargets = state === GAME_STATES.MENU || state === GAME_STATES.SIGN_IN || state === GAME_STATES.ARMORY ? this.attractTargets : this.targets;
+    const visibleTargets = this.isAttractState || state === GAME_STATES.ARMORY ? this.attractTargets : this.targets;
     for (let index = 0; index < visibleTargets.length; index += 1) {
       visibleTargets[index].captureRenderState(alpha);
     }
@@ -23844,6 +26526,8 @@ class AimTrainerGame {
             AccountService: AccountService,
             DeviceAccounts: DeviceAccounts,
             PlayerProfile: PlayerProfile,
+            DeviceAdmin: DeviceAdmin,
+            ServerAdmin: ServerAdmin,
             SkinCatalog: SkinCatalog,
             SoundPackCatalog: SoundPackCatalog,
             KeyframeTrack: KeyframeTrack,
