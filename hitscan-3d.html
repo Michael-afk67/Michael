@@ -14729,8 +14729,8 @@ class GlobalLeaderboardClient {
    * Tells the server this device's coins and items and which gifts it has applied. Resolves the
    * account as it is now ({ user, unlocked, xp, crown }) and the gifts still waiting for it.
    */
-  syncInventory(inventory, appliedGifts, token) {
-    return this.requestJson('POST', '/api/inventory', { inventory: inventory, applied: appliedGifts }, token);
+  syncInventory(inventory, appliedGifts, collectsGifts, token) {
+    return this.requestJson('POST', '/api/inventory', { inventory: inventory, applied: appliedGifts, collects: collectsGifts }, token);
   }
 
   /** One player's runs on a level, best first. */
@@ -14807,6 +14807,7 @@ const InventoryChange = {
 
 /** Gifts from the leaderboard server carry an id, so one is never applied twice. */
 const GIFT_ID_PATTERN = /^GFT-[a-z0-9-]{6,40}$/;
+const FINISHED_GIFTS_KEPT = 60;
 
 class InventoryStore {
   /**
@@ -14836,8 +14837,10 @@ class InventoryStore {
         soundPack: DEFAULT_SOUND_PACK_ID
       },
       crosshair: { thickness: crosshair.thickness, gap: crosshair.gap, color: crosshair.color, dynamic: crosshair.dynamic },
-      // Gifts applied here that the leaderboard server has not confirmed yet.
-      appliedGifts: []
+      // Gifts applied here that the leaderboard server has not confirmed yet, and the last ones it
+      // has: another tab can still be holding an older answer that lists them.
+      appliedGifts: [],
+      finishedGifts: []
     };
   }
 
@@ -14906,8 +14909,9 @@ class InventoryStore {
     const crosshair = CrosshairRenderer.normalize(Object.assign({}, candidate.crosshair, { style: equipped.crosshairStyle }));
     validated.equipped.crosshairStyle = crosshair.style;
     validated.crosshair = { thickness: crosshair.thickness, gap: crosshair.gap, color: crosshair.color, dynamic: crosshair.dynamic };
-    validated.appliedGifts = (Array.isArray(candidate.appliedGifts) ? candidate.appliedGifts : [])
-      .filter((giftId) => typeof giftId === 'string' && GIFT_ID_PATTERN.test(giftId));
+    const giftIds = (list) => (Array.isArray(list) ? list : []).filter((giftId) => typeof giftId === 'string' && GIFT_ID_PATTERN.test(giftId));
+    validated.appliedGifts = giftIds(candidate.appliedGifts);
+    validated.finishedGifts = giftIds(candidate.finishedGifts).slice(-FINISHED_GIFTS_KEPT);
     return validated;
   }
 
@@ -14976,7 +14980,8 @@ class InventoryStore {
       purchased: state.purchased,
       equipped: state.equipped,
       crosshair: state.crosshair,
-      appliedGifts: state.appliedGifts
+      appliedGifts: state.appliedGifts,
+      finishedGifts: state.finishedGifts
     });
     return this.storage.write(this.storageKey, payload);
   }
@@ -14985,11 +14990,14 @@ class InventoryStore {
    * Applies an admin's change (see InventoryChange). When the equipped finish
    * or sound pack is taken, the free one goes back on. A gift's id is saved in
    * the same write as its coins, so a gift counts once, or not at all.
-   * @returns {boolean} true when the change is saved
+   * @returns {boolean} true when the change is saved; false for a gift another tab already applied
    */
   applyChange(change, giftId) {
     this.load();
     const state = this.state;
+    if (giftId && state.appliedGifts.concat(state.finishedGifts).indexOf(giftId) !== -1) {
+      return false;
+    }
     InventoryChange.apply(state, change);
     if (!this.isOwned(state.equipped.weaponSkin)) {
       state.equipped.weaponSkin = DEFAULT_SKIN_ID;
@@ -15006,7 +15014,10 @@ class InventoryStore {
   /** The server has crossed these gifts off its list. */
   finishGifts(giftIds) {
     this.load();
-    this.state.appliedGifts = this.state.appliedGifts.filter((giftId) => giftIds.indexOf(giftId) === -1);
+    const state = this.state;
+    const isFinished = (giftId) => giftIds.indexOf(giftId) !== -1;
+    state.finishedGifts = state.finishedGifts.concat(state.appliedGifts.filter(isFinished)).slice(-FINISHED_GIFTS_KEPT);
+    state.appliedGifts = state.appliedGifts.filter((giftId) => !isFinished(giftId));
     this.save();
   }
 
@@ -15388,15 +15399,16 @@ class DeviceAdmin {
       case 'gift': {
         const before = inventory.coins;
         inventory.applyChange(action.change);
+        const items = (names) => (names.length > 3 ? names.length + ' items' : names.join(', '));
         const parts = [];
         if (action.change.coins) {
           parts.push('coins ' + count(before) + ' → ' + count(inventory.coins));
         }
         if (action.change.give) {
-          parts.push('+ ' + action.change.give.join(', '));
+          parts.push('+ ' + items(action.change.give));
         }
         if (action.change.take) {
-          parts.push('− ' + action.change.take.join(', '));
+          parts.push('− ' + items(action.change.take));
         }
         return name + ': ' + parts.join('; ');
       }
@@ -19151,6 +19163,7 @@ class AdminPanel {
     this.touch();
     this.closePlayer();
     this.setStatus('', '');
+    this.elements.screen.scrollTop = 0;
     const isServer = backend.isOnline;
     this.elements.screen.querySelectorAll('[data-admin-only]').forEach((element) => {
       element.hidden = (element.getAttribute('data-admin-only') === 'server') !== isServer;
@@ -19235,14 +19248,20 @@ class AdminPanel {
     this.setGateBusy(true);
     // Let the button repaint before the password is stretched (a fraction of a second).
     window.setTimeout(() => {
-      backend.unlock(secret).then(() => {
-        this.callbacks.onSuccess();
+      backend.unlock(secret).then(() => null, (error) => error).then((error) => {
+        if (!this.isOpen || this.backend !== backend) {
+          // The admin left before the answer came: the door stays shut.
+          backend.lock();
+          return;
+        }
         this.setGateBusy(false);
-        this.showPanel();
-      }, (error) => {
-        this.setGateBusy(false);
-        this.showGateError(error.message);
-        this.callbacks.onDenied();
+        if (error === null) {
+          this.callbacks.onSuccess();
+          this.showPanel();
+        } else {
+          this.showGateError(error.message);
+          this.callbacks.onDenied();
+        }
       });
     }, 30);
   }
@@ -25665,7 +25684,7 @@ class AimTrainerGame {
     const exchange = () => {
       const report = this.inventory.report();
       const confirmed = this.inventory.appliedGifts.slice();
-      return this.globalBoard.syncInventory(report, confirmed, this.accounts.token).then((answer) => {
+      return this.globalBoard.syncInventory(report, confirmed, this.storage.isPersistent, this.accounts.token).then((answer) => {
         // Dropped when the player has started a round or signed out meanwhile: the next sync asks again.
         if (this.accounts.current === null || this.accounts.current.id !== account.id || !this.fsm.is(GAME_STATES.MENU)) {
           return undefined;
@@ -25680,13 +25699,14 @@ class AimTrainerGame {
         const applied = this.storage.isPersistent
           ? gifts.filter((gift) => GIFT_ID_PATTERN.test(gift.id) && this.inventory.applyChange(gift.change, gift.id))
           : [];
+        // Even without a gift: another tab may have changed the coins and items since.
+        this.audio.setSoundPack(this.inventory.equippedSoundPackId);
+        this.refreshWalletViews();
         if (applied.length === 0) {
           return undefined;
         }
         applied.forEach((gift) => received.push(String(gift.summary)));
         this.ui.showGift(received.join(' · '));
-        this.audio.setSoundPack(this.inventory.equippedSoundPackId);
-        this.refreshWalletViews();
         // Tells the server they arrived, with the coins as they are now.
         return exchange();
       });
@@ -26674,7 +26694,9 @@ class AimTrainerGame {
  * Every route but login needs "Authorization: Bearer <admin token>". XP, the
  * crown, levels, runs, names, passwords and sessions change here at once.
  * Coins and items live on each player's own device, so those changes wait
- * in the Gifts table until that device next calls POST /api/inventory.
+ * in the Gifts table until a device of that player next calls
+ * POST /api/inventory. A player with several devices gets them on the
+ * first one that asks.
  *
  * PUTTING IT ONLINE. Any host that runs a Node.js 22.13+ process and keeps
  * files between restarts will do: upload this file and the game page, set
@@ -26736,6 +26758,7 @@ const ADMIN = Object.freeze({
   logSize: 300,
   runsShown: 300,
   pendingGiftsPerPlayer: 20,
+  giftHoldMinutes: 10,
   syncsPerAddress: 400,
   maxCoins: 999999999,
   maxXp: 1000000000000
@@ -27273,6 +27296,11 @@ setInterval(() => {
       adminSessions.delete(key);
     }
   }
+  for (const [userId, holder] of giftHolders) {
+    if (holder.until < now) {
+      giftHolders.delete(userId);
+    }
+  }
   statements.trimLog.run(ADMIN.logSize);
 }, 60000).unref();
 
@@ -27581,11 +27609,36 @@ function giftAnswer(row) {
   return { id: row.id, change: parseJson(row.payload, {}), summary: row.summary, createdAt: row.created_at };
 }
 
+// The device (its session) each player's gifts were handed to, and until when they are kept for it.
+// In memory only: after a restart the first device that asks gets them.
+const giftHolders = new Map();
+
 /**
- * POST /api/inventory {inventory, applied: [gift ids]} from a signed-in player's device.
+ * The gifts a device may collect now, oldest first. Coins live on each device, so two devices of one
+ * player that ask at the same moment must not both get them: the first one has ten minutes to confirm.
+ */
+function giftsForDevice(user, session) {
+  const gifts = statements.giftsOf.all(user.id);
+  if (gifts.length === 0) {
+    giftHolders.delete(user.id);
+    return [];
+  }
+  const holder = giftHolders.get(user.id);
+  const isHeld = holder !== undefined && holder.until > Date.now() && statements.findSession.get(holder.session) !== undefined;
+  if (!isHeld) {
+    giftHolders.set(user.id, { session: session, until: Date.now() + ADMIN.giftHoldMinutes * 60000 });
+  } else if (holder.session !== session) {
+    return [];
+  }
+  return gifts.map(giftAnswer);
+}
+
+/**
+ * POST /api/inventory {inventory, applied: [gift ids], collects} from a signed-in player's device.
  * The gifts the device has applied are finished; its coins and items are noted for the admin.
  * The answer is the account as it is now (name, levels, XP, crown: the admin may have changed
- * them) and the gifts still waiting, oldest first.
+ * them) and the gifts this device may collect (none with collects: false, from a browser that
+ * cannot keep them).
  */
 async function handleInventorySync(request, response) {
   if (isRateLimited('sync:' + clientAddress(request), ADMIN.syncsPerAddress)) {
@@ -27615,7 +27668,8 @@ async function handleInventorySync(request, response) {
     statements.saveInventory.run(user.id, report.wallet, report.lifetimeCoins, report.roundsBanked,
       JSON.stringify(report.purchased), JSON.stringify(report.equipped), new Date().toISOString());
   }
-  sendJson(response, 200, Object.assign(accountAnswer(user, null), { gifts: statements.giftsOf.all(user.id).map(giftAnswer) }));
+  const gifts = body.collects === false ? [] : giftsForDevice(user, sha256(bearerToken(request)));
+  sendJson(response, 200, Object.assign(accountAnswer(user, null), { gifts: gifts }));
 }
 
 /* ---------------------------------------------------------------------------
@@ -27820,7 +27874,7 @@ function cleanGift(change) {
       throw badRequest('items are given by name, 1 to 40 at a time');
     }
     clean[field] = names;
-    parts.push(sign + names.join(', '));
+    parts.push(sign + (names.length > 3 ? names.length + ' items' : names.join(', ')));
   });
   if (parts.length === 0) {
     throw badRequest('nothing to change');
