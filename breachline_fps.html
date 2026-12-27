@@ -1540,10 +1540,10 @@ const SLIDE = {
 };
 
 /* ---------------------------------------------------------------- footsteps --
- * How far each gait carries to the player's ears. Bots do not hear: they rely on their eyes. */
+ * How far each gait carries to the player's ears. Bots do not hear footsteps, only gunfire (HEARING). */
 const GAIT = {
   sprint: { range: 46, loud: 1.0 },
-  walk: { range: 24, loud: 0.55 },
+  walk: { range: 28, loud: 0.6 },
   crouch: { range: 5.5, loud: 0.13 },
 };
 
@@ -1615,129 +1615,180 @@ const MAX_BOTS = 15;
 const targetText = (mode, n) => `${n} ${MODES[mode].unit[n === 1 ? 0 : 1]}`;
 
 /* --------------------------------------------------------------- difficulty --
- *  react      seconds between seeing a target and firing [min, max]
+ *  spot       seconds to recognize somebody walking in plain view 20 m away; longer out of the corner of the eye, far
+ *             off or half hidden, and shorter for a bot on the alert
+ *  react      seconds between recognizing an enemy and the first shot [min, max]
  *  turn       aim turn rate, degrees per second
- *  error      starting aim error in degrees; `settle` seconds to tighten it
- *  floor      aim error that never goes away
+ *  error      how far off the first aim is, degrees; `settle` seconds to tighten it
+ *  floor      how far a settled aim keeps wandering, degrees
+ *  cone       how far single bullets stray on top of the weapon's own spread, degrees
+ *  lag        seconds until the aim follows when a target changes direction
+ *  tracking   how smoothly the bot follows a moving target (0..1)
  *  head       chance to go for the head rather than the chest
  *  recoil     share of the recoil pattern the bot compensates
- *  tracking   how well the bot leads and follows a moving target (0..1)
- *  strafe     chance to sidestep at all while shooting; `weave` seconds between turns
- *  jump       chance to hop aside when bullets land close
  *  burst      pause between bursts, relative
+ *  strafe     share of a fight in the open spent on the move; `weave` seconds between turns [min, max]
+ *  jump       chance to hop aside when bullets land close
+ *  cover      chance to fight from behind something, and to break contact when hit
+ *  peek       seconds it stays out of cover to shoot [min, max]
+ *  breath     seconds a sniper steadies the scope before the shot
+ *  snipers    share of a side that may carry an AWP: it kills through every suit, so there are never many of them
+ *  hear       share of a shot's range within which the bot notices it
  *  wary       share of the grenades at its feet that a bot notices
  *  fov, sight field of view in degrees and how far it can recognize somebody, metres
- *  cover, grenade, heal   chance to take cover, to throw a grenade, to use a stim when there is reason to
+ *  grenade, heal   chance to throw a grenade, to use a stim when there is reason to
  *  streaks    whether bots spend killstreaks
  *  waves      1 vs All: share of the hunters in the first wave, and the wave from which on all of them come
  *
- * Tuned for the player to win most fights: Veteran plays like an ordinary
- * opponent, Recruit is there for a relaxed evening. */
+ * All of them move, listen and use cover like people. What sets the levels apart is how quickly they recognize
+ * somebody, how soon they shoot and how tight they shoot. */
 const DIFFICULTY = {
   recruit: {
     id: 'recruit',
     name: 'Recruit',
-    react: [1.9, 2.9],
-    turn: 85,
-    error: 15,
-    settle: 3.2,
-    floor: 6.4,
+    spot: 0.62,
+    react: [0.37, 0.45],
+    turn: 170,
+    error: 6.5,
+    settle: 1.3,
+    floor: 1.7,
+    cone: 3.2,
+    lag: 0.5,
+    tracking: 0.15,
     head: 0,
-    recoil: 0.2,
-    tracking: 0.12,
-    fov: 90,
-    sight: 55,
-    wary: 0.3,
-    strafe: 0.1,
-    weave: [1.6, 3.2],
+    recoil: 0.35,
+    burst: 2.6,
+    strafe: 0.55,
+    weave: [0.7, 1.6],
     jump: 0.05,
-    cover: 0.15,
-    grenade: 0.05,
-    burst: 3.6,
+    cover: 0.35,
+    peek: [1.3, 2.6],
+    breath: 1.05,
+    snipers: 0.06,
+    hear: 0.7,
+    wary: 0.4,
+    fov: 92,
+    sight: 60,
+    grenade: 0.06,
     streaks: false,
-    heal: 0.3,
+    heal: 0.35,
     suit: 2,
     waves: [0.2, 7],
-    blurb: 'Super casual. They need a moment to notice you, and often miss.',
+    blurb: 'Easy. They take 0.4 seconds to react and miss a lot.',
   },
   regular: {
     id: 'regular',
     name: 'Regular',
-    react: [1.4, 2.2],
-    turn: 115,
-    error: 13,
-    settle: 2.7,
-    floor: 5.7,
+    spot: 0.5,
+    react: [0.27, 0.34],
+    turn: 210,
+    error: 5.8,
+    settle: 1.1,
+    floor: 1.5,
+    cone: 2.8,
+    lag: 0.4,
+    tracking: 0.28,
     head: 0.02,
-    recoil: 0.3,
-    tracking: 0.25,
-    fov: 98,
-    sight: 68,
-    wary: 0.42,
-    strafe: 0.18,
-    weave: [1.3, 2.7],
+    recoil: 0.5,
+    burst: 2.25,
+    strafe: 0.68,
+    weave: [0.55, 1.35],
     jump: 0.1,
-    cover: 0.28,
-    grenade: 0.12,
-    burst: 3.0,
+    cover: 0.5,
+    peek: [1.2, 2.3],
+    breath: 0.85,
+    snipers: 0.09,
+    hear: 0.8,
+    wary: 0.5,
+    fov: 100,
+    sight: 72,
+    grenade: 0.13,
     streaks: false,
     heal: 0.5,
     suit: 3,
     waves: [0.3, 6],
-    blurb: 'Relaxed. Slow aim, simple moves.',
+    blurb: 'Medium. They react after 0.3 seconds and hit about every third shot up close.',
   },
   hardened: {
     id: 'hardened',
     name: 'Hardened',
-    react: [1.05, 1.65],
-    turn: 150,
-    error: 11.5,
-    settle: 2.35,
-    floor: 4.8,
+    spot: 0.39,
+    react: [0.18, 0.23],
+    turn: 260,
+    error: 4.7,
+    settle: 0.85,
+    floor: 1.22,
+    cone: 2.25,
+    lag: 0.3,
+    tracking: 0.44,
     head: 0.05,
-    recoil: 0.42,
-    tracking: 0.4,
-    fov: 106,
-    sight: 82,
-    wary: 0.54,
-    strafe: 0.28,
-    weave: [1.1, 2.3],
+    recoil: 0.65,
+    burst: 1.8,
+    strafe: 0.8,
+    weave: [0.45, 1.15],
     jump: 0.16,
-    cover: 0.42,
+    cover: 0.68,
+    peek: [1.1, 2.1],
+    breath: 0.65,
+    snipers: 0.12,
+    hear: 0.9,
+    wary: 0.62,
+    fov: 107,
+    sight: 85,
     grenade: 0.22,
-    burst: 2.7,
     streaks: true,
     heal: 0.7,
     suit: 4,
     waves: [0.4, 5],
-    blurb: 'Fair. They use cover and shoot back in time.',
+    blurb: 'Hard. They react after 0.2 seconds, fight from cover and flank.',
   },
   veteran: {
     id: 'veteran',
     name: 'Veteran',
-    react: [0.8, 1.25],
-    turn: 200,
-    error: 9.6,
-    settle: 2.0,
-    floor: 3.7,
+    spot: 0.28,
+    react: [0.1, 0.15],
+    turn: 330,
+    error: 3.7,
+    settle: 0.65,
+    floor: 0.98,
+    cone: 1.75,
+    lag: 0.22,
+    tracking: 0.6,
     head: 0.1,
-    recoil: 0.55,
-    tracking: 0.56,
+    recoil: 0.8,
+    burst: 1.45,
+    strafe: 0.9,
+    weave: [0.35, 0.95],
+    jump: 0.24,
+    cover: 0.84,
+    peek: [0.9, 1.8],
+    breath: 0.45,
+    snipers: 0.15,
+    hear: 1.0,
+    wary: 0.75,
     fov: 114,
     sight: 100,
-    wary: 0.65,
-    strafe: 0.4,
-    weave: [0.9, 1.9],
-    jump: 0.24,
-    cover: 0.55,
     grenade: 0.32,
-    burst: 2.3,
     streaks: true,
     heal: 0.85,
     suit: 5,
     waves: [0.45, 5],
-    blurb: 'A proper opponent, still short of perfect.',
+    blurb: 'Very hard. They react after 0.12 seconds and punish every mistake.',
   },
+};
+
+/* ----------------------------------------------------------------- hearing --
+ * Bots hear guns and blasts. A shot tells them roughly where somebody fired, neither who nor exactly where: they look
+ * up, turn that way and go to see. Whom they fight is still up to their eyes, or to whoever attacked them.
+ * How far a shot carries is `loud` in the weapon table. */
+const HEARING = {
+  wall: 0.75, // share of the range that is left with something solid in between
+  blur: 0.1, // metres of doubt per metre of distance
+  turn: [0.12, 0.35], // seconds until the head turns
+  alert: 7, // seconds on edge afterwards: quicker eyes, gun up, no sprinting
+  trail: 20, // seconds that a noise is worth a walk
+  same: 10, // metres: shots closer together than this belong to one fight
+  go: { enemy: 0.85, friend: 0.6, alone: 0.5 }, // who goes to see: shots of the other side, of the own side, in a free-for-all
 };
 
 /* How a side searches the map for enemies nobody has seen: ground is divided into
@@ -1754,35 +1805,23 @@ const SEARCH = {
   ],
 };
 
-/* Teammates run on the same brain with these handicaps, so that the player and
- * not the squad decides the match. */
-const ALLY_HANDICAP = {
-  react: 1.18,
-  turn: 0.93,
-  error: 1.14,
-  settle: 1.1,
-  floor: 1.18,
-  burst: 1.12,
-  head: 0.6,
-  tracking: 0.88,
+/* The player's teammates: healthier than the enemies and at least as clever, but their bullets stray a little farther.
+ * Left alone, three of them trade kills evenly with four enemies, so it is the player who decides who wins. */
+const ALLY = {
+  health: 150, // hit points
+  aim: 1.07, // error, wander and cone relative to the enemies'
+  wits: 0.8, // how far their habits move towards those of the best bots
 };
 
-/** The skill sheet of one fighter: the match difficulty, or a weaker copy of it for the player's own side. */
+/** The skill sheet of one fighter: the match difficulty, or the teammates' version of it. */
 function skillFor(difficulty, ally) {
   if (!ally) return difficulty;
-  const h = ALLY_HANDICAP,
-    d = difficulty;
-  return {
-    ...d,
-    react: d.react.map(v => v * h.react),
-    turn: d.turn * h.turn,
-    error: d.error * h.error,
-    settle: d.settle * h.settle,
-    floor: d.floor * h.floor,
-    burst: d.burst * h.burst,
-    head: d.head * h.head,
-    tracking: d.tracking * h.tracking,
-  };
+  const best = DIFFICULTY.veteran,
+    sheet = { ...difficulty };
+  for (const key of ['error', 'floor', 'cone']) sheet[key] *= ALLY.aim;
+  for (const key of ['strafe', 'cover', 'hear', 'wary', 'heal', 'grenade'])
+    sheet[key] = lerp(sheet[key], best[key], ALLY.wits);
+  return sheet;
 }
 
 /* -------------------------------------------------------------- killstreaks */
@@ -20841,12 +20880,51 @@ function solveLimb(root, end, pole, l1, l2, mid) {
 const _ikD = new THREE.Vector3(),
   _ikN = new THREE.Vector3();
 
-/** How each weapon class is held in third person, relative to the eye along the aim. */
+/**
+ * How each weapon class is held in third person, relative to the eye along the aim: at the shoulder (x, y, z), carried
+ * across the body at a sprint (low), and at the ready with the barrel down while there is nothing to aim at (rest).
+ */
 const HOLD = {
-  rifle: { x: 0.075, y: -0.15, z: -0.25, twist: -0.62, low: [0.1, -0.33, -0.16], lowRot: [-0.55, 0.85, 0.35] },
-  pistol: { x: 0.015, y: -0.125, z: -0.47, twist: -0.12, low: [0.12, -0.42, -0.22], lowRot: [-0.9, 0.35, 0.2] },
-  melee: { x: 0.19, y: -0.3, z: -0.36, twist: 0.25, low: [0.24, -0.45, -0.12], lowRot: [-0.3, 0.2, 0] },
-  grenade: { x: 0.2, y: -0.22, z: -0.3, twist: -0.3, low: [0.24, -0.45, -0.12], lowRot: [0, 0, 0] },
+  rifle: {
+    x: 0.075,
+    y: -0.15,
+    z: -0.25,
+    twist: -0.62,
+    low: [0.1, -0.33, -0.16],
+    lowRot: [-0.55, 0.85, 0.35],
+    rest: [0.105, -0.27, -0.2],
+    restRot: [-0.6, 0.34, 0.12],
+  },
+  pistol: {
+    x: 0.015,
+    y: -0.125,
+    z: -0.47,
+    twist: -0.12,
+    low: [0.12, -0.42, -0.22],
+    lowRot: [-0.9, 0.35, 0.2],
+    rest: [0.02, -0.4, -0.31],
+    restRot: [-0.72, 0.1, 0],
+  },
+  melee: {
+    x: 0.19,
+    y: -0.3,
+    z: -0.36,
+    twist: 0.25,
+    low: [0.24, -0.45, -0.12],
+    lowRot: [-0.3, 0.2, 0],
+    rest: [0.22, -0.42, -0.2],
+    restRot: [-0.35, 0.1, 0],
+  },
+  grenade: {
+    x: 0.2,
+    y: -0.22,
+    z: -0.3,
+    twist: -0.3,
+    low: [0.24, -0.45, -0.12],
+    lowRot: [0, 0, 0],
+    rest: [0.22, -0.38, -0.2],
+    restRot: [0, 0, 0],
+  },
 };
 /** Which two-handed (or one-handed) grip a weapon kind uses. */
 const holdStyle = kind =>
@@ -20912,6 +20990,7 @@ const animState = () => ({
   flinchX: 0,
   flinchY: 0,
   lowered: 0, // weapon down while drawing it or using a stim
+  rest: 0, // weapon at the ready, barrel down, because nothing is going on
   tip: 0, // weapon canted for loading
   reload: 0, // progress of a magazine change
   feed: 0, // progress of one shell on its way into a shotgun
@@ -21049,7 +21128,7 @@ function solvePose(s, P) {
     _e1.set(
       bend * 0.9 + s.flinchY * 0.3,
       s.yaw + s.flinchX * 0.2,
-      (oneHanded ? 0 : -0.1) * (1 - sprint) * (1 - s.lowered),
+      (oneHanded ? 0 : -0.1) * (1 - sprint) * (1 - s.lowered) * (1 - s.rest),
       'YXZ',
     ),
   );
@@ -21059,16 +21138,20 @@ function solvePose(s, P) {
   /* weapon: held against the aim, carried low at a sprint, swinging with the steps */
   const low = Math.max(sprint, s.lowered),
     pump = oneHanded ? sprint : 0, // arms swing freely with a small weapon
-    carry = sprint - pump;
+    carry = sprint - pump,
+    rest = s.rest * (1 - low) * (1 - s.ads); // barrel down
   P.gunP
     .set(
-      lerp(style.x * (1 - s.ads * 0.5), style.low[0], low) + swingR * (0.007 * run + 0.045 * carry),
+      lerp(style.x * (1 - s.ads * 0.5), style.low[0], low) +
+        (style.rest[0] - style.x) * rest +
+        swingR * (0.007 * run + 0.045 * carry),
       lerp(style.y + s.ads * 0.055, style.low[1], low) +
+        (style.rest[1] - style.y) * rest +
         Math.cos(beat * 2) * (0.006 * run + 0.014 * carry) -
         0.05 * land -
         swingR * 0.07 * pump +
         breath * 0.0022,
-      lerp(style.z, style.low[2], low) + s.kick * 0.045 + swingR * 0.2 * pump,
+      lerp(style.z, style.low[2], low) + (style.rest[2] - style.z) * rest + s.kick * 0.045 + swingR * 0.2 * pump,
     )
     .add(
       _v2.set(
@@ -21090,9 +21173,13 @@ function solvePose(s, P) {
     .multiply(
       _q1.setFromEuler(
         _e1.set(
-          style.lowRot[0] * low + s.kick * 0.07 + 0.32 * s.tip + 1.1 * wind - 0.8 * follow,
-          style.lowRot[1] * low + 0.25 * s.tip + swingR * 0.14 * carry - (s.heavy ? 0 : sweep * 0.7 * strike),
-          style.lowRot[2] * low - 0.45 * s.tip,
+          style.lowRot[0] * low + style.restRot[0] * rest + s.kick * 0.07 + 0.32 * s.tip + 1.1 * wind - 0.8 * follow,
+          style.lowRot[1] * low +
+            style.restRot[1] * rest +
+            0.25 * s.tip +
+            swingR * 0.14 * carry -
+            (s.heavy ? 0 : sweep * 0.7 * strike),
+          style.lowRot[2] * low + style.restRot[2] * rest - 0.45 * s.tip,
           'YXZ',
         ),
       ),
@@ -29113,6 +29200,7 @@ class Combatant {
     this.team = team;
     this.isBot = isBot;
     this.edge = isBot ? NO_EDGE : PLAYER_EDGE; // the person at the keyboard hits harder and takes more
+    this.maxHp = MAX_HP; // hit points at the start of a life; the player's teammates have more
     this.pos = new THREE.Vector3();
     this.prev = new THREE.Vector3();
     this.vel = new THREE.Vector3();
@@ -29157,7 +29245,7 @@ class Combatant {
   /** Per-life state. */
   reset() {
     this.alive = false;
-    this.hp = MAX_HP;
+    this.hp = this.maxHp;
     this.extra = 0; // temporary health on top, spent first
     this.effects = Object.fromEntries(CONSUMABLE_IDS.map(id => [id, 0])); // seconds each one still works
     this.vel.set(0, 0, 0);
@@ -29294,6 +29382,9 @@ class Combatant {
     a.feed = w.state === 'shell' ? (w.stage === 'shell' ? clamp(w.t / w.dur, 0.01, 1) : 0.01) : 0;
     a.tip = rate(a.tip, (a.reload > 0 && a.reload < 0.86) || a.feed > 0 ? 1 : 0, 9);
     a.lowered = rate(a.lowered, w.state === 'equip' ? 0.6 : w.state === 'use' ? 0.85 : 0, 12);
+    // Bots carry the gun low until something happens; whoever watches them can tell when they are on to something.
+    const ready = !this.brain || this.brain.tense;
+    a.rest = rate(a.rest, ready ? 0 : 1, ready ? 13 : 3);
     a.use = w.state === 'use' ? w.t / w.dur : 0;
     a.swing = w.swing ? w.swing.t / w.swing.dur : 0;
     if (w.swing) {
@@ -29922,6 +30013,7 @@ class Ballistics {
     // Something lying on the ground bursts upwards; a pebble in front of it is not cover.
     world.trace(x, y + 0.02, z, x, y + 0.3, z, 0, 0, B_SHOT, this.tr);
     if (!this.tr.startSolid) y = this.tr.y - 0.02;
+    this.match.noise(owner, x, y, z, WEAPONS.frag.loud);
     bus.emit('explosion', { x, y, z, radius: R, owner, cause });
     const hits = [];
     for (const c of match.combatants) {
@@ -30588,7 +30680,8 @@ class WeaponController {
     const eye = c.eye(new THREE.Vector3()),
       yaw = c.yaw - this.punch.x - this.sway.x,
       pitch = clamp(c.pitch + this.punch.y + this.sway.y, -1.55, 1.55);
-    match.ballistics.fire(c, def, eye, yaw, pitch, this.spread());
+    // Nobody holds a gun perfectly still: a bot's hands add a cone of their own.
+    match.ballistics.fire(c, def, eye, yaw, pitch, c.brain ? Math.hypot(this.spread(), c.brain.cone) : this.spread());
     // Next step of the spray pattern, softened by sights, crouch and stimulants.
     const i = Math.floor(this.shots) % def.pattern.length,
       step = def.pattern[i],
@@ -30604,6 +30697,7 @@ class WeaponController {
     c.lastShotTime = match.time;
     c.shield = 0;
     c.spotted = Math.max(c.spotted, def.suppressed ? 0.8 : 1.6);
+    match.noise(c, c.pos.x, c.pos.y, c.pos.z, def.loud);
     bus.emit('shot', { c, def, id: this.id, mag: a.mag });
   }
 
@@ -30839,7 +30933,7 @@ const Stims = {
     const spec = CONSUMABLES[id];
     if (!c.kit[id]) return `No ${spec.short} left`;
     if (c.effects[id] > 0) return `${spec.short} is still working`;
-    if (id === 'medkit' && c.hp >= MAX_HP) return 'Health is full';
+    if (id === 'medkit' && c.hp >= c.maxHp) return 'Health is full';
     return null;
   },
   /** Spend one and start its effect. */
@@ -30858,8 +30952,8 @@ const Stims = {
     const e = c.effects,
       med = CONSUMABLES.medkit,
       nano = CONSUMABLES.nano;
-    if (e.medkit > 0) c.hp = Math.min(MAX_HP, c.hp + (med.heal / med.time) * TICK);
-    if (e.nano > 0) c.hp = Math.min(MAX_HP, c.hp + nano.rate * TICK);
+    if (e.medkit > 0) c.hp = Math.min(c.maxHp, c.hp + (med.heal / med.time) * TICK);
+    if (e.nano > 0) c.hp = Math.min(c.maxHp, c.hp + nano.rate * TICK);
     for (const id of CONSUMABLE_IDS) {
       if (e[id] <= 0) continue;
       e[id] = Math.max(0, e[id] - TICK);
@@ -31365,6 +31459,7 @@ const Movement = {
  *   path()     A* with a per-request noise field, so bots spread over the lanes
  *   smooth()   string pulling, so they walk straight lines instead of a grid
  *   cover()    nearest spot that a given enemy cannot see
+ *   post()     nearest spot to fight that enemy from: hide, lean out, shoot, hide
  * ========================================================================== */
 
 const NAV = { cell: 0.8, radius: 0.4, maxDrop: 3.4, stepUp: 0.46 };
@@ -31879,103 +31974,133 @@ class NavGraph {
     return out;
   }
 
-  /**
-   * Best place near `node` that is hidden from the point `threat`. Expands
-   * outwards by walking distance, so the answer is always quickly reachable.
-   */
-  cover(node, threat, { reach = 13, avoid = null, crouch = true } = {}) {
-    const { x, y, z, g, f, mark, done, heap, start, to, cost, low, high } = this,
+  /** Visit the nodes around one in the order of their walking distance, up to `reach` metres, until `visit` says stop. */
+  around(node, reach, visit) {
+    const { g, f, mark, done, heap, start, to, cost } = this,
       s = ++this.stamp;
     heap.clear();
-    g[node] = 0;
-    f[node] = 0;
+    g[node] = f[node] = 0;
     mark[node] = s;
     heap.push(node);
-    let best = -1,
-      score = Infinity,
-      rays = 0;
-    while (heap.size && rays < 22) {
+    while (heap.size) {
       const n = heap.pop();
       if (done[n] === s) continue;
       done[n] = s;
-      if (g[n] > reach || g[n] > score) break;
-      const dx = threat.x - x[n],
-        dz = threat.z - z[n],
-        d = Math.hypot(dx, dz),
-        dir = (Math.round((Math.atan2(dx, dz) / TAU) * 8) + 8) % 8,
-        bit = 1 << dir,
-        side = (1 << ((dir + 1) % 8)) | (1 << ((dir + 7) % 8));
-      // The precomputed bits rule out most nodes, so only promising ones cost real rays.
-      if (d > 3.5 && (low[n] & bit || high[n] & side)) {
-        rays++;
-        const eye = crouch && !(high[n] & bit) ? 1.05 : 1.6;
-        if (
-          !this.world.clear(threat.x, threat.y, threat.z, x[n], y[n] + eye, z[n], B_SHOT) &&
-          !this.world.clear(threat.x, threat.y, threat.z, x[n], y[n] + 0.7, z[n], B_SHOT)
-        ) {
-          // Prefer close spots, not next to the threat, and ones that can be fired over.
-          let v = g[n] * 1.0 + (d < 7 ? (7 - d) * 1.5 : 0) + (high[n] & bit ? 0.8 : 0);
-          if (avoid)
-            for (const o of avoid) {
-              const q = Math.hypot(o.x - x[n], o.z - z[n]);
-              if (q < 1.6) v += 6;
-            }
-          if (v < score) {
-            score = v;
-            best = n;
-          }
-        }
-      }
+      if (g[n] > reach || visit(n, g[n])) return;
       for (let e = start[n]; e < start[n + 1]; e++) {
         const m = to[e],
           c = g[n] + cost[e];
         if (done[m] === s || (mark[m] === s && c >= g[m])) continue;
         mark[m] = s;
-        g[m] = c;
-        f[m] = c;
+        g[m] = f[m] = c;
         heap.push(m);
       }
     }
+  }
+
+  /** The direction bits of a node towards a point: the one that faces it, and its two neighbours. */
+  facing(n, at) {
+    const dir = (Math.round((Math.atan2(at.x - this.x[n], at.z - this.z[n]) / TAU) * 8) + 8) % 8;
+    return { front: 1 << dir, side: (1 << ((dir + 1) % 8)) | (1 << ((dir + 7) % 8)) };
+  }
+  /** Could a bullet from `at` hit something `h` metres above this node? */
+  exposed(n, h, at) {
+    return this.world.clear(at.x, at.y, at.z, this.x[n], this.y[n] + h, this.z[n], B_SHOT);
+  }
+  /** Penalty for a spot that somebody else already occupies. */
+  crowd(n, avoid) {
+    let v = 0;
+    if (avoid) for (const o of avoid) if (Math.hypot(o.x - this.x[n], o.z - this.z[n]) < 1.6) v += 6;
+    return v;
+  }
+
+  /**
+   * Nearest spot, by walking distance, that `threat` cannot see. `crouch` also accepts cover that is only high enough for
+   * somebody who ducks.
+   */
+  cover(node, threat, { reach = 13, avoid = null, crouch = true } = {}) {
+    const { low, high } = this;
+    let best = -1,
+      score = Infinity,
+      rays = 0;
+    this.around(node, reach, (n, way) => {
+      if (way > score || rays >= 22) return true;
+      const d = Math.hypot(threat.x - this.x[n], threat.z - this.z[n]),
+        { front, side } = this.facing(n, threat);
+      // The precomputed bits rule out most nodes, so only promising ones cost real rays.
+      if (d <= 3.5 || !(low[n] & front || high[n] & side)) return false;
+      rays++;
+      if (this.exposed(n, crouch && !(high[n] & front) ? 1.05 : 1.6, threat) || this.exposed(n, 0.7, threat))
+        return false;
+      // Prefer close spots, not next to the threat, and ones that can be fired over.
+      const v = way + (d < 7 ? (7 - d) * 1.5 : 0) + (high[n] & front ? 0.8 : 0) + this.crowd(n, avoid);
+      if (v < score) {
+        score = v;
+        best = n;
+      }
+      return false;
+    });
+    return best;
+  }
+
+  /**
+   * Nearest place to fight `threat` from: somewhere to hide that is no more than a step away from somewhere to shoot.
+   * Behind low cover both are the same node: duck and stand up. At a corner they are neighbours: step out and back.
+   * Returns { peek, hide, low } or null.
+   */
+  post(node, threat, { reach = 7, avoid = null } = {}) {
+    const { low, high, start, to, cost, y } = this;
+    let best = null,
+      score = Infinity,
+      rays = 0;
+    this.around(node, reach, (n, way) => {
+      if (way > score || rays >= 34) return true;
+      if (Math.hypot(threat.x - this.x[n], threat.z - this.z[n]) < 4.5) return false;
+      const { front, side } = this.facing(n, threat),
+        v = way + this.crowd(n, avoid);
+      if (v >= score) return false;
+      if (low[n] & front && !(high[n] & front)) {
+        rays += 2;
+        if (this.exposed(n, 1.5, threat) && !this.exposed(n, 0.95, threat)) {
+          score = v;
+          best = { peek: n, hide: n, low: true };
+        }
+      } else if (high[n] & (front | side)) {
+        rays += 2;
+        if (this.exposed(n, 1.5, threat) || this.exposed(n, 0.8, threat)) return false;
+        for (let e = start[n]; e < start[n + 1]; e++) {
+          const m = to[e];
+          if (cost[e] > 1.5 || Math.abs(y[m] - y[n]) > 0.3) continue;
+          rays++;
+          if (!this.exposed(m, 1.5, threat)) continue;
+          score = v + 0.4;
+          best = { peek: m, hide: n, low: false };
+          break;
+        }
+      }
+      return false;
+    });
     return best;
   }
 
   /** A spot near `node` with a view of `point`, for holding an angle. */
   overlook(node, point, reach = 10) {
-    const { x, y, z, g, f, mark, done, heap, start, to, cost, low } = this,
-      s = ++this.stamp;
-    heap.clear();
-    g[node] = 0;
-    f[node] = 0;
-    mark[node] = s;
-    heap.push(node);
+    const { x, y, z, low } = this;
     let best = -1,
       score = Infinity,
       rays = 0;
-    while (heap.size && rays < 16) {
-      const n = heap.pop();
-      if (done[n] === s) continue;
-      done[n] = s;
-      if (g[n] > reach) break;
-      if (low[n] && rand() < 0.5) {
-        rays++;
-        if (this.world.clear(x[n], y[n] + 1.55, z[n], point.x, point.y + 1.2, point.z)) {
-          const v = g[n] + rand() * 5;
-          if (v < score) {
-            score = v;
-            best = n;
-          }
-        }
+    this.around(node, reach, (n, way) => {
+      if (rays >= 16) return true;
+      if (!low[n] || rand() >= 0.5) return false;
+      rays++;
+      if (!this.world.clear(x[n], y[n] + 1.55, z[n], point.x, point.y + 1.2, point.z)) return false;
+      const v = way + rand() * 5;
+      if (v < score) {
+        score = v;
+        best = n;
       }
-      for (let e = start[n]; e < start[n + 1]; e++) {
-        const m = to[e],
-          c = g[n] + cost[e];
-        if (done[m] === s || (mark[m] === s && c >= g[m])) continue;
-        mark[m] = s;
-        g[m] = c;
-        f[m] = c;
-        heap.push(m);
-      }
-    }
+      return false;
+    });
     return best;
   }
 
@@ -32007,23 +32132,32 @@ function shuffleWith(rng, list) {
  * Three layers, slow to fast:
  *
  *   sense()   ~10 Hz  what can I see, what do I remember
- *   BEHAVIOUR ~10 Hz  a behaviour tree picks one plan: flee, take cover, duel,
- *                     hunt, throw, reload, or follow the mode's objective
+ *   BEHAVIOUR ~10 Hz  a behaviour tree picks one plan: flee, fight, take cover,
+ *                     hunt, throw, reload, look into a noise, or follow the
+ *                     mode's objective
  *   act       64 Hz   turn the head, walk the path, work the trigger
  *
  * The result is a command structure identical to the player's.
  *
  * Bots have no hidden knowledge. Where an enemy is, a bot learns in exactly two
  * ways: it has seen the enemy with its own eyes (in its field of view, in reach,
- * nothing in between, long enough to react), or that enemy attacked it. It hears
- * nothing, and nobody tells it anything: no calls from teammates, no UAV. Late
- * in a round the last bots are sent roughly towards each other, so that rounds
- * come to an end, but never towards the player: whoever plays and stays out of
- * sight stays unknown.
+ * nothing in between, long enough to recognize somebody), or that enemy attacked
+ * it. Nobody tells it anything: no calls from teammates, no UAV.
  *
- * Difficulty changes reaction time, turn rate, aim error, recoil control and
- * habits; it never touches damage or health. The player's teammates run on a
- * weaker copy of the same skill sheet (skillFor).
+ * It does hear guns and blasts. A shot within earshot puts it on edge, turns its
+ * head and may send it off to have a look, but a noise is only a place, a rough
+ * one, and never a target. Footsteps go unheard. Late in a round the last bots
+ * are sent roughly towards each other, so that rounds come to an end, but never
+ * towards the player: whoever stays quiet and out of sight stays unknown.
+ *
+ * A gunfight has a rhythm. Recognizing somebody takes a moment, the first shot
+ * comes a reaction time later, and the aim settles while it is already firing.
+ * Then a bot looks for a post, something to duck behind or a corner to step out
+ * from, and shoots from there in bursts; in the open it keeps sidestepping, and
+ * plants its feet only for the burst itself.
+ *
+ * Difficulty changes eyes, reactions, aim and habits; it never touches the damage
+ * a bot does. The player's teammates have a sheet of their own (skillFor).
  * ========================================================================== */
 
 /* ------------------------------------------------------------ behaviour tree */
@@ -32073,7 +32207,7 @@ const BEHAVIOUR = BT.selector(
     BT.leaf('flee', b => b.fleeBomb()),
   ),
   BT.when(
-    b => b.engaged(),
+    b => b.engaged() || b.posted(),
     BT.selector(
       BT.when(
         b => b.wantsCover(),
@@ -32092,7 +32226,13 @@ const BEHAVIOUR = BT.selector(
   ),
   BT.when(
     b => b.ambushed(),
-    BT.leaf('react', b => b.faceAttacker()),
+    BT.selector(
+      BT.when(
+        b => b.wantsCover(),
+        BT.leaf('cover', b => b.takeCover()),
+      ),
+      BT.leaf('react', b => b.faceAttacker()),
+    ),
   ),
   BT.when(
     b => b.glimpsed(),
@@ -32109,6 +32249,10 @@ const BEHAVIOUR = BT.selector(
       BT.leaf('hold', b => b.holdAngle()),
       BT.leaf('chase', b => b.chase()),
     ),
+  ),
+  BT.when(
+    b => b.curious(),
+    BT.leaf('investigate', b => b.investigate()),
   ),
   BT.leaf('objective', b => b.followObjective()),
   BT.leaf('idle', b => {
@@ -32133,10 +32277,11 @@ class Contact {
   constructor(c) {
     this.c = c;
     this.pos = c.pos.clone();
-    this.vel = new THREE.Vector3();
-    this.notice = 0;
+    this.lead = new THREE.Vector3(); // how the eye believes it moves
+    this.notice = 0; // 0 nothing there, 1 recognized
     this.visible = false;
-    this.since = 0;
+    this.since = 0; // when it was recognized
+    this.delay = 0; // reaction time from then to the first shot
     this.seen = -99; // last time this bot saw it
     this.felt = -99; // last time it attacked this bot
     this.head = false;
@@ -32193,10 +32338,18 @@ class BotBrain {
     this.pause = 0;
     this.tap = 0;
     this.aimHead = false;
+    this.brake = 0; // plant the feet until then, for a clean shot
+    this.steady = 0; // the scope is steady from then on
+    this.crouchRoll = 0;
     this.coverNode = -1;
     this.coverUntil = 0;
     this.coverRoll = 0;
     this.reached = 0;
+    this.post = null; // place it fights from: { peek, hide, low, foe, out, turn, since, until, there }
+    this.postRoll = 0;
+    this.foot = -1; // node to keep to while in a post
+    this.noise = null; // the last shots it heard
+    this.edgy = -99; // on the alert until then
     this.holdUntil = 0;
     this.watching = 0;
     this.hurtAt = -99;
@@ -32266,6 +32419,19 @@ class BotBrain {
     const p = this.c.pos;
     return this.nav.nearest(p.x, p.y, p.z, 2.5);
   }
+  /** Gun up? As long as there is an enemy, a noise or a wound on its mind, or a corner to watch. */
+  get tense() {
+    const now = this.match.time,
+      k = this.target;
+    return (
+      now < this.edgy ||
+      now < this.watching ||
+      now - this.hurtAt < 5 ||
+      !!this.post ||
+      !!this.throwing ||
+      (!!k && (k.visible || now - k.last < 5))
+    );
+  }
   /** Share of the magazine that is left. */
   mag() {
     const w = this.c.weapon;
@@ -32281,7 +32447,20 @@ class BotBrain {
     return k;
   }
 
-  /** Look around: field of view, distance, line of sight, reaction time. This is the only way to find somebody. */
+  /**
+   * How hard it is to make out somebody, relative to a person walking in plain view 20 m away: near is easy; the corner
+   * of the eye, distance, standing still and partial cover make it take longer.
+   */
+  effort(dist, off, exposed, moving) {
+    return (
+      (dist < 20 ? 0.35 + dist * 0.0325 : 1 + (dist - 20) * 0.035) *
+      (1 + 1.5 * clamp01((off - 0.35) / 0.6)) *
+      (1.6 - 0.6 * exposed) *
+      lerp(1.3, 0.9, moving)
+    );
+  }
+
+  /** Look around: field of view, distance, line of sight, time to recognize. This is the only way to find somebody. */
   sense(dt) {
     const c = this.c,
       m = this.match,
@@ -32292,7 +32471,7 @@ class BotBrain {
       ex = eye.x,
       ey = eye.y,
       ez = eye.z,
-      alert = now - this.hurtAt < 4 || now - this.alarmAt < 3,
+      alert = now < this.edgy || now - this.hurtAt < 4 || now - this.alarmAt < 3,
       sight = d.sight * (c.weapon.scoped ? 1.6 : 1);
     // Eyes: three rays (head, chest, hips) to every enemy inside the field of view.
     for (const e of m.combatants) {
@@ -32318,21 +32497,10 @@ class BotBrain {
       }
       if (head || chest || hips) {
         const k = known || this.contact(e),
-          moving = clamp01(e.speed2D / 4),
           exposed = (head ? 0.35 : 0) + (chest ? 0.65 : hips ? 0.4 : 0),
-          react = lerp(d.react[0], d.react[1], 0.5 + 0.5 * noise1(now * 0.7, this.seed)) * this.temper;
-        // Distance, the edge of vision, stillness and partial cover all delay recognition; nobody misses a person
-        // a few steps away.
-        const rate =
-          ((0.45 + 0.55 * exposed) *
-            (1.15 - (0.55 * dist) / sight) *
-            (1 + 1.3 * clamp01(1 - dist / 16)) *
-            (off > 0.7 ? 0.6 : 1) *
-            (0.72 + 0.28 * moving) *
-            (alert ? 1.35 : 1) *
-            (now - k.last < 3 ? 1.5 : 1)) /
-          react;
-        k.notice = Math.min(1.3, k.notice + rate * dt);
+          time = d.spot * this.temper * this.effort(dist, off, exposed, clamp01(e.speed2D / 4)),
+          fresh = now - k.last < 3 ? 0.4 : alert ? 0.65 : 1;
+        k.notice = Math.min(1.3, k.notice + dt / (time * fresh));
         k.head = head;
         k.chest = chest;
         k.dist = dist;
@@ -32340,13 +32508,15 @@ class BotBrain {
           if (!k.visible) {
             k.visible = true;
             k.since = now;
+            // Somebody who was only out of sight for a moment does not come as a surprise again.
+            k.delay = randRange(...d.react) * (now - k.seen < 1.2 ? 0.4 : 1);
+            k.lead.set(0, 0, 0);
           }
           k.pos.copy(e.pos);
-          k.vel.copy(e.vel);
           k.seen = now;
           k.visited = false;
           m.report(c, e);
-        } else if (k.notice > (dist < 18 ? 0.1 : 0.3)) {
+        } else if (k.notice > 0.3) {
           this.glimpse.copy(e.pos);
           this.glimpseAt = now;
         }
@@ -32356,6 +32526,47 @@ class BotBrain {
         known.dist = dist;
       }
     }
+  }
+
+  /**
+   * Shots or a blast within earshot. The bot looks up and may go and see, but all it gets is a rough place: whoever
+   * made the noise is neither recognized nor remembered.
+   */
+  onNoise(source, x, y, z, loud) {
+    const c = this.c,
+      now = this.match.time,
+      dist = Math.hypot(x - c.pos.x, z - c.pos.z),
+      reach = loud * this.d.hear,
+      was = this.noise;
+    if (dist > reach) return;
+    // The same fight goes on, or something closer by has its attention already.
+    if (was && now - was.at < HEARING.trail && Math.hypot(x - was.x, z - was.z) < HEARING.same) {
+      if (!was.done || now - was.done < 4) {
+        was.at = now;
+        this.edgy = Math.max(this.edgy, now + HEARING.alert * 0.6);
+        return;
+      }
+    } else if (was && now - was.at < 2.5 && dist > was.dist) return;
+    if (
+      dist > reach * HEARING.wall &&
+      !this.match.map.world.clear(c.pos.x, c.pos.y + 1.6, c.pos.z, x, y + 1.4, z, B_SIGHT)
+    )
+      return;
+    const blur = 0.6 + dist * HEARING.blur,
+      will = HEARING.go[c.ffa ? 'alone' : c.isEnemy(source) ? 'enemy' : 'friend'];
+    this.noise = {
+      x,
+      z, // where it really was; only used to tell one fight from the next
+      pos: new THREE.Vector3(x + randGauss() * blur, y, z + randGauss() * blur),
+      at: now,
+      dist,
+      turn: now + this.d.react[0] + randRange(...HEARING.turn),
+      go: rand() < will * (1.15 - (0.5 * dist) / reach) * (c.weapon.def.kind === 'sniper' ? 0.35 : 1),
+      node: -1,
+      there: 0,
+      done: 0,
+    };
+    this.edgy = now + HEARING.alert;
   }
 
   /** Somebody attacked this bot: turn that way and remember roughly where it came from. */
@@ -32382,13 +32593,14 @@ class BotBrain {
     this.underFire = now;
     // A round that whips past tells the direction, and less about the place the farther away it came from.
     if (now - this.alarmAt > 0.6) this.onAttack(shooter, 0.5 + dist2D(shooter.pos, this.c.pos) * 0.07);
+    this.edgy = Math.max(this.edgy, now + HEARING.alert);
   }
 
   /** Being hit spoils the aim and points at the shooter. A blast only hints at whoever threw it. */
   onHurt(attacker, damage, blast) {
     const now = this.match.time;
     this.hurtAt = now;
-    this.error = Math.min(this.d.error * 1.4, this.error + damage * 0.035 * (1.25 - this.d.tracking));
+    this.error = Math.min(this.d.error * 1.2, this.error + damage * 0.022 * (1.25 - this.d.tracking));
     if (!attacker || attacker === this.c) return;
     this.onAttack(attacker, blast ? 5 : 0);
     const k = this.contact(attacker);
@@ -32430,7 +32642,7 @@ class BotBrain {
   onNewTarget(k) {
     this.engagedWith = k.since;
     const d = this.d;
-    this.error = d.error * clamp(0.6 + k.dist / 45, 0.6, 1.35) * this.temper;
+    this.error = d.error * clamp(1.25 - k.dist / 60, 0.6, 1.2) * this.temper; // a turn towards somebody close is a wide one
     this.aimHead = rand() < d.head && this.c.weapon.def.kind !== 'shotgun';
     this.pause = 0;
     this.burstEnd = 0;
@@ -32480,6 +32692,28 @@ class BotBrain {
     const k = this.target;
     return !!k && (k.visible || this.match.time - k.seen < 0.7);
   }
+  /** Still busy with a fight from behind something, even if nobody shows at the moment? */
+  posted() {
+    const p = this.post,
+      k = this.target;
+    if (!p) return false;
+    if (k && k.c.id === p.foe && this.match.time < p.until && this.match.time - k.last < 4.5) return true;
+    this.post = null;
+    return false;
+  }
+  /** Shots nearby that nobody has looked into yet, and nothing more important to do? */
+  curious() {
+    const n = this.noise,
+      mode = this.match.mode;
+    return (
+      !!n &&
+      !n.done &&
+      this.match.time - n.at < HEARING.trail &&
+      !this.c.carrying &&
+      !mode.urgent(this) &&
+      mode.mayChase(this, n)
+    );
+  }
   /** A lead worth following: an enemy who was in sight, or shot at this bot, a few seconds ago. */
   hasTrail() {
     const k = this.target;
@@ -32510,25 +32744,37 @@ class BotBrain {
       w = c.weapon,
       k = this.target;
     if (this.inCover()) return true;
-    if (w.def.kind === 'melee' || c.carrying) return false;
+    if (!k || w.def.kind === 'melee' || c.carrying || this.post?.there) return false;
     if (now < this.coverRoll) return false;
     const dry = w.def.isGun && (w.mag === 0 || w.state === 'reload' || w.state === 'shell'),
       hot = now - this.hurtAt < 0.9;
     if (!dry && !hot) return false;
     this.coverRoll = now + randRange(0.8, 1.6);
     const p = dry ? 0.35 + this.d.cover * 0.65 : this.d.cover * (c.hp < 45 ? 1.0 : c.hp < 75 ? 0.6 : 0.3);
-    if (rand() > p || (k && k.dist < 5 && !dry)) return false;
-    const eye = k.c.eye(_v1),
-      node = this.nav.cover(
-        this.here,
-        { x: k.pos.x, y: k.pos.y + (eye.y - k.c.pos.y), z: k.pos.z },
-        { reach: 11, avoid: this.match.combatants.filter(o => o !== c && o.alive).map(o => o.pos) },
-      );
+    if (rand() > p || (k.dist < 5 && !dry)) return false;
+    const node = this.nav.cover(this.here, this.muzzle(k), { reach: 11, avoid: this.others() });
     if (node < 0) return false;
+    this.post = null;
     this.coverNode = node;
     this.reached = 0;
     this.coverUntil = now + 4.5;
     return true;
+  }
+
+  /** Where the shots of an enemy would come from, as far as this bot knows. */
+  muzzle(k) {
+    return { x: k.pos.x, y: k.pos.y + k.c.eyeHeight, z: k.pos.z };
+  }
+  /** Where everybody else stands or is about to take a post, so that no two bots share one. */
+  others() {
+    const list = [];
+    for (const o of this.match.combatants) {
+      if (o === this.c || !o.alive) continue;
+      list.push(o.pos);
+      const p = o.brain?.post;
+      if (p) list.push({ x: this.nav.x[p.peek], z: this.nav.z[p.peek] });
+    }
+    return list;
   }
 
   /** Notice a live grenade close by; better bots notice more of them. */
@@ -32594,21 +32840,37 @@ class BotBrain {
     return node >= 0 && Math.hypot(n.x[node] - p.x, n.z[node] - p.z) < r && Math.abs(n.y[node] - p.y) < 1;
   }
 
-  /** Fight an enemy in the open: hold the weapon's best range, strafe, crouch for long shots. */
+  /** Keep to a node close by without turning away: what stepping out of cover and back is made of. */
+  stepTo(node) {
+    this.mode = 'step';
+    this.foot = node;
+    this.sprint = false;
+    this.path = null;
+    this.goal = -1;
+  }
+
+  /** Fight: from behind something if there is anything near, otherwise on the move in the open. */
   duel() {
     const k = this.target,
       def = this.c.weapon.def,
       [near, far] = COMBAT_RANGE[def.kind],
       now = this.match.time;
+    // On an errand: shoot on the move, keep going.
+    if ((this.c.carrying && k.dist > 6) || (this.match.mode.urgent(this) && k.dist > (this.pushy ? 9 : 22))) {
+      this.post = null;
+      this.crouch = false;
+      return this.followObjective();
+    }
+    if (this.posted()) return this.holdPost();
+    if (now > this.postRoll) {
+      this.postRoll = now + randRange(1.4, 2.8);
+      if (k.dist > 6.5 && k.dist < far * 1.15 && rand() < this.d.cover && this.findPost(k)) return this.holdPost();
+    }
     if (!k.visible) {
       this.mode = 'strafe';
       this.crouch = false;
       return RUNNING;
     } // just stepped out of view
-    if ((this.c.carrying && k.dist > 6) || (this.match.mode.urgent(this) && k.dist > (this.pushy ? 9 : 22))) {
-      this.crouch = false;
-      return this.followObjective();
-    } // shoot on the move, keep going
     if (k.dist > far * 1.15) {
       this.crouch = false;
       this.goTo(this.nav.nearest(k.pos.x, k.pos.y, k.pos.z, 3), { variety: 0 });
@@ -32616,10 +32878,62 @@ class BotBrain {
     }
     this.mode = k.dist < near ? 'back' : 'strafe';
     // Settle for long shots: crouch now and then, more so with precision weapons.
-    if (now > this.crouchRoll || !this.crouchRoll) {
+    if (now > this.crouchRoll) {
       this.crouchRoll = now + randRange(0.9, 2.2);
-      this.crouch = k.dist > 11 && rand() < (def.kind === 'sniper' ? 0.6 : def.kind === 'rifle' ? 0.35 : 0.12);
+      this.crouch = k.dist > 13 && rand() < (def.kind === 'sniper' ? 0.6 : def.kind === 'rifle' ? 0.3 : 0.1);
     }
+    return RUNNING;
+  }
+
+  /** Pick a place to fight this enemy from. Returns false if there is none within a few steps. */
+  findPost(k) {
+    const now = this.match.time,
+      spot = this.nav.post(this.here, this.muzzle(k), { reach: k.visible ? 7 : 9, avoid: this.others() });
+    if (!spot) return false;
+    this.post = { ...spot, foe: k.c.id, out: true, turn: 0, since: now, until: now + randRange(7, 14), there: 0 };
+    return true;
+  }
+
+  /** Get to the post, shooting on the way; then lean out, fire, get back, reload if need be, and out again. */
+  holdPost() {
+    const p = this.post,
+      k = this.target,
+      now = this.match.time,
+      w = this.c.weapon,
+      gun = w.def.isGun,
+      dry = gun && (w.mag === 0 || w.state === 'reload' || w.state === 'shell');
+    this.watch.set(k.pos.x, k.pos.y + 1.35, k.pos.z);
+    this.watching = now + 0.4;
+    if (!p.there) {
+      this.crouch = false;
+      if (!this.arrived(p.peek, 0.5) && !this.arrived(p.hide, 0.5)) {
+        this.goTo(p.peek, { variety: 0, fear: 0, sprint: !k.visible && k.dist > 12 });
+        if (now - p.since > 4) this.post = null; // it should have been a few steps
+        return RUNNING;
+      }
+      p.there = now;
+      p.turn = now + randRange(...this.d.peek);
+    }
+    // Standing in full view of somebody who should not be able to see this place: it is no cover any more.
+    if (!p.out && now - p.since > 0.5 && k.visible && k.chest) {
+      this.post = null;
+      this.crouch = false;
+      this.postRoll = now + 0.3;
+      return RUNNING;
+    }
+    const stung = this.hurtAt > p.since && now - this.hurtAt < 0.3;
+    if (p.out && (now > p.turn || dry || (stung && rand() < this.d.cover * 0.5))) {
+      p.out = false;
+      p.since = now;
+      p.turn = now + randRange(0.45, 1.15) * (this.c.hp < 45 ? 1.5 : 1);
+    } else if (!p.out && now > p.turn && !dry) {
+      p.out = true;
+      p.since = now;
+      p.turn = now + randRange(...this.d.peek);
+    }
+    this.stepTo(p.out ? p.peek : p.hide);
+    this.crouch = p.low && !p.out;
+    if (!p.out && gun && w.state === 'ready' && this.mag() < 0.6 && w.reserve > 0) this.askReload = true;
     return RUNNING;
   }
 
@@ -32701,13 +33015,14 @@ class BotBrain {
     return RUNNING;
   }
 
-  /** Stop and take a closer look before walking past somebody. */
+  /** Something moved: take a closer look before walking past somebody. Up close there is no time to stop for it. */
   peer() {
-    this.stop();
-    this.crouch = false;
     this.watch.copy(this.glimpse);
     this.watch.y += 1.3;
     this.watching = this.match.time + 0.3;
+    this.sprint = false;
+    if (dist2D(this.glimpse, this.c.pos) > 24) this.stop();
+    this.crouch = false;
     return RUNNING;
   }
 
@@ -32717,7 +33032,7 @@ class BotBrain {
     return this.followObjective();
   }
 
-  /** Wait for the enemy to come back into view. Snipers do this most. */
+  /** Wait for the enemy to come back into view, from behind something if possible. Snipers do this most. */
   holdAngle() {
     const k = this.target,
       now = this.match.time,
@@ -32725,11 +33040,12 @@ class BotBrain {
       age = now - k.last;
     if (this.holding !== k.seen) {
       this.holding = k.seen;
-      const p = w.kind === 'sniper' ? 0.85 : w.kind === 'melee' ? 0 : 0.35 + 0.35 * this.d.cover;
+      const p = w.kind === 'sniper' ? 0.85 : w.kind === 'melee' ? 0 : 0.25 + 0.3 * this.d.cover;
       this.holdUntil =
         now - k.seen < 2 && rand() < p && !this.c.carrying && !this.match.mode.urgent(this)
-          ? now + randRange(2.0, 5.5)
+          ? now + randRange(1.5, 4)
           : 0;
+      if (this.holdUntil && rand() < this.d.cover && this.findPost(k)) return this.holdPost();
     }
     if (now > this.holdUntil || age > 7) return FAIL;
     this.stop();
@@ -32764,6 +33080,45 @@ class BotBrain {
     return RUNNING;
   }
 
+  /**
+   * Look into a noise. Some go there, gun up, and look around when they arrive; the others take a moment to watch that
+   * way before they carry on.
+   */
+  investigate() {
+    const n = this.noise,
+      now = this.match.time,
+      nav = this.nav,
+      [listen, linger] = n.go ? [0.5, randRange(1, 2.6)] : [1.6, 0];
+    this.crouch = false;
+    if (now < n.turn + listen) {
+      this.stop();
+      this.crouch = !n.go && nav.low[Math.max(0, this.here)] !== 0;
+      return RUNNING;
+    }
+    if (!n.go) {
+      n.done = now;
+      return FAIL;
+    }
+    if (n.node < 0) n.node = nav.randomSpot(n.pos.x, n.pos.z, 7);
+    if (n.node < 0) n.node = nav.nearest(n.pos.x, n.pos.y, n.pos.z, 8);
+    if (n.node < 0 || (n.there && now > n.there)) {
+      n.done = now;
+      return FAIL;
+    }
+    if (n.there || this.arrived(n.node, 1.6)) {
+      if (!n.there) {
+        n.there = now + linger;
+        this.watch.copy(this.match.mode.watchPoint(this));
+      }
+      this.stop();
+      this.watching = now + 0.3;
+      return RUNNING;
+    }
+    const far = Math.hypot(nav.x[n.node] - this.c.pos.x, nav.z[n.node] - this.c.pos.z);
+    this.goTo(n.node, { sprint: far > 38 && this.c.legSlow <= 0, variety: 0.5, fear: 0.25 });
+    return RUNNING;
+  }
+
   /** Do what the game mode asks: run, guard, escort or patrol. */
   followObjective() {
     const now = this.match.time,
@@ -32773,7 +33128,7 @@ class BotBrain {
       return FAIL;
     }
     this.crouch = false;
-    const near = this.target && now - this.target.last < 3 && this.target.dist < 28;
+    const near = (this.target && now - this.target.last < 3 && this.target.dist < 28) || now < this.edgy;
     if (this.arrived(o.node, o.radius || 0.9)) {
       this.stop();
       this.crouch = !!o.crouch;
@@ -32923,6 +33278,23 @@ class BotBrain {
 
   /* --------------------------------------------------------------- hands ---- */
 
+  /**
+   * How far a single bullet strays because of the hands that hold the gun: the half-angle of a cone, in degrees. Running
+   * and bullets flying past make it wider, a crouch and a scope tighter, and for a long shot everybody takes more care.
+   */
+  get cone() {
+    const c = this.c,
+      w = c.weapon;
+    return (
+      this.d.cone *
+      this.temper *
+      (1 + c.suppress * 0.6 + clamp01(c.speed2D / MOVE.run) * 0.4) *
+      lerp(1, 0.85, c.crouchT) *
+      lerp(1, 0.62, w.adsT * clamp01(((this.aimed?.dist ?? 0) - 12) / 28)) *
+      (w.scoped ? 0.4 : w.def.kind === 'shotgun' ? 0.4 : 1)
+    );
+  }
+
   /** Turn towards whatever deserves attention, at a human rate, with human error. */
   look(now) {
     const c = this.c,
@@ -32945,38 +33317,54 @@ class BotBrain {
       ease = 12;
     } else if (k && (k.visible || now - k.seen < 1.1)) {
       const t = k.c,
-        age = k.visible ? 0 : Math.min(0.5, now - k.seen),
         p = k.visible ? t.pos : k.pos,
-        v = k.visible ? t.vel : k.vel,
         h = t.height,
-        low = (this.aimHead && k.head) || (!k.chest && k.head) ? h - 0.13 : h * 0.6;
-      // Lead the target by the bullet's flight time, as far as this skill level manages to.
-      const dist = Math.hypot(p.x - ex, p.z - ez) || 0.01,
-        fly = (w.def.isGun ? dist / w.def.velocity : 0) * d.tracking + age,
-        tx = p.x + v.x * fly - ex,
-        tz = p.z + v.z * fly - ez,
-        ty = p.y + low - ey;
-      yaw = yawTowards(tx, tz);
-      pitch = Math.atan2(ty, Math.hypot(tx, tz));
-      this.aimed = { yaw, pitch, dist };
-      // Error shrinks while the target stays in view; fast crossing targets and pain keep it up.
-      const cross = Math.abs(v.x * tz - v.z * tx) / dist / dist,
-        floor =
-          d.floor * this.temper * (1 + c.suppress * 0.8 + clamp01(c.speed2D / 5) * 0.4) +
-          (cross / DEG) * 0.055 * (1 - d.tracking);
-      this.error = k.visible ? floor + (this.error - floor) * Math.exp(-TICK / (d.settle * 0.42)) : this.error;
-      yaw += noise1(now * 1.25, this.seed) * this.error * 1.8 * DEG;
-      pitch += noise1(now * 1.1, this.seed + 7) * this.error * 0.75 * DEG;
+        low = (this.aimHead && k.head) || (!k.chest && k.head) ? h - 0.13 : h * 0.62,
+        fx = p.x - ex,
+        fz = p.z - ez,
+        ty = p.y + low - ey,
+        dist = Math.hypot(fx, fz) || 0.01;
+      ease = 7 + d.tracking * 9;
+      // The eye follows a steady run well, but every change of direction fools it for a moment.
+      if (k.visible) {
+        const g = 1 - Math.exp(-TICK / d.lag);
+        k.lead.x += (t.vel.x - k.lead.x) * g;
+        k.lead.z += (t.vel.z - k.lead.z) * g;
+      }
+      // Aim where the target will be when the bullet gets there...
+      const fly = (w.def.isGun ? dist / w.def.velocity : 0) + (k.visible ? 0 : Math.min(0.5, now - k.seen)),
+        ax = fx + k.lead.x * fly,
+        az = fz + k.lead.z * fly,
+        rise = Math.atan2(ty, Math.hypot(ax, az));
+      this.aimed = { yaw: yawTowards(ax, az), pitch: rise, dist };
+      // ...and turn a little ahead of that, because the arms take a moment to follow, for its steps and for one's own.
+      yaw = yawTowards(ax + (k.lead.x - c.vel.x) / ease, az + (k.lead.z - c.vel.z) / ease);
+      pitch = rise;
+      // The error shrinks while the target stays in view; fast crossing targets and pain keep it up.
+      const cross = Math.abs(k.lead.x * fz - k.lead.z * fx) / dist / dist,
+        care = lerp(1, 0.7, clamp01((dist - 12) / 28)),
+        rest =
+          d.floor *
+            care *
+            this.temper *
+            (1 + c.suppress * 0.8 + clamp01(c.speed2D / 5) * 0.35) *
+            (w.scoped ? 0.45 : 1) +
+          (cross / DEG) * 0.03 * (1 - d.tracking);
+      if (k.visible) this.error = rest + (this.error - rest) * Math.exp(-TICK / (d.settle * 0.42));
+      yaw += noise1(now * 1.6, this.seed) * this.error * 1.8 * DEG;
+      pitch += noise1(now * 1.4, this.seed + 7) * this.error * 0.75 * DEG;
       // Pull against the recoil.
       pitch -= w.punch.y * d.recoil;
       yaw += w.punch.x * d.recoil;
-      ease = 4.5 + d.tracking * 9;
     } else if (now < this.watching) {
       yaw = yawTowards(this.watch.x - ex, this.watch.z - ez);
       pitch = Math.atan2(this.watch.y - ey, Math.hypot(this.watch.x - ex, this.watch.z - ez));
-    } else if (now - this.alarmAt < 1.3 && !this.sprint) {
+    } else if (now - this.alarmAt < 1.3) {
       yaw = yawTowards(this.from.x - ex, this.from.z - ez);
-      ease = 6;
+      ease = 8;
+    } else if (this.noise && !this.noise.done && now > this.noise.turn && now < this.noise.turn + 1.1) {
+      yaw = yawTowards(this.noise.pos.x - ex, this.noise.pos.z - ez);
+      ease = 7;
     } else if (this.path && this.mode === 'path') {
       // Look a few metres down the route and sweep a little, as people do.
       const n = this.nav,
@@ -33079,6 +33467,15 @@ class BotBrain {
         this.mode = 'stop';
       }
       cmd.sprint = this.sprint;
+    } else if (this.mode === 'step' && this.foot >= 0) {
+      // One step to the side, out of cover or back into it, slowing down on the last few centimetres.
+      const dx = this.nav.x[this.foot] - p.x,
+        dz = this.nav.z[this.foot] - p.z,
+        d = Math.hypot(dx, dz);
+      if (d > 0.1) {
+        wx = (dx / d) * Math.min(1, d / 0.4);
+        wz = (dz / d) * Math.min(1, d / 0.4);
+      }
     } else if (k && (this.mode === 'strafe' || this.mode === 'back' || this.mode === 'charge')) {
       const dx = k.pos.x - p.x,
         dz = k.pos.z - p.z,
@@ -33090,19 +33487,19 @@ class BotBrain {
         wx = ux;
         wz = uz;
       } else {
-        // Change direction at irregular moments, seconds apart. Most of the time they plant their feet and shoot.
+        // Sidestep left and right at irregular moments, with a pause now and then; more pauses at long range.
         if (now > this.sideUntil) {
           this.sideUntil = now + randRange(...this.d.weave);
-          if (rand() < 0.5) this.side = -this.side;
-          this.still = rand() > this.d.strafe;
+          if (rand() < 0.72) this.side = -this.side;
+          this.still = rand() > this.d.strafe * (k.dist > 28 ? 0.65 : 1);
         }
         // Rifles and snipers stop to shoot (counter-strafe); automatic close-range weapons fire on the move.
         const steady =
-            now < this.burstEnd + 0.05 &&
+            (now < this.burstEnd + 0.04 || now < this.brake) &&
             k.dist > 9 &&
             (def.kind === 'rifle' || def.kind === 'sniper' || def.kind === 'pistol'),
           back = this.mode === 'back' ? -0.6 : 0,
-          pace = 0.45 + 0.35 * this.d.strafe;
+          pace = 0.7 + 0.3 * this.d.strafe;
         if (!steady && !this.still) {
           wx = -uz * this.side * pace + ux * back;
           wz = ux * this.side * pace + uz * back;
@@ -33255,51 +33652,81 @@ class BotBrain {
       if (now < this.burstEnd && now - k.seen < 0.35 && def.auto) cmd.fire = true;
       return;
     }
-    // On target? Compare where the barrel really points with where the body is.
+    // Seeing somebody and pulling the trigger are two things: the reaction time lies in between.
+    if (now < k.since + k.delay) return;
+    // On target? Compare where the barrel really points with where the body is. Close up, near enough is good enough.
     const ay = this.yaw - w.punch.x - w.sway.x,
       ap = this.pitch + w.punch.y + w.sway.y,
       miss = Math.hypot(angleDelta(ay, this.aimed.yaw) * Math.cos(ap), ap - this.aimed.pitch),
-      size = Math.atan2(0.26, dist),
-      slack = def.kind === 'shotgun' ? 2.6 : def.kind === 'sniper' ? 0.95 : 1.7 - this.d.tracking * 0.5;
-    const on = miss < size * slack + 0.0035 + (1 - this.d.tracking) * 0.012;
+      size = Math.atan2(0.26, dist);
+    const on =
+      miss <
+      size * (def.kind === 'shotgun' ? 2.2 : def.kind === 'sniper' ? 1.1 : 1.6) +
+        (def.kind === 'sniper' ? 0.15 : 0.45) * this.d.cone * DEG;
     if (def.kind === 'shotgun' && dist > 17) return;
-    if (def.scope && dist >= 7 && w.adsT < 0.98) return;
+    // A sniper looks through the scope, holds the breath, and only then shoots.
+    if (def.scope && dist >= 7) {
+      if (w.adsT < 0.98) this.steady = now + this.d.breath * randRange(0.8, 1.3);
+      if (now < this.steady) return;
+    }
+    const firing = def.auto && now < this.burstEnd;
+    // Plant the feet before the first round of a burst: nobody hits anything at a run from farther away.
+    if (
+      on &&
+      !firing &&
+      now >= this.pause &&
+      now >= this.tap &&
+      this.mode === 'strafe' &&
+      dist > 9 &&
+      def.kind !== 'smg' &&
+      def.kind !== 'shotgun' &&
+      this.c.speed2D > 1.8
+    ) {
+      this.brake = now + 0.2;
+      return;
+    }
     // Automatic fire in bursts that get shorter with distance.
     if (def.auto) {
-      if (now < this.burstEnd) {
+      if (firing) {
         cmd.fire = true;
         return;
       }
       if (now < this.pause || !on) return;
-      const n =
-        def.kind === 'smg'
-          ? dist < 10
-            ? randInt(9, 16)
-            : dist < 20
-              ? randInt(5, 9)
-              : randInt(3, 5)
-          : dist < 8
-            ? randInt(7, 13)
-            : dist < 20
-              ? randInt(3, 6)
-              : dist < 38
-                ? randInt(2, 3)
-                : 1;
+      const n = this.burst(def, dist);
       this.burstEnd = now + n * def.interval - 0.01;
-      this.pause = this.burstEnd + (def.recover * 1.3 + (dist > 20 ? 0.14 : 0.04)) * this.d.burst * randRange(0.8, 1.4);
+      this.pause =
+        this.burstEnd +
+        (def.recover * 1.2 + 0.05 + clamp01((dist - 6) / 40) * 0.3) * this.d.burst * randRange(0.75, 1.4);
       cmd.fire = true;
-      if (this.d.tracking > 0.7 && rand() < 0.3) this.aimHead = rand() < this.d.head;
+      if (this.d.tracking > 0.5 && rand() < 0.3) this.aimHead = rand() < this.d.head;
     } else if (on && now >= this.tap) {
       cmd.fire = true;
       this.burstEnd = now + 0.12;
-      this.tap =
-        now +
-        Math.max(
-          def.interval + TICK * 2,
-          (def.kind === 'pistol' ? lerp(0.34, 0.17, this.d.tracking) + dist * 0.004 : def.interval) *
-            randRange(0.9, 1.25),
-        );
+      const beat =
+        def.kind === 'pistol' ? lerp(0.32, 0.17, this.d.tracking) + dist * 0.005 : def.interval * randRange(1, 1.3);
+      this.tap = now + Math.max(def.interval + TICK * 2, beat * randRange(0.85, 1.3));
     }
+  }
+
+  /** Rounds in one burst: hold the trigger up close, let go sooner the farther away the target is. */
+  burst(def, dist) {
+    const table =
+      def.kind === 'smg'
+        ? [
+            [9, 8, 14],
+            [17, 5, 9],
+            [28, 3, 6],
+            [999, 2, 4],
+          ]
+        : [
+            [8, 6, 11],
+            [16, 4, 7],
+            [28, 3, 5],
+            [45, 2, 3],
+            [999, 1, 2],
+          ];
+    const [, least, most] = table.find(row => dist < row[0]);
+    return randInt(least, most);
   }
 }
 
@@ -33355,6 +33782,7 @@ class Match {
     this.seenAt = -99; // last time a bot had the player in sight, for the HUD
     this.searched = new Map(); // per side: when each patch of the map was last looked at
     this.uav = new Map();
+    this.sniperLuck = rand(); // 0..1, added to the number of snipers a side may have and rounded down
     this.stats = { stuck: 0, shots: 0 };
     this.ballistics = new Ballistics(this);
     this.nav.heat.fill(0);
@@ -33374,8 +33802,9 @@ class Match {
           : playerTeam;
       const c = this.add(names[i], team, true),
         ally = this.rules.teams && team === playerTeam;
-      // Teammates run on a weaker copy of the enemies' skill sheet: the player carries the team, not the other way round.
+      // Teammates trade kills about evenly with the enemies, so that it is the player who tips the scales.
       c.brain = new BotBrain(c, this, skillFor(this.difficulty, ally));
+      if (ally) c.maxHp = ALLY.health;
     }
     this.mode = new MODE_CLASSES[o.mode](this);
     this.startRound(o.buyTime ?? ROUND.first);
@@ -33736,7 +34165,7 @@ class Match {
       this.ballistics.callStrike(c, at);
     } else if (id === 'uav') this.uav.set(this.sideOf(c), this.time + spec.duration);
     else if (id === 'stim') {
-      c.hp = MAX_HP;
+      c.hp = c.maxHp;
       c.stim = spec.duration;
       c.legSlow = 0;
     }
@@ -33758,6 +34187,11 @@ class Match {
   report(from, enemy) {
     if (enemy === this.player) this.seenAt = this.time;
     else if (!this.player.isEnemy(from)) enemy.spotted = Math.max(enemy.spotted, 1.2);
+  }
+
+  /** A shot or a blast: every bot within earshot pricks up its ears. */
+  noise(source, x, y, z, loud) {
+    for (const c of this.combatants) if (c.brain && c.alive && c !== source) c.brain.onNoise(source, x, y, z, loud);
   }
 
   /** Index of the patch of ground a point lies on; patches are SEARCH.cell metres wide. */
@@ -33950,11 +34384,13 @@ const BotShopper = {
       sides.get(key).push(c);
       c.shopAt = match.time + randRange(0.3, Math.max(0.35, Math.min(4.5, seconds * 0.75)));
     }
-    for (const bots of sides.values()) this.assign(bots);
+    // One roll of the dice per match decides about snipers, so that neither side has them while the other goes without.
+    for (const bots of sides.values())
+      this.assign(bots, Math.floor(bots.length * match.difficulty.snipers + match.sniperLuck));
   },
 
   /** Which gun each bot of a side should go for, given how many they are and what they can pay. */
-  assign(bots) {
+  assign(bots, snipers) {
     const n = bots.length,
       gun = id => WEAPONS[id].price,
       left = shuffle([...bots]).sort((a, b) => b.coins - a.coins || 0);
@@ -33967,8 +34403,7 @@ const BotShopper = {
       count[own]++;
       left.splice(left.indexOf(c), 1);
     }
-    const snipers = n >= 7 ? 2 : n >= 3 ? 1 : rand() < 0.25 ? 1 : 0,
-      rifles = Math.max(1, Math.ceil((n - snipers) * 0.55));
+    const rifles = Math.max(1, Math.ceil((n - snipers) * 0.55));
     for (const c of left) {
       const can = id => c.coins >= gun(id);
       let wish = null;
@@ -34127,7 +34562,7 @@ class GameMode {
 
   /**
    * Default objective: search. Nobody knows where the enemy is, so a side works its way through the map and looks
-   * where none of them has been for a while.
+   * where none of them has been for a while, close enough together to help each other.
    */
   objective(b, now) {
     const nav = this.match.nav,
@@ -34147,7 +34582,7 @@ class GameMode {
           b.arrival = now;
           b.objectiveUntil =
             this.match.time +
-            (o.rumor ? randRange(0.4, 1.4) : randRange(1.5, 6.5) * (c.weapon.def.kind === 'sniper' ? 2.2 : 1));
+            (o.rumor ? randRange(0.4, 1.4) : randRange(0.8, 3.2) * (c.weapon.def.kind === 'sniper' ? 2.4 : 1));
           o.watch = this.watchPoint(b);
           o.crouch = nav.low[o.node] && rand() < 0.4;
         }
@@ -34174,6 +34609,14 @@ class GameMode {
       { nav, map } = m,
       p = b.c.pos,
       here = map.depth(p.x, b.c.team);
+    // Where the rest of the squad is heading. Whoever has not moved for a while is not part of the advance.
+    const mates = this.rules.teams
+      ? m.combatants.filter(o => o !== b.c && o.alive && o.team === b.c.team && (o.brain || o.speed2D > 1))
+      : [];
+    const squad = mates.map(o => {
+      const to = o.brain?.objective?.node ?? -1;
+      return to >= 0 ? { x: nav.x[to], z: nav.z[to] } : o.pos;
+    });
     let best = -1,
       score = -Infinity;
     for (let i = 0; i < 16; i++) {
@@ -34182,9 +34625,12 @@ class GameMode {
         z = nav.z[n],
         there = map.depth(x, b.c.team),
         way = Math.hypot(x - p.x, z - p.z),
+        apart = squad.length ? Math.min(...squad.map(q => Math.hypot(q.x - x, q.z - z))) : 0,
         v =
           m.unseenFor(b.c, x, z) -
-          Math.abs(way - 38) * 0.5 +
+          Math.abs(way - 38) * 0.5 -
+          Math.max(0, apart - 18) * 0.6 -
+          Math.max(0, 6 - apart) * (squad.length ? 1.5 : 0) +
           this.lure(there, here) +
           (nav.lane[n] === b.route ? 8 : 0) +
           rand() * 14;
@@ -35584,7 +36030,7 @@ class Hud {
       setText($('hpExtra'), extra ? `+${extra}` : '');
       setClass($('hpBox'), 'low', hp <= 30);
       // Temporary health sits on top of the real one and stretches the scale of the bar.
-      const full = MAX_HP + extra;
+      const full = c.maxHp + extra;
       $('hpBar').style.width = `${(hp / full) * 100}%`;
       $('hpOver').style.width = `${(extra / full) * 100}%`;
       $('hurt').style.opacity = c === this.me && c.alive ? smoothstep(40, 5, hp) * 0.75 : 0;
