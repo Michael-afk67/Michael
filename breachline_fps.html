@@ -891,14 +891,20 @@ body:not(.watching) #touch .t-next, body:not(.watching) #touch .t-skip { display
  *    §11  Sky ............. sky dome, sun, reflections
  *    §12  Geometry ........ a mesh toolkit, signed-distance-field mesher
  *                           b level assembly          c rocks and foliage
- *    §13  Weapon models ... one distinct model per weapon
- *    §14  Characters ...... skinned soldiers, animation, ragdolls
- *                           a grips    b body, head, clothes    c kit and armor suits
- *    §15  First person .... a arms, gloves, sleeves
- *                           b weapon in hand, reloads, throws, stims
- *    §16  Effects ......... particles, decals, tracers, casings, blasts, flags
+ *                           d hull of a gun, which shades it and what lies in it
+ *    §13  Weapon models ... a kit of parts     b AK-47      c MP5SD     d Nova    e AWP
+ *                           f USP-S, Glock     g knives     h frag, flashbang, Molotov
+ *                           i holographic sight, magnifier, laser       j catalogue
+ *    §14  Characters ...... a how a hand holds each weapon    b body, head, clothes
+ *                           c kit and armor suits    d skinning, animation, ragdolls
+ *    §15  First person .... a arms, gloves, sleeves     b flames         c muzzle flash
+ *                           d sights on the gun         e choreography of every reload
+ *                           f the hands and the weapon in the picture
+ *    §16  Effects ......... a particles, decals, tracers, casings, blasts, flags
+ *                           b burning ground and flashbangs           c laser sight
  *    §17  Combatants ...... soldiers, hit zones, six armor suits, damage maths
- *    §18  Ballistics ...... projectiles, penetration, ricochet, grenades, airstrike
+ *    §18  Ballistics ...... a projectiles, penetration, ricochet, grenades, airstrike
+ *                           b losing one's sight to a flashbang       c fire on the ground
  *    §19  Weapon control .. firing, spray patterns, spread, scope, reloads, charged throws, stims
  *    §20  Movement ........ acceleration/friction model, steps, crouch, jump, gaits
  *    §21  Navigation ...... auto-built nav graph, A*, cover queries
@@ -906,11 +912,13 @@ body:not(.watching) #touch .t-next, body:not(.watching) #touch .t-skip { display
  *    §23  Match ........... tick order, rounds, spawning, damage, coins, killstreaks
  *    §24  Armory .......... prices, purchase rules, how bots shop
  *    §25  Game modes ...... Team Deathmatch, Gun Game, Capture the Flag, 1 vs All
- *    §26  HUD ............. a helpers and pictures    b overlay    c plans and radar
+ *    §26  HUD ............. a helpers and pictures    b crosshair
+ *                           c overlay                 d plans and radar
  *    §27  Input ........... keyboard, mouse, pointer lock, touch
  *    §28  Renderer ........ quality presets, shadows, HDR post-processing, cameras
  *    §29  Sound cues ...... which event makes which sound, announcer lines
- *    §30  Menus ........... lobby with map picker, armory, settings, results
+ *    §30  Menus ........... a inventory    b lobby with map picker, armory, settings, results
+ *                           c crosshair and sights
  *    §31  Game ............ map loading, match lifecycle, fixed-tick loop
  *    §32  Main ............ start-up
  *    §33  Scaling notes ... how this maps to C++, Python and Java services
@@ -1874,7 +1882,7 @@ const DIFFICULTY = {
     heal: 0.7,
     suit: 4,
     waves: [0.4, 5],
-    blurb: 'Hard. They react after 0.2 seconds, fight from cover and flank.',
+    blurb: 'Tough. They react after 0.2 seconds, fight from cover and flank.',
   },
   veteran: {
     id: 'veteran',
@@ -1907,7 +1915,7 @@ const DIFFICULTY = {
     heal: 0.85,
     suit: 5,
     waves: [0.45, 5],
-    blurb: 'Very hard. They react after 0.12 seconds and punish every mistake.',
+    blurb: 'Hard. They react after 0.1 to 0.15 seconds and punish every mistake.',
   },
 };
 
@@ -22146,7 +22154,7 @@ function buildMP5() {
 
 
 /* ============================================================================
- * §13g2  GRENADES
+ * §13h  GRENADES
  * ----------------------------------------------------------------------------
  * Frag, flashbang and Molotov cocktail. The first two share the fuse with its
  * lever, its safety pin and the warning lamp; the bottle has a rag, and comes
@@ -23621,7 +23629,7 @@ function buildGlock() {
 
 
 /* ============================================================================
- * §13b  SIGHTS, MAGNIFIER AND LASER
+ * §13i  SIGHTS, MAGNIFIER AND LASER
  * ----------------------------------------------------------------------------
  * What the player can mount on the rails of a gun. Every part is modelled round
  * the line of sight: x to the right, y up, the muzzle at -z, and the middle of
@@ -23893,7 +23901,7 @@ const Mount = {
 
 
 /* ============================================================================
- * §13  WEAPON MODELS
+ * §13j  WEAPON MODELS
  * ----------------------------------------------------------------------------
  * Each weapon is modelled at real scale from published dimensions. Guns point
  * down -Z with the origin at the web of the firing hand, so one grip pose fits
@@ -24107,7 +24115,7 @@ const ItemModels = {
 
 
 /* ============================================================================
- * §14  CHARACTERS
+ * §14d  CHARACTERS
  * ----------------------------------------------------------------------------
  * Soldiers are sculpted from signed-distance fields, skinned to a 16-bone
  * skeleton and animated procedurally: legs step by distance travelled, the
@@ -30474,7 +30482,7 @@ class ViewHand {
 
 
 /* ============================================================================
- * §15a  FLAMES
+ * §15b  FLAMES
  * ----------------------------------------------------------------------------
  * One small shader draws every fire in the game: the burning rag and the lighter
  * in the player's hands, bottles in flight, burning ground and burning clothes.
@@ -30750,7 +30758,7 @@ class BottleInHand {
 
 
 /* ============================================================================
- * §15  MUZZLE FLASH OF THE WEAPON IN HAND
+ * §15c  MUZZLE FLASH OF THE WEAPON IN HAND
  * ----------------------------------------------------------------------------
  * A flash is burning gas that leaves the barrel for two or three frames. Seen
  * from behind the gun it is a white-hot ball with uneven petals, and flames
@@ -30881,7 +30889,7 @@ class MuzzleFlash {
 
 
 /* ============================================================================
- * §15b  SIGHTS ON THE PLAYER'S GUN
+ * §15d  SIGHTS ON THE PLAYER'S GUN
  * ----------------------------------------------------------------------------
  * Holographic sight, flip-to-side magnifier and laser module in the first-person
  * view. The reticle is not painted on the glass: as in a real holographic sight
@@ -31062,7 +31070,7 @@ class SightRig {
 
 
 /* ============================================================================
- * §15c  CHOREOGRAPHY
+ * §15e  CHOREOGRAPHY
  * ----------------------------------------------------------------------------
  * What the hands do with each weapon, as short lists of keys. Times are fractions
  * of the action. A key for a hand names a place on the weapon (a "station");
@@ -32051,7 +32059,7 @@ function stepTrack(rows, t) {
 
 
 /* ============================================================================
- * §15d  FIRST-PERSON VIEW
+ * §15f  FIRST-PERSON VIEW
  * ----------------------------------------------------------------------------
  * The weapon in front of the camera and what the hands do with it. It lives in
  * its own small scene, drawn after the world with a cleared depth buffer, so a
@@ -33130,7 +33138,7 @@ const _zero = new THREE.Vector3(),
 
 
 /* ============================================================================
- * §16  EFFECTS
+ * §16a  EFFECTS
  * ----------------------------------------------------------------------------
  * Everything short-lived. Each kind of effect is one pooled, instanced draw
  * call, so a firefight costs about the same as an empty street:
@@ -35027,7 +35035,7 @@ class FireView {
 
 
 /* ============================================================================
- * §16b  LASER SIGHT
+ * §16c  LASER SIGHT
  * ----------------------------------------------------------------------------
  * The beam of the module on the player's gun, seen in the dust of the air, and
  * the dot where it lands. Purely a picture; the rules know nothing about it.
@@ -35521,7 +35529,7 @@ function rayCombatant(c, tick, ox, oy, oz, dx, dy, dz, max, fat = 0) {
 
 
 /* ============================================================================
- * §18  BALLISTICS
+ * §18a  BALLISTICS
  * ----------------------------------------------------------------------------
  * Bullets are simulated projectiles: they take time to arrive, slow down, drop,
  * punch through thin cover with reduced energy and skip off hard surfaces at
@@ -42243,7 +42251,7 @@ const Pictures = {
 };
 
 
-/* ---------------------------------------------------- §26b  THE HUD ITSELF -- */
+/* ---------------------------------------------------- §26c  THE HUD ITSELF -- */
 
 /**
  * Everything drawn over the game with HTML: crosshair, health, suit, ammunition, coins, grenade gauge and fuse, kill
@@ -42262,6 +42270,7 @@ class Hud {
     this.numbers = [];
     this.project = {};
     this.bannerUntil = 0;
+    this.bannerAbout = null;
     this.queue = [];
     this.toastTimer = 0;
     this.stats = { shots: 0, hits: 0 };
@@ -42438,6 +42447,7 @@ class Hud {
           WEAPONS[e.id].short,
           e.id === 'golden' ? 'One knife kill wins the match' : `${targetText('gungame', e.kills)} to the next weapon`,
           1.8,
+          'ladder',
         );
       else if (e.id === 'golden') this.banner(`${e.c.name} has the Golden Knife`, 'Stop them', 2.4);
     });
@@ -42445,22 +42455,19 @@ class Hud {
       if (mine(e.c)) this.line('kills', `${e.left} more with this weapon`, 1.8, 3);
     });
     const ours = f => f.team === me.team;
+    const news = (e, title, detail, time = 2.4) => this.banner(title, detail, time, `flag${e.flag.team}`);
     on('flagTaken', e => {
-      if (mine(e.c)) this.banner('You have the flag', 'Carry it to your base', 2.4);
-      else if (ours(e.flag)) this.banner('Our flag was taken', 'Stop the carrier', 2.4);
-      else this.banner(`${e.c.name} has their flag`, 'Escort the carrier', 2.4);
+      if (mine(e.c)) news(e, 'You have the flag', 'Carry it to your base');
+      else if (ours(e.flag)) news(e, 'Our flag was taken', 'Stop the carrier');
+      else news(e, `${e.c.name} has their flag`, 'Escort the carrier');
     });
     on('flagDropped', e => {
-      if (ours(e.flag)) this.banner('Our flag was dropped', 'Touch it to send it home', 2.4);
-      else this.banner('Their flag was dropped', 'Pick it up', 2.4);
+      if (ours(e.flag)) news(e, 'Our flag was dropped', 'Touch it to send it home');
+      else news(e, 'Their flag was dropped', 'Pick it up');
     });
-    on('flagReturned', e => this.banner(ours(e.flag) ? 'Our flag is home' : 'Their flag was returned', '', 2.4));
+    on('flagReturned', e => news(e, ours(e.flag) ? 'Our flag is home' : 'Their flag was returned', ''));
     on('flagCaptured', e =>
-      this.banner(
-        e.c.team === me.team ? 'Flag captured' : 'They captured our flag',
-        `${e.score[0]} – ${e.score[1]}`,
-        3,
-      ),
+      news(e, e.c.team === me.team ? 'Flag captured' : 'They captured our flag', `${e.score[0]} – ${e.score[1]}`, 3),
     );
     on('flagBlocked', e => {
       if (mine(e.c)) this.banner('Our flag is missing', 'Get it back before you can score', 2.6);
@@ -42738,9 +42745,16 @@ class Hud {
     box.hidden = false;
   }
 
-  /** Big centred message; later ones wait their turn, but never more than two deep. */
-  banner(title, detail = '', time = 2.2) {
-    this.queue.push({ title, detail, time });
+  /**
+   * Big centered message. Later ones wait their turn, but never more than two deep. News about the same thing (`about`)
+   * replaces what is on the screen or in the queue: where a flag is counts, not where it was.
+   */
+  banner(title, detail = '', time = 2.2, about = null) {
+    if (about) {
+      this.queue = this.queue.filter(b => b.about !== about);
+      if (this.bannerAbout === about) this.bannerUntil = 0;
+    }
+    this.queue.push({ title, detail, time, about });
     if (this.queue.length > 2) this.queue.splice(0, this.queue.length - 2);
   }
   /** Short message at the bottom. */
@@ -43078,6 +43092,7 @@ class Hud {
     if (this.bannerUntil > 0) return;
     const next = this.queue.shift(),
       b = $('banner');
+    this.bannerAbout = next?.about ?? null;
     if (next) {
       b.replaceChildren(el('strong', {}, next.title), el('span', {}, next.detail));
       b.classList.add('on');
@@ -43653,7 +43668,7 @@ const PLANS = {
 };
 
 
-/* -------------------------------------------------- §26c  PLANS AND RADAR -- */
+/* -------------------------------------------------- §26d  PLANS AND RADAR -- */
 
 /**
  * Plans of the maps seen from above. The radar scans the loaded map in fine detail; the lobby cards and the loading
@@ -46591,7 +46606,7 @@ class InventorySheet {
 
 
 /* ============================================================================
- * §30  MENUS
+ * §30b  MENUS
  * ----------------------------------------------------------------------------
  * Lobby, armory, pause, settings, controls and results. All choices come from
  * the tables in §02 and §07, so adding a weapon, mode, suit or map there is
@@ -47520,7 +47535,7 @@ class Menus {
 
 
 /* ============================================================================
- * §30b  CROSSHAIR AND SIGHTS
+ * §30c  CROSSHAIR AND SIGHTS
  * ----------------------------------------------------------------------------
  * Where the player chooses what is in the middle of the screen and what sits on
  * the rails of each gun. It opens from the lobby, the pause menu, the settings
