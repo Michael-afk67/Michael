@@ -363,17 +363,35 @@ input[type=range]::-moz-range-thumb { width: 14px; height: 26px; background: var
 .good b { font: 600 20px/1.1 var(--cond); }
 .good kbd { min-width: 22px; padding: 0 5px; font-size: 14px; line-height: 18px; color: var(--mute); }
 .good b kbd { margin-right: 8px; }
-.good .cost { font: 600 20px/1.1 var(--cond); color: var(--good); white-space: nowrap; }
+/* A price hangs on a tag with a hole in it; what is owned gets a stamp instead */
+.cost { white-space: nowrap; font: 700 18px/1.15 var(--cond); }
+.good .cost, .pack .cost { padding: 2px 9px 3px 18px; color: var(--ink); background: radial-gradient(circle at 10px 50%, transparent 2.6px, var(--good) 3.2px); clip-path: polygon(8px 0, 100% 0, 100% 100%, 8px 100%, 0 50%); border-radius: 0 3px 3px 0; }
 .good .fact { font-size: 14.5px; line-height: 1.3; color: var(--mute); }
 .good:disabled { cursor: default; }
 .good:disabled:not(.owned) { opacity: .5; }
-.good.poor .cost { color: var(--danger); }
-.good.owned { border-color: var(--good); }
-.good.owned .cost { color: var(--good); }
+.good.poor .cost, .pack.poor .cost { background: radial-gradient(circle at 10px 50%, transparent 2.6px, var(--danger) 3.2px); }
+.good.owned { border-color: rgba(169, 208, 119, .6); }
+.good.owned > .cost, .good.owned .face > .cost { padding: 1px 7px 2px; color: var(--good); background: rgba(169, 208, 119, .1); clip-path: none; border: 1.5px solid; border-radius: 3px; text-transform: uppercase; letter-spacing: .07em; font-size: 16px; }
 #guns { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-.gun { display: grid; grid-template-columns: 1fr auto; gap: 3px 8px; align-content: start; padding: 9px 12px 11px; }
-.gun img { grid-column: 1 / -1; height: 52px; width: 100%; object-fit: contain; object-position: left center; }
-.gun .fact { grid-column: 1 / -1; }
+.gun { display: flex; flex-direction: column; }
+.gun .face { flex: 1; text-align: left; background: none; border: 0; }
+.gun .face, .gun.frag { display: grid; grid-template-columns: 1fr auto; gap: 3px 8px; align-content: start; padding: 9px 12px 11px; }
+.gun .face b { grid-column: 1 / -1; }
+.gun .face .cost { grid-column: 2; grid-row: 2; align-self: center; }
+.gun .face img { grid-column: 1; grid-row: 2; }
+.gun .face > .have { justify-self: end; align-self: center; }
+.gun .face:disabled { cursor: default; }
+.gun.shut { opacity: .5; }
+.gun .face > .have { font: 600 16px/1.2 var(--cond); }
+.gun .acts { display: none; gap: 6px; padding: 0 10px 10px; }
+.gun.owned .acts { display: flex; }
+.gun .acts .btn { flex: 1 1 0; display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 40px; padding: 0 8px; font-size: 17px; white-space: nowrap; }
+.gun .acts .pack { flex-grow: 1.5; justify-content: space-between; }
+.gun.owned .stats { display: none; }
+.gun img { height: 52px; width: 100%; object-fit: contain; object-position: left center; }
+.gun .fact { grid-column: 1; }
+.gun:not(.owned) .fact { grid-column: 1 / -1; }
+.gun.frag .fact { grid-column: 1 / -1; }
 #shop .sheet:focus { outline: none; }
 .gun .stats { grid-column: 1 / -1; display: grid; grid-template-columns: 1fr 1fr; gap: 4px 12px; font: 500 14px/1.1 var(--cond); color: var(--mute); }
 .gun .stats span { display: grid; grid-template-columns: 58px 1fr; align-items: center; gap: 6px; }
@@ -387,17 +405,51 @@ input[type=range]::-moz-range-thumb { width: 14px; height: 26px; background: var
 .suit.good { display: grid; grid-template-columns: 66px minmax(0, 1fr) auto; gap: 1px 10px; align-content: center; min-height: 106px; padding: 5px 11px 5px 6px; }
 .suit.good img { grid-row: 1 / 5; width: 66px; height: 98px; object-fit: contain; align-self: center; }
 .suit.good b, .suit.good .fact { grid-column: 2 / -1; }
-.suit.good .cost { grid-column: 2; margin-top: 3px; }
+.suit.good .cost { grid-column: 2; justify-self: start; margin-top: 3px; }
+.suit.good .have { grid-column: 3; justify-self: end; align-self: center; font: 600 16px/1 var(--cond); color: var(--good); }
+.suit.good.owned kbd { display: none; }
 .suit.good kbd { grid-column: 3; align-self: end; }
 #stimCards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
 .stim { display: grid; grid-template-columns: 1fr auto; gap: 3px 8px; align-content: start; padding: 8px 11px 10px; }
 .stim img { grid-column: 1 / -1; height: 40px; width: 100%; object-fit: contain; object-position: left center; }
 .stim b { font-size: 18px; }
 .stim b, .stim .fact { grid-column: 1 / -1; }
-.stim .cost { margin-top: auto; }
+.stim .cost { justify-self: start; align-self: end; }
+.stim .have { align-self: end; }
 .stim .have { font: 600 16px/1.2 var(--cond); color: var(--mute); }
+/* Inventory */
+#bag .sheet { width: min(1120px, calc(100vw - 24px)); }
+#bag .sheet:focus { outline: none; }
+#bag .head { align-items: center; }
+#bag .head p { flex: 1; }
+#bag .cols { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 26px; }
+.owned-guns { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.owned-suits { display: grid; gap: 8px; margin-bottom: 18px; }
+.own { display: grid; grid-template-columns: 1fr auto; gap: 4px 10px; align-content: start; padding: 11px 13px 12px; }
+.own .state { align-self: start; padding: 2px 8px 3px; border: 1px solid var(--line); border-radius: 3px; font: 600 15px/1.15 var(--cond); color: var(--mute); white-space: nowrap; }
+.own.on { border-color: var(--side); background: rgba(239, 231, 214, .1); }
+.own.on .state { background: var(--side); border-color: transparent; color: var(--ink); }
+.own.broken .state { color: var(--danger); }
+.own > img { grid-column: 1 / -1; width: 100%; height: 74px; object-fit: contain; object-position: left center; }
+.own .fact { grid-column: 1 / -1; }
+.own.suit.good { grid-template-columns: 58px minmax(0, 1fr) auto; gap: 3px 12px; min-height: 0; padding: 7px 12px 8px 7px; }
+.own.suit.good img { grid-column: 1; grid-row: 1 / 5; width: 58px; height: 86px; }
+.own.suit.good b { grid-column: 2; }
+.own.suit.good .state { grid-column: 3; }
+.own.suit.good .fact, .own.suit.good .bar { grid-column: 2 / -1; }
+.own .bar { height: 5px; background: rgba(239, 231, 214, .18); }
+.own .bar i { display: block; height: 100%; background: var(--bone); }
+.own.on .bar i { background: var(--side); }
+#bag .empty { margin-bottom: 18px; color: var(--mute); }
+.pockets { display: grid; grid-template-columns: 1fr 1fr; gap: 5px 18px; font: 600 18px/1.3 var(--cond); }
+.pockets li { display: flex; align-items: center; gap: 9px; }
+.pockets li b { margin-left: auto; }
+.pockets li.none { color: var(--mute); }
+#bag .extras { display: flex; flex-wrap: wrap; gap: 8px 16px; margin-top: 18px; align-items: center; color: var(--mute); }
+#slots li.more { color: var(--mute); }
+
 #shop .extras { display: flex; flex-wrap: wrap; gap: 8px 10px; margin-top: 14px; align-items: center; }
-#shop .extras .cost { color: var(--good); }
+#shop .extras .cost { margin-left: 4px; color: var(--good); }
 #shop .extras .cost:empty { display: none; }
 #shopNote { flex: 1 1 260px; color: var(--mute); }
 
@@ -419,6 +471,7 @@ input[type=range]::-moz-range-thumb { width: 14px; height: 26px; background: var
 .actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
 #toast { position: absolute; z-index: 60; left: 50%; bottom: 25%; transform: translateX(-50%); max-width: min(560px, 92vw); padding: 9px 18px; background: rgba(18, 16, 12, .92); border: 1px solid var(--line); border-radius: 4px; text-align: center; opacity: 0; pointer-events: none; transition: opacity .25s; }
 #toast.on { opacity: 1; }
+body:has(.screen:not([hidden])) #toast { bottom: 14px; } /* menus: out of the way of the cards */
 
 /* Touch controls. Button places are for landscape; portrait and tablets follow below. */
 #touch { position: absolute; inset: 0; z-index: 12; touch-action: none; --lift: 0px; }
@@ -434,6 +487,7 @@ input[type=range]::-moz-range-thumb { width: 14px; height: 26px; background: var
 #touch .t-nade { --x: 158px; --y: 94px; }
 #touch .t-shop { --x: 148px; --y: 162px; }
 #touch .t-swap { --x: 206px; --y: 34px; }
+#touch .t-bag { --x: 212px; --y: 124px; }
 #touch .t-pause { right: auto; bottom: auto; left: calc(var(--safe-l) + 126px); top: var(--safe-t); }
 #touch .t-next { --x: 0px; --y: 70px; width: 76px; height: 76px; }
 #touch .t-skip { --x: 92px; --y: 70px; width: 76px; height: 76px; }
@@ -455,7 +509,7 @@ body:not(.watching) #touch .t-next, body:not(.watching) #touch .t-skip { display
   #mapCards { grid-template-columns: 1fr 1fr; }
 }
 @media (max-width: 1080px) {
-  #shop .cols { grid-template-columns: 1fr; }
+  #shop .cols, #bag .cols { grid-template-columns: 1fr; }
   #belt { bottom: calc(var(--safe-b) + 92px); }
   #money { bottom: calc(var(--safe-b) + 90px); }
   #prompt { bottom: calc(var(--safe-b) + 176px); }
@@ -522,7 +576,12 @@ body:not(.watching) #touch .t-next, body:not(.watching) #touch .t-skip { display
   #shop h3 { margin-bottom: 5px; font-size: 18px; }
   #shop .cols { gap: 10px; }
   #guns { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
-  .gun, .gun.frag { grid-template-columns: 1fr; grid-column: auto; gap: 1px; padding: 6px 9px 7px; align-content: start; }
+  .gun .face, .gun.frag { grid-template-columns: 1fr; grid-column: auto; gap: 1px; padding: 6px 9px 7px; align-content: start; }
+  .gun .face .cost, .gun .face img, .gun .face .have { grid-column: 1; grid-row: auto; }
+  .gun .face > .cost, .gun.frag > .cost, .gun .face > .have { justify-self: start; }
+  .gun .acts { padding: 0 6px 6px; }
+  .gun .acts .btn { min-height: 44px; font-size: 16px; }
+  .gun .acts .btn:not(.pack) { display: none; } /* tapping the card does the same */
   .good b, .good .cost { font-size: 17px; }
   .gun img, .gun.frag img { grid-row: auto; height: 32px; }
   .gun.frag b, .gun.frag .cost { grid-column: 1; grid-row: auto; }
@@ -536,6 +595,20 @@ body:not(.watching) #touch .t-next, body:not(.watching) #touch .t-skip { display
   #stimCards { gap: 6px; }
   .stim { padding: 6px 9px 7px; }
   .stim img { display: none; }
+  #bag .sheet { width: calc(100vw - 16px); margin: 8px auto; padding: 0 12px 14px; }
+  #bag .head { position: sticky; top: 0; z-index: 2; margin: 0 -12px 8px; padding: 8px 12px; background: #1b1812; border-radius: 6px; }
+  #bag .head p { display: none; }
+  #bag h2 { flex: 1; font-size: 27px; }
+  #bag h3 { font-size: 18px; margin-bottom: 5px; }
+  #bag .cols { grid-template-columns: 1.1fr 1fr; gap: 12px; }
+  .owned-guns { gap: 6px; }
+  .own { padding: 7px 9px 8px; }
+  .own.suit.good { grid-template-columns: minmax(0, 1fr) auto; padding: 7px 9px 8px; }
+  .own.suit.good b, .own.suit.good .fact, .own.suit.good .bar { grid-column: 1; }
+  .own.suit.good .fact, .own.suit.good .bar { grid-column: 1 / -1; }
+  .own.suit.good .state { grid-column: 2; }
+  .own > img { height: 40px; }
+  #bag .extras { margin-top: 10px; }
 }
 @media (max-height: 800px) and (min-width: 761px) and (min-height: 521px) {
   #shop .sheet { margin: 8px auto; padding: 12px 18px 14px; }
@@ -543,8 +616,10 @@ body:not(.watching) #touch .t-next, body:not(.watching) #touch .t-skip { display
   #shop h2, #shop .money { font-size: 31px; }
   #shopClock b { font-size: 31px; }
   #shop h3 { margin-bottom: 5px; font-size: 20px; }
-  .gun { padding: 6px 11px 8px; gap: 2px 8px; }
-  .gun img { height: 40px; }
+  .gun .face, .gun.frag { padding: 6px 11px 7px; gap: 1px 8px; }
+  .gun img { height: 38px; }
+  .gun .acts { padding: 0 8px 8px; }
+  .gun .acts .btn { min-height: 36px; }
   .suit.good { min-height: 88px; padding: 3px 10px 3px 6px; grid-template-columns: 58px minmax(0, 1fr) auto; }
   .suit.good img { width: 58px; height: 82px; }
   #suits { margin-bottom: 9px; }
@@ -620,6 +695,8 @@ body:not(.watching) #touch .t-next, body:not(.watching) #touch .t-skip { display
   #watch { top: calc(var(--safe-t) + 156px); }
   #shop h2 { display: none; }
   #guns, #suits { grid-template-columns: 1fr 1fr; }
+  #bag .cols { grid-template-columns: 1fr; }
+  #touch .t-bag { --x: 86px; --y: 304px; }
   .stim .fact { display: none; }
   .stim { grid-template-columns: 1fr; }
 }
@@ -712,6 +789,7 @@ body:not(.watching) #touch .t-next, body:not(.watching) #touch .t-skip { display
   </div>
 </main>
 <section id="shop" class="screen shade" aria-label="Armory" hidden></section>
+<section id="bag" class="screen shade" aria-label="Inventory" hidden></section>
 <section id="pause" class="screen shade" aria-label="Paused" hidden></section>
 <section id="settings" class="screen shade" aria-label="Settings" hidden></section>
 <section id="controls" class="screen shade" aria-label="Controls" hidden></section>
@@ -926,6 +1004,16 @@ const SCORE = { min: 10, max: 50, step: 5 };
 /** The limit on offer that is closest to a number. */
 const scoreLimit = n => clamp(Math.round(n / SCORE.step) * SCORE.step, SCORE.min, SCORE.max);
 
+/* ------------------------------------------------------------ the player's edge --
+ * What sets the person at the keyboard apart from every bot, friend or foe. The
+ * armory and the inventory show the numbers with all of this worked in.
+ *  damage   factor on every bullet and pellet they fire
+ *  leak     share of what gets through a suit that still reaches them
+ *  tough    factor on the durability of every suit
+ *  sprint   factor on the sprint speed */
+const PLAYER_EDGE = { damage: 1.5, leak: 0.7, tough: 1.6, sprint: 1.2 };
+const NO_EDGE = { damage: 1, leak: 1, tough: 1, sprint: 1 };
+
 /* ---------------------------------------------------------------- hit zones --
  * Every zone belongs to one of three damage groups: one hit to the head, two to
  * the main body or three to the limbs finish an unarmored fighter, and mixed
@@ -1054,7 +1142,9 @@ const CONSUMABLE_IDS = Object.keys(CONSUMABLES);
  *  spread      half-angle cone in degrees by stance, plus bloom per shot
  *  pattern     recoil increment per shot, degrees [right, up]
  *  move        movement speed multiplier while held
+ *  pack        what the armory sells for it again and again: [rounds, price]
  */
+const MAX_RESERVE = 999; // rounds of one kind that anybody can carry
 const WEAPONS = {
   knife: {
     id: 'knife',
@@ -1111,6 +1201,7 @@ const WEAPONS = {
     auto: false,
     mag: 12,
     reserve: 60,
+    pack: [24, 40],
     reload: 2.0,
     reloadEmpty: 2.2,
     equip: 0.5,
@@ -1146,6 +1237,7 @@ const WEAPONS = {
     auto: false,
     mag: 20,
     reserve: 100,
+    pack: [40, 50],
     reload: 1.9,
     reloadEmpty: 2.1,
     equip: 0.45,
@@ -1182,6 +1274,7 @@ const WEAPONS = {
     auto: false,
     mag: 8,
     reserve: 32,
+    pack: [16, 100],
     shellReload: { start: 0.5, shell: 0.46, end: 0.56 },
     equip: 0.8,
     move: 0.97,
@@ -1215,6 +1308,7 @@ const WEAPONS = {
     auto: true,
     mag: 30,
     reserve: 120,
+    pack: [60, 120],
     reload: 2.2,
     reloadEmpty: 2.7,
     equip: 0.6,
@@ -1277,6 +1371,7 @@ const WEAPONS = {
     auto: true,
     mag: 30,
     reserve: 90,
+    pack: [60, 160],
     reload: 2.3,
     reloadEmpty: 2.85,
     equip: 0.7,
@@ -1339,6 +1434,7 @@ const WEAPONS = {
     auto: false,
     mag: 5,
     reserve: 25,
+    pack: [10, 250],
     reload: 3.1,
     reloadEmpty: 3.5,
     equip: 1.05,
@@ -1429,8 +1525,7 @@ const GAIT = {
  *  respawn   seconds until a fallen fighter is back; 0 means next round
  *  limit     score that wins, unless the lobby says otherwise; always one of the SCORE steps
  *  worth     what one success counts towards it, where that is not a single point
- *  guns      whether the Armory Shop sells firearms
- *  keepGuns  whether bought guns survive their owner; the suit and the stims never do */
+ *  guns      whether the Armory Shop sells firearms */
 const MODES = {
   tdm: {
     id: 'tdm',
@@ -1439,7 +1534,6 @@ const MODES = {
     teams: true,
     guns: true,
     rounds: true,
-    keepGuns: false,
     respawn: 0,
     unit: ['kill', 'kills'],
     limit: 25,
@@ -1452,7 +1546,6 @@ const MODES = {
     teams: false,
     guns: false,
     rounds: false,
-    keepGuns: true,
     respawn: 3,
     unit: ['kill', 'kills'],
     limit: 15,
@@ -1465,7 +1558,6 @@ const MODES = {
     teams: true,
     guns: true,
     rounds: true,
-    keepGuns: true,
     respawn: 7,
     flagReturn: 25,
     stalemate: 60, // both flags stolen for so long: both go home
@@ -1481,7 +1573,6 @@ const MODES = {
     teams: true,
     guns: true,
     rounds: true,
-    keepGuns: true,
     respawn: 4,
     lives: 3,
     unit: ['kill', 'kills'],
@@ -1538,6 +1629,7 @@ const DIFFICULTY = {
     burst: 3.6,
     streaks: false,
     heal: 0.3,
+    suit: 2,
     waves: [0.2, 7],
     blurb: 'Super casual. They need a moment to notice you, and often miss.',
   },
@@ -1563,6 +1655,7 @@ const DIFFICULTY = {
     burst: 3.0,
     streaks: false,
     heal: 0.5,
+    suit: 3,
     waves: [0.3, 6],
     blurb: 'Relaxed. Slow aim, simple moves.',
   },
@@ -1588,6 +1681,7 @@ const DIFFICULTY = {
     burst: 2.7,
     streaks: true,
     heal: 0.7,
+    suit: 4,
     waves: [0.4, 5],
     blurb: 'Fair. They use cover and shoot back in time.',
   },
@@ -1613,6 +1707,7 @@ const DIFFICULTY = {
     burst: 2.3,
     streaks: true,
     heal: 0.85,
+    suit: 5,
     waves: [0.45, 5],
     blurb: 'A proper opponent, still short of perfect.',
   },
@@ -28890,6 +28985,7 @@ class Combatant {
     this.name = name;
     this.team = team;
     this.isBot = isBot;
+    this.edge = isBot ? NO_EDGE : PLAYER_EDGE; // the person at the keyboard hits harder and takes more
     this.pos = new THREE.Vector3();
     this.prev = new THREE.Vector3();
     this.vel = new THREE.Vector3();
@@ -28918,8 +29014,8 @@ class Combatant {
     this.rung = 0; // Gun Game: kills that counted
     this.fell = false; // died since the last spawn; decides what gear is left
     this.spawnTime = 0;
-    this.loadout = null; // what was carried into the last round, for buying it all again
-    this.armor = { suit: 0, dur: 0, stowed: false };
+    this.loadout = null; // grenades and stims carried into the last round, for buying them all again
+    this.armor = Armor.create(this.edge);
     this.kit = Object.fromEntries(CONSUMABLE_IDS.map(id => [id, 0])); // consumables carried
     this.ready = []; // killstreak rewards waiting to be used
     this.weapon = new WeaponController(this);
@@ -29069,24 +29165,70 @@ class Combatant {
 
 /* ---------------------------------------------------------------- armor maths */
 
+/**
+ * A wardrobe: every suit a fighter owns with the durability it has left, and the one that is on. A suit that fell apart
+ * still belongs to its owner; it protects again once it is mended.
+ */
 const Armor = {
+  /** Nothing owned yet. The edge makes the player's suits better than the same suits on a bot. */
+  create(edge) {
+    return { suit: 0, dur: 0, stowed: false, owned: new Map(), leak: edge.leak, tough: edge.tough };
+  },
   /** Table row of the suit that is protecting this fighter right now, or null. */
   worn(armor) {
     return armor.suit > 0 && armor.dur > 0 && !armor.stowed ? ARMOR_SUITS[armor.suit] : null;
+  },
+  /** Share of every hit that a suit stops on this body. */
+  resist(armor, suit = armor.suit) {
+    return suit ? 1 - (1 - ARMOR_SUITS[suit].resist) * armor.leak : 0;
+  },
+  /** Durability of a suit that is as good as new. */
+  full(armor, suit = armor.suit) {
+    return suit ? ARMOR_SUITS[suit].durability * armor.tough : 0;
+  },
+  /** Durability left of an owned suit, on the body or not. */
+  left(armor, suit) {
+    return suit === armor.suit ? armor.dur : armor.owned.get(suit) || 0;
   },
   /** Movement speed kept while wearing the suit. */
   speedFactor(armor) {
     const suit = this.worn(armor);
     return suit ? 1 - suit.slow : 1;
   },
-  /** Put on a new suit at full durability. */
-  give(armor, suit) {
+  /** Heavy enough for its plates to be heard? */
+  clanks(armor) {
+    return !!this.worn(armor) && armor.suit >= 4;
+  },
+
+  /**
+   * Hand over a new suit. It goes straight onto the body if nothing whole is on it; otherwise it waits in the inventory.
+   * Returns whether it is on now.
+   */
+  add(armor, suit) {
+    armor.owned.set(suit, this.full(armor, suit));
+    if (armor.suit && armor.dur > 0) return false;
+    this.wear(armor, suit);
+    return true;
+  },
+  /** Change into a suit that is owned. The other one goes back with the damage it has. */
+  wear(armor, suit) {
+    if (armor.suit && armor.suit !== suit) armor.owned.set(armor.suit, armor.dur);
+    if (armor.suit !== suit) armor.dur = armor.owned.get(suit);
     armor.suit = suit;
-    armor.dur = ARMOR_SUITS[suit].durability;
     armor.stowed = false;
   },
-  /** Take everything off, as on death. */
+  /** Hand over a new suit and put it on, whatever was worn before. */
+  give(armor, suit) {
+    if (!this.add(armor, suit)) this.wear(armor, suit);
+  },
+  /** Everything as good as new. */
+  mend(armor) {
+    for (const suit of armor.owned.keys()) armor.owned.set(suit, this.full(armor, suit));
+    armor.dur = this.full(armor);
+  },
+  /** Lose everything, as bots do when they fall. */
   strip(armor) {
+    armor.owned.clear();
     armor.suit = armor.dur = 0;
     armor.stowed = false;
   },
@@ -29112,7 +29254,7 @@ function computeHit(armor, vitality, shot) {
   const suit = Armor.worn(armor),
     result = { damage: shot.raw, raw: shot.raw, wear: 0, suited: !!suit, broke: false };
   if (suit) {
-    result.damage = shot.raw * (1 - suit.resist);
+    result.damage = shot.raw * (1 - Armor.resist(armor));
     result.wear = shot.raw * shot.wear;
     result.broke = result.wear >= armor.dur;
   }
@@ -29893,16 +30035,21 @@ class WeaponController {
     this.reset();
   }
 
-  /** Empty hands: only the knife. */
+  /** Own nothing but the knife. */
   reset() {
-    this.primary = null;
+    this.owned = []; // every gun that belongs to this fighter, in the order it came
+    this.ammo = {}; // for each of them: { mag, reserve }
+    this.primary = null; // the slots: guns that can be drawn; the rest of the owned ones wait in the inventory
     this.second = null;
     this.pistol = null;
     this.knife = 'knife';
     this.frags = 0;
-    this.ammo = {};
     this.id = 'knife';
     this.last = 'knife';
+    this.clear();
+  }
+  /** Forget what the hands were doing: a reload, recoil, the scope, a grenade that was about to fly. */
+  clear() {
     this.back = null;
     this.state = 'ready';
     this.stage = '';
@@ -29910,6 +30057,7 @@ class WeaponController {
     this.dur = 1;
     this.empty = false;
     this.mark = 0;
+    this.stop = false;
     this.cooldown = 0;
     this.sinceShot = 9;
     this.shots = 0;
@@ -29929,6 +30077,11 @@ class WeaponController {
     this.held = { fire: false, ads: false, reload: false };
     this.buffer = 0;
     this.time = rand() * 50;
+  }
+  /** A new life: steady hands, full magazines, and no gun with less in reserve than it comes with. */
+  renew() {
+    this.clear();
+    for (const id of this.owned) this.load(id);
   }
 
   /** Table entry of the weapon in hand. */
@@ -29963,7 +30116,7 @@ class WeaponController {
 
   /* ----------------------------------------------------------- inventory ---- */
 
-  /** Is this weapon carried? */
+  /** Is this weapon in one of the slots, ready to be drawn? */
   has(id) {
     return (
       id === this.primary ||
@@ -29973,40 +30126,80 @@ class WeaponController {
       (id === 'frag' && this.frags > 0)
     );
   }
+  /** Does this gun belong to the fighter, in a slot or in the inventory? */
+  owns(id) {
+    return this.owned.includes(id);
+  }
 
-  /** Hand over a weapon with full ammunition. Returns the id it replaced. */
+  /** Full magazine, and at least the reserve that the gun comes with. */
+  load(id) {
+    const { mag, reserve } = WEAPONS[id];
+    this.ammo[id] = { mag, reserve: Math.max(reserve, this.ammo[id]?.reserve || 0) };
+  }
+  /** One more pack of ammunition for an owned gun. */
+  restock(id) {
+    const a = this.ammo[id];
+    a.reserve = Math.min(MAX_RESERVE, a.reserve + WEAPONS[id].pack[0]);
+  }
+
+  /**
+   * Put an owned gun where it can be drawn: into its own slot, an empty one, or that of the long gun used last. What it
+   * takes the place of stays owned and goes into the inventory.
+   */
+  place(id) {
+    if (this.has(id)) return;
+    if (WEAPONS[id].kind === 'pistol') this.pistol = id;
+    else if (!this.primary) this.primary = id;
+    else if (!this.second) this.second = id;
+    else if ((this.id === this.primary || this.id === this.second ? this.id : this.last) === this.second)
+      this.second = id;
+    else this.primary = id;
+  }
+  /** Hand over a weapon with full ammunition, in a slot. */
   give(id, equip = true) {
     const def = WEAPONS[id];
-    let old = null;
     if (def.kind === 'grenade') {
       this.frags = Math.min(def.carry, this.frags + 1);
-      return null;
+      return;
     }
-    if (def.kind === 'melee') {
-      old = this.knife;
-      this.knife = id;
-    } else if (def.kind === 'pistol') {
-      old = this.pistol;
-      this.pistol = id;
-    } else if (!this.primary || this.primary === id) this.primary = id;
-    else if (!this.second || this.second === id) this.second = id;
-    else if (this.id === this.second) {
-      old = this.second;
-      this.second = id;
-    } else {
-      old = this.primary;
-      this.primary = id;
+    if (def.kind === 'melee') this.knife = id;
+    else {
+      if (!this.owns(id)) this.owned.push(id);
+      this.load(id);
+      this.place(id);
     }
-    if (def.isGun) this.ammo[id] = { mag: def.mag, reserve: def.reserve };
-    if (old && old !== id) delete this.ammo[old];
     if (equip || !this.has(this.id)) this.select(id, true);
-    return old;
+  }
+  /**
+   * A gun the player just bought. The first one goes straight into the hands. After that nothing they have chosen is
+   * pushed aside: a gun fills a free slot, or waits in the inventory. Returns 'hands', 'slot' or 'bag'.
+   */
+  acquire(id) {
+    const first = !this.owned.some(gun => WEAPONS[gun].price > 0),
+      long = WEAPONS[id].kind !== 'pistol',
+      free = long ? !this.primary || !this.second : !this.pistol || !WEAPONS[this.pistol].price,
+      draw = first || (long && !this.primary);
+    if (draw || free) {
+      this.give(id, draw);
+      return draw ? 'hands' : 'slot';
+    }
+    this.owned.push(id);
+    this.load(id);
+    return 'bag';
+  }
+  /** Take an owned gun into the hands, from a slot or from the inventory. */
+  hold(id) {
+    if (!this.has(id) && !this.owns(id)) return false;
+    if (this.state === 'throw' || this.state === 'charge') return false; // a live grenade goes first
+    if (id !== 'frag' && WEAPONS[id].isGun) this.place(id);
+    return id === this.id || this.select(id);
   }
 
   /** Replace everything with a single weapon (Gun Game). */
   only(id) {
     const frags = this.frags;
     this.primary = this.second = this.pistol = null;
+    this.owned = [];
     this.ammo = {};
     this.frags = frags;
     this.knife = id === 'golden' ? 'golden' : 'knife';
@@ -30076,13 +30269,6 @@ class WeaponController {
     this.buffer = 0;
     bus.emit('equip', { c: this.owner, id });
     return true;
-  }
-
-  /** Fill the pockets again (at the armory). */
-  refill() {
-    for (const id of Object.keys(this.ammo)) {
-      this.ammo[id].reserve = WEAPONS[id].reserve;
-    }
   }
 
   /** Switch state and restart its clock. */
@@ -30270,7 +30456,7 @@ class WeaponController {
     c.anim.kick = Math.min(1.4, c.anim.kick + 0.55 * def.kick);
     c.lastShotTime = match.time;
     c.shield = 0;
-    c.spotted = Math.max(c.spotted, def.suppressed ? 0 : 1.6);
+    c.spotted = Math.max(c.spotted, def.suppressed ? 0.8 : 1.6);
     bus.emit('shot', { c, def, id: this.id, mag: a.mag });
   }
 
@@ -32959,11 +33145,8 @@ class Match {
     // The player, then the bots, dealt to the teams.
     const names = shuffle([...BOT_NAMES]),
       playerTeam = this.rules.id === 'survival' ? TEAM_CT : (o.team ?? TEAM_CT);
-    this.player = this.add(o.name || 'You', playerTeam, false);
-    if (o.autoplay) {
-      this.player.brain = new BotBrain(this.player, this, this.difficulty);
-      this.player.isBot = true;
-    }
+    this.player = this.add(o.name || 'You', playerTeam, !!o.autoplay);
+    if (o.autoplay) this.player.brain = new BotBrain(this.player, this, this.difficulty);
     const enemies = this.rules.id === 'survival' ? o.bots : this.rules.teams ? Math.ceil(o.bots / 2) : 0;
     for (let i = 0; i < o.bots; i++) {
       const team = this.rules.teams
@@ -33207,7 +33390,7 @@ class Match {
     if (r.suited) {
       a.dur = Math.max(0, a.dur - r.wear);
       if (r.broke) {
-        a.suit = 0;
+        if (victim.isBot) Armor.strip(a); // the player's stays theirs, to be mended
         bus.emit('armorBreak', { c: victim, suit, point: info.point });
       }
     }
@@ -33256,7 +33439,6 @@ class Match {
     victim.deathTime = this.time;
     victim.score.deaths++;
     victim.respawnAt = this.rules.respawn ? this.time + this.rules.respawn : Infinity;
-    this.dropLiveGrenade(victim);
     const lost = victim.streak;
     victim.streak = 0;
     victim.ready.length = 0;
@@ -33287,22 +33469,13 @@ class Match {
       attacker.score.bestStreak = Math.max(attacker.score.bestStreak, attacker.streak);
       this.awardStreak(attacker);
     }
-    Armor.strip(victim.armor);
-    for (const id of CONSUMABLE_IDS) victim.kit[id] = 0;
+    // Nothing falls to the ground. The player owns what they own; a bot has to buy its suit and its stims again.
+    if (victim.isBot) {
+      Armor.strip(victim.armor);
+      for (const id of CONSUMABLE_IDS) victim.kit[id] = 0;
+    }
     bus.emit('kill', { victim, attacker: self ? null : attacker, assist, info, lostStreak: lost });
     this.mode.onKill(victim, self ? null : attacker, info);
-  }
-
-  /** A grenade with the pin out falls from a dead hand and keeps burning. */
-  dropLiveGrenade(c) {
-    const w = c.weapon;
-    if (w.state !== 'charge' || w.fuse <= 0) return;
-    w.frags--;
-    const at = c.eye(new THREE.Vector3());
-    at.y -= 0.35;
-    this.ballistics.throwGrenade(c, at, new THREE.Vector3(c.vel.x * 0.5, 0.5, c.vel.z * 0.5), w.fuse);
-    w.fuse = 0;
-    w.state = 'ready';
   }
 
   /* ------------------------------------------------------------- economy ---- */
@@ -33417,49 +33590,50 @@ class Match {
  * §24  ARMORY
  * ----------------------------------------------------------------------------
  * One price list and one set of rules for players and bots.
- *   item ids:  a weapon id | 'suit:N' | a consumable id | 'repair' | 'ammo'
+ *   item ids:  a weapon id | 'ammo:<gun>' | 'suit:N' | a consumable id | 'repair'
+ *
+ * A gun or a suit is bought once and belongs to its buyer from then on. What can
+ * be bought again and again is what gets used up: ammunition, grenades, stims.
  * ========================================================================== */
 
 const Shop = {
   weapons: ['usp', 'glock', 'nova', 'mp5', 'ak47', 'awp', 'frag'],
 
-  /** Cost of restoring a worn suit to full durability. */
+  /** Cost of making every suit in the wardrobe as good as new. */
   repairPrice(a) {
-    if (!a.suit) return 0;
-    const spec = ARMOR_SUITS[a.suit],
-      lost = 1 - a.dur / spec.durability;
-    return Math.ceil((spec.price * lost * 0.5) / 10) * 10;
+    let sum = 0;
+    for (const n of a.owned.keys()) sum += ARMOR_SUITS[n].price * 0.5 * (1 - Armor.left(a, n) / Armor.full(a, n));
+    return Math.ceil(sum / 10) * 10;
   },
 
   /** { price, ok, owned, reason } for the interface. */
   quote(match, c, item) {
     const w = c.weapon,
-      a = c.armor;
+      a = c.armor,
+      [kind, what] = item.split(':');
     let price = 0,
       owned = false,
       reason = '';
-    if (WEAPONS[item]) {
+    if (kind === 'ammo') {
+      price = WEAPONS[what].pack[1];
+      if (!w.owns(what)) reason = 'Buy the gun first';
+      else if (w.ammo[what].reserve >= MAX_RESERVE) reason = 'Carrying the maximum';
+    } else if (kind === 'suit') {
+      price = ARMOR_SUITS[+what].price;
+      owned = a.owned.has(+what);
+      if (!match.armorOn) reason = 'Armor is off in this match';
+    } else if (kind === 'repair') {
+      price = this.repairPrice(a);
+      if (!price) reason = a.owned.size ? 'No damage' : 'No armor yet';
+    } else if (CONSUMABLES[item]) {
+      price = CONSUMABLES[item].price;
+      if (c.kit[item] >= CONSUMABLES[item].carry) reason = 'Carrying the maximum';
+    } else {
       price = WEAPONS[item].price;
       if (item === 'frag') {
         if (w.frags >= WEAPONS.frag.carry) reason = 'Carrying the maximum';
       } else if (!match.rules.guns) reason = 'The ladder hands out the guns';
-      else owned = w.has(item);
-    } else if (CONSUMABLES[item]) {
-      price = CONSUMABLES[item].price;
-      if (c.kit[item] >= CONSUMABLES[item].carry) reason = 'Carrying the maximum';
-    } else if (item === 'repair') {
-      price = this.repairPrice(a);
-      if (!price) reason = a.suit ? 'No damage' : 'No armor worn';
-    } else if (item === 'ammo') {
-      price = 100;
-      if (!Object.keys(w.ammo).some(id => w.ammo[id].reserve < WEAPONS[id].reserve)) reason = 'Ammunition full';
-    } else {
-      const n = +item.split(':')[1],
-        spec = ARMOR_SUITS[n];
-      price = spec.price;
-      if (!match.armorOn) reason = 'Armor is off in this match';
-      else if (a.suit > n && a.dur >= spec.durability) reason = 'Yours is stronger';
-      owned = a.suit === n && a.dur >= spec.durability - 0.01;
+      else owned = w.owns(item);
     }
     if (!reason && owned) reason = 'Owned';
     if (!reason && !match.canBuy(c)) reason = 'Return to your buy zone';
@@ -33475,60 +33649,74 @@ const Shop = {
       return false;
     }
     c.coins -= q.price;
-    if (WEAPONS[item]) c.weapon.give(item, item !== 'frag');
-    else if (CONSUMABLES[item]) c.kit[item]++;
-    else if (item === 'repair') c.armor.dur = ARMOR_SUITS[c.armor.suit].durability;
-    else if (item === 'ammo') c.weapon.refill();
-    else Armor.give(c.armor, +item.split(':')[1]);
+    const where = this.deliver(c, item);
     if (match.live) c.loadout = this.snapshot(c);
-    bus.emit('bought', { c, item, price: q.price });
+    bus.emit('bought', { c, item, price: q.price, where });
     return true;
   },
-
-  /** What a fighter carries, as a shopping list. */
-  snapshot(c) {
+  /** Hand over what was paid for. Returns where a gun or a suit went: 'hands', 'slot', 'body' or 'bag'. */
+  deliver(c, item) {
     const w = c.weapon,
-      list = [w.primary, w.second, w.pistol !== 'usp' ? w.pistol : null].filter(id => id && WEAPONS[id].price > 0);
-    if (c.armor.suit) list.push('suit:' + c.armor.suit);
-    for (let i = 0; i < w.frags; i++) list.push('frag');
+      [kind, what] = item.split(':');
+    if (kind === 'ammo') w.restock(what);
+    else if (kind === 'repair') Armor.mend(c.armor);
+    else if (kind === 'suit') {
+      if (c.isBot) Armor.give(c.armor, +what);
+      else return Armor.add(c.armor, +what) ? 'body' : 'bag';
+    } else if (CONSUMABLES[item]) c.kit[item]++;
+    else if (item === 'frag') w.give(item, false);
+    else if (!c.isBot) return w.acquire(item);
+    else {
+      if (WEAPONS[item].kind !== 'pistol') w.primary = null; // a bot carries one long gun, its newest
+      w.give(item);
+    }
+    return null;
+  },
+
+  /** The things that get used up, as a shopping list: grenades and stims. */
+  snapshot(c) {
+    const list = Array.from({ length: c.weapon.frags }, () => 'frag');
     for (const id of CONSUMABLE_IDS) for (let i = 0; i < c.kit[id]; i++) list.push(id);
     return list;
   },
-  /** The part of the last loadout that is missing now, in order of importance. */
+  /** What was carried into the last round and is gone now. */
   missing(match, c) {
-    const have = this.snapshot(c),
-      out = [];
-    for (const item of c.loadout || []) {
+    const have = this.snapshot(c);
+    return (c.loadout || []).filter(item => {
       const i = have.indexOf(item);
       if (i >= 0) have.splice(i, 1);
-      else if (item.startsWith('suit:') && c.armor.suit > +item.slice(5)) continue;
-      else if (!match.rules.guns && WEAPONS[item]?.isGun) continue;
-      else out.push(item);
-    }
-    return out;
+      return i < 0;
+    });
   },
-  /** Buy the last loadout again as far as the coins go. Returns the number of things bought. */
+  /** Buy all of that again as far as the coins go. Returns the number of things bought. */
   rebuy(match, c) {
     let n = 0;
     for (const item of this.missing(match, c)) if (this.quote(match, c, item).ok && this.buy(match, c, item)) n++;
-    if (!n)
-      bus.emit('buyDenied', {
-        c,
-        item: 'rebuy',
-        reason: c.loadout?.length ? 'Nothing to buy again' : 'No earlier loadout',
-      });
+    if (!n) bus.emit('buyDenied', { c, item: 'rebuy', reason: 'Nothing used up since last round' });
     return n;
   },
 
+  /** Change into another suit that is owned. For the one that is on, this takes it off or puts it back on. */
+  wear(c, suit) {
+    const a = c.armor;
+    if (!a.owned.has(suit) || Armor.left(a, suit) <= 0) return false;
+    if (a.suit === suit) return this.toggleArmor(c);
+    Armor.wear(a, suit);
+    bus.emit('armorToggle', { c, stowed: false });
+    return true;
+  },
   /** Take the suit off (full speed, no protection) or put it back on. */
   toggleArmor(c) {
     const a = c.armor;
-    if (!a.suit) return false;
+    if (!a.suit || !a.dur) return false;
     a.stowed = !a.stowed;
     bus.emit('armorToggle', { c, stowed: a.stowed });
     return true;
   },
 };
+
+/** Which of two long guns a bot prefers: the more expensive one. */
+const gunRank = id => WEAPONS[id]?.price || 0;
 
 /**
  * How bots spend. A side shares out its roles first: depending on its size and on what everyone can afford, some
@@ -33554,14 +33742,15 @@ const BotShopper = {
     const n = bots.length,
       gun = id => WEAPONS[id].price,
       left = shuffle([...bots]).sort((a, b) => b.coins - a.coins || 0);
-    // Whoever still has a good gun keeps it and fills that role.
+    // Whoever has a good gun fills that role. With the money for a rifle and a vest, a lesser gun is not good enough.
     const count = { awp: 0, ak47: 0, mp5: 0, nova: 0 };
-    for (const c of [...left])
-      if (c.weapon.primary) {
-        c.wish = null;
-        count[c.weapon.primary]++;
-        left.splice(left.indexOf(c), 1);
-      }
+    for (const c of [...left]) {
+      const own = c.weapon.primary;
+      if (!own || ((own === 'mp5' || own === 'nova') && c.coins > gun('ak47') + 1500 && rand() < 0.5)) continue;
+      c.wish = null;
+      count[own]++;
+      left.splice(left.indexOf(c), 1);
+    }
     const snipers = n >= 7 ? 2 : n >= 3 ? 1 : rand() < 0.25 ? 1 : 0,
       rifles = Math.max(1, Math.ceil((n - snipers) * 0.55));
     for (const c of left) {
@@ -33590,23 +33779,19 @@ const BotShopper = {
   run(match, c) {
     const d = c.brain.d,
       w = c.weapon;
-    if (match.rules.guns && !w.primary) {
+    if (match.rules.guns && (!w.primary || (c.wish && !w.owns(c.wish) && gunRank(c.wish) > gunRank(w.primary)))) {
       const wish = c.wish && Shop.quote(match, c, c.wish).ok ? c.wish : this.fallback(match, c);
       if (wish) Shop.buy(match, c, wish);
     }
     c.wish = null;
     if (match.armorOn)
-      for (let n = ARMOR_SUITS.length - 1; n > c.armor.suit; n--)
+      for (let n = d.suit; n > c.armor.suit; n--)
         if (ARMOR_SUITS[n].price <= c.coins) {
           Shop.buy(match, c, 'suit:' + n);
           break;
         }
     // A worn suit of the same kind is patched up rather than replaced.
-    if (
-      c.armor.suit &&
-      c.armor.dur < ARMOR_SUITS[c.armor.suit].durability * 0.7 &&
-      Shop.repairPrice(c.armor) <= c.coins
-    )
+    if (c.armor.suit && c.armor.dur < Armor.full(c.armor) * 0.7 && Shop.repairPrice(c.armor) <= c.coins)
       Shop.buy(match, c, 'repair');
     const extras = [];
     if (rand() < d.grenade + 0.2) extras.push('frag');
@@ -33710,21 +33895,18 @@ class GameMode {
   }
 
   /**
-   * Starting kit: a free pistol and the knife. Survivors keep everything they carried and get fresh ammunition; for
-   * the fallen it depends on the mode whether the guns they bought come back with them.
+   * What a fighter starts a life with: a free pistol, the knife and every gun they ever bought. The player's suits come
+   * back mended, and what they have not used up stays in their pockets. A bot that fell starts without suit, grenades
+   * and stims.
    */
   equip(c, fell) {
     const w = c.weapon,
-      keep = { primary: w.primary, second: w.second, pistol: w.pistol, frags: w.frags };
-    w.reset();
-    w.give('usp', false);
-    if (!fell || this.rules.keepGuns) {
-      if (keep.pistol && keep.pistol !== 'usp') w.give(keep.pistol, false);
-      if (keep.primary) w.give(keep.primary, false);
-      if (keep.second) w.give(keep.second, false);
-    }
-    if (!fell) w.frags = keep.frags;
-    w.select(w.best(), true);
+      inHand = w.id === w.second ? w.second : null;
+    w.renew();
+    if (!w.owns('usp')) w.give('usp', false);
+    if (!c.isBot) Armor.mend(c.armor);
+    else if (fell) w.frags = 0;
+    w.select(inHand || w.best(), true);
   }
 
   /**
@@ -33874,12 +34056,13 @@ class GunGame extends GameMode {
   shopAnywhere(c) {
     return this.match.time - c.spawnTime < 8;
   }
-  /** Only the weapon of the current step, plus the knife. Grenades survive a round, not a death. */
+  /** Only the weapon of the current step, plus the knife. Suits and grenades follow the same rules as everywhere. */
   equip(c, fell) {
-    const frags = fell ? 0 : c.weapon.frags;
-    c.weapon.reset();
-    c.weapon.frags = frags;
-    c.weapon.only(GUN_GAME_LADDER[c.ladder]);
+    const w = c.weapon;
+    w.clear();
+    if (!c.isBot) Armor.mend(c.armor);
+    else if (fell) w.frags = 0;
+    w.only(GUN_GAME_LADDER[c.ladder]);
   }
   /** Kills still needed with the present weapon. */
   toGo(c) {
@@ -34662,7 +34845,16 @@ class Hud {
       if (mine(e.c) && e.amount > 0) this.gain(`+${money(e.amount)}`, e.reason);
     });
     on('armorBreak', e => {
-      if (mine(e.c)) this.gain(ARMOR_SUITS[e.suit].name, 'destroyed', true);
+      if (!mine(e.c)) return;
+      this.gain(ARMOR_SUITS[e.suit].name, 'broken', true);
+      const spare = [...me.armor.owned.keys()].some(n => Armor.left(me.armor, n) > 0);
+      if (spare)
+        this.toast(
+          this.game.input.touch
+            ? 'Suit broken. The bag holds another one.'
+            : 'Suit broken. Press E to change into another one.',
+          4,
+        );
     });
     on('shielded', e => {
       if (mine(e.attacker) && match.time - this.shieldNote > 2) {
@@ -34731,6 +34923,19 @@ class Hud {
     // Shopping, stims and everything else.
     on('buyDenied', e => {
       if (mine(e.c)) this.toast(e.reason);
+    });
+    on('bought', e => {
+      if (!mine(e.c) || (e.where !== 'bag' && e.where !== 'slot')) return;
+      const gun = WEAPONS[e.item],
+        name = gun?.short || ARMOR_SUITS[+e.item.split(':')[1]].name,
+        touch = this.game.input.touch;
+      if (e.where === 'bag') {
+        const use = gun ? 'take it out' : 'change into it';
+        this.toast(`${name} is in your inventory. ${touch ? 'Tap Bag' : 'Press E'} to ${use}.`, 3.4);
+      } else {
+        const key = me.weapon.slotOf(e.item) === 2 ? '2' : '1, pressed twice';
+        this.toast(touch ? `${name} is ready. Swap draws it.` : `${name} is ready on key ${key}.`, 3.4);
+      }
     });
     on('itemDenied', e => {
       if (mine(e.c)) this.toast(e.reason);
@@ -35161,16 +35366,16 @@ class Hud {
     const a = c.armor,
       spec = ARMOR_SUITS[a.suit],
       dur = Math.ceil(a.dur),
-      key = `${a.suit}/${dur}/${a.stowed}`;
+      key = `${c.id}/${a.suit}/${dur}/${a.stowed}`;
     if (key === this.suitKey) return;
     this.suitKey = key;
     setText($('suitName'), spec ? spec.name : 'No armor');
     setText($('suitNum'), spec ? dur : '');
-    setText($('suitCut'), !spec ? '' : a.stowed ? 'off' : `${percent(spec.resist)} less damage`);
-    $('suitBar').style.width = spec ? `${(a.dur / spec.durability) * 100}%` : 0;
+    setText($('suitCut'), !spec ? '' : !dur ? 'broken' : a.stowed ? 'off' : `${percent(Armor.resist(a))} less damage`);
+    $('suitBar').style.width = spec ? `${(a.dur / Armor.full(a)) * 100}%` : 0;
     setClass($('suitBox'), 'none', !spec);
     setClass($('suitBox'), 'stowed', a.stowed);
-    setClass($('suitBox'), 'low', !!spec && a.dur < spec.durability * 0.25);
+    setClass($('suitBox'), 'low', !!spec && a.dur < Armor.full(a) * 0.25);
   }
 
   /** Short lines about what is going on with the player. */
@@ -35672,10 +35877,11 @@ class Hud {
     }
   }
 
-  /** Carried weapons with their keys. */
+  /** Weapons that can be drawn, with their keys, and how many more guns wait in the inventory. */
   updateSlots(w) {
     const list = [1, 5, 2, 3, 4].map(s => [s, w.idIn(s)]).filter(x => x[1]),
-      key = list.join() + w.id + w.frags;
+      more = w.owned.filter(id => !w.has(id)).length,
+      key = list.join() + w.id + w.frags + more;
     if (key === this.slotsKey) return;
     this.slotsKey = key;
     $('slots').replaceChildren(
@@ -35687,6 +35893,7 @@ class Hud {
           el('b', {}, s === 4 ? 'G' : s === 5 ? '1' : String(s)),
         ),
       ),
+      ...(more ? [el('li', { class: 'plate more' }, `${more} more`, el('b', {}, 'E'))] : []),
     );
   }
 
@@ -35814,7 +36021,8 @@ class Hud {
 const PLANS = {
   dust: '200x128:z1z1z1z1z1z1z11Y31l3F1z3k31^3F1O31C3F1c3F1W34B14L3F1w31O3F1H3F1O31C3F1O3B21B2N3F1W3D4L3F1P32f31O3F1H3F1O31C31T3B21B2l3D4M3E1P31B2H31B2X31O3F1M3C2M34z3z3E32B1B2J32M34N3B2T32M34z3z3E3B2M32M34M32e34z332z3R32M34s34z3i32s34s34z3i32s34s34M32z3z3K3F1C34s31s3C2^32y3F1C31s31z3Y32y31H31s31R3G4z3Q3E2m31s31R3G4z3Q3E2m31t3L1D3I41J43B231E4B2L421C3Q1D3F121J2H1Q3G4323I1^3C1I3B2I3L12C3I41J43B23F4B2L421C3Q132B3F121J2H1M3B2B1B4B2C4B23I1I3B2I3B1H3B1I312I3L1M41J4D3U41C3Q1D3F1L2H1M3B2B1G4C3I1I321I3B1H3B1H3B1J3L1M41H4B1D3V4C3Q1D3F1L2H1Q3G4C3I1J3B1H3B1H3B1H3B2J3L1V4B1D3K42J4C3Q1D3F1L2H1Q3G4C3I1J3B2H3B1H3B1H3B2F32C3L1V4B1D3J412I41C3Q1D3F1L2H1[3I1C32F3B2H3B1H3B1T3L1M41H4B2D3U41C3Q1D3F1L2H1M3B2L3I1C32P3C1Y31C3L1M41J4D3U41C3Q1D3F1L2H1[3I1C31q3L1C3242G41J4D3R42B412B3Q1D3F1J212H1B32X3I1u3L1D3I41J4D31T41C3Q1D3F1L2H1[3I1t31i3F1L3B2G3L1I32C3R2g31s31C3F1`3F1G32D3B2G3L1M3R2d32B31s31C3F1`3F1U3L1K3T2g31s31C3E1m32N3L1K3T2O3B21T31s34_31B2c3L1K3T2G32G32B1B2R34s34z3J3L132K3C21N2S32R34m32E34W31`32J32L132K3C21N2g34E32g32E34W3C1h3B2M31K3C2C1N2e34E32m34W3C1z3I3J2C1G2e34s34W3C1z3G3N21G2H32[34`341Q31W3C1T3B2h32B3V2H3B2Z31V31C34F1Q31W3B1J32J3232[32M3T2^3F1C31Q3F14B34F1Q31W3B1J32C32u321D2B1G2B12^3F1C31Q3F14Z31z3d3F2B1J2g31t3H1E2D3F2E3V1D3E1D4M1F3C1D4W1D3B4C12H41D4M1u3H1Q3C4V1D3E1D4M1F3C1D4W1B32342C12H4H3J1u3H1Q3B42V1D3E1D5M1F3C1D5W1D3N42G3J1u3H1B31J32C3C4V1D3E1D5M1E32C1D5W1D3N4F3B2J1u3H1B3H1G3C4V12C3E1D5M1F3C1D5W1D3N4F3B2J1u3H1D3F1G3C4V1D3E1D5O1D3C1D5W1D3N4F3L1]3E4S3H1D3F1G3C4V1D3V1B4D3_1D3N4F3L1S3E4D31D4S3H1E3F1F3C4V1D3V1B4D3_1D3N4B3B2B3L1S3D41D31D4S3H1E3F1F3C4V1D3X1D3_1D3N4B3B2B3B4J1S3D41D31D4S3H1E3F1F3C4V1D3X1D3_1D3H1B4D1F3B4J1S3D41D31D4M3212C3H1M32C3C4V1D3V1B2D3_1D3N4H3J1C31B2M3D41D31D4S3H13212I32C3C4V1D3V1B2D3_1D3N4H3J1S3D41D3E4S3H1M32C3B42V12C3V1F3_1D3N42G3J1S3E4O3D2I3H1Q3C4V1D3V1F3_12C3L424B2F3J1I3D2h3H1B3E2D3D2E3V1D3V1F3_1D3N4C1C4L1[32W31V32P3C2B1^4B1C4K3E5H3C4C3232H3I4T31W32B32W31E3232T3B2I3C2B1^4B1C4K3E5P32H3I4T31W32Z31h3C2B1^4B1C4K3E5w31Y32X31W3C2P3B2^3B1]323B2j31X3B2X31Y32p3B4K31c3E1M32H31X32Y34G32W32N31Z3B4W32P32D3F1M32H34s34G32G3B21^3B2X3B4G32O32Q32C3F1V34s34G32G32B1B2d32H32H3B1z3P34s34R3B2d32H3C2C3B23B1w3B2Q34s34z3P3B13B2C3C2H32e3B2Q34s34z3P3B1H32H32p32G34s34V3F1C32Q32O32G3B4X3B2h32G34s34H32M3F1D32P32W3B4Z31N32W32G34Y32X31H32M3E1c31K3B4p32Y31X3B2X31j3B232]3B1^3B2P3C2W31X32Y31w3E5K3C4B1^4B1C2h31Z32W31T3I4H32P3E5K3C4B1^4B1C2I3C2T3C2D31W32B32W31T3I4H3232C3C4H3E5K3C4B1^4B1C2P32V31W32[3L1C4C1N4D3_1F3V1D3V1E3D2D3E2B3H1h3D2I3J1F3B242L4C32_1F3V1D3V1C4Q3H1I3D2O3E4S3J1G32N4D3_1F3V1C32V1C4C32J32B3H1S3E4D31D4S3J1H3N4D3_1D3B2V1D3V1C4B3B2J32B3H1S3D41D31D4M3B21C3J1H3N4D3_1D3B2V1D3V1C4N32B3H1C3212M3D41D31D4S3J1B4F3D1B4H1D3_1D3X1D3V1C4G3232G3H1S3D41D31D4S3J1B4B3B2B3N4D3_1D3X1D3V1C4F3E2C32B3H1S3D41D31D4S3L1B3B2B3N4D3_1D3B4V1D3V1C4F3B212D32B3H1S3D41D3E4S3L1F3N4D3_1D3B4V1D3V1C4G3D2C32B3H1S3E4]3L1F3N4D3W1D5C1D3O1D5E1D3V1C4H3B2G3H1u3J1B2F3N4D3W1D5C1F3M1D5E1C32V1C4N32B3H1u3J1B2F3N4D3W1D5C12E3M1D5E1D3V1C4C3C2H32B3H1u3J1G32N4D3W1D5C1F3M1D5E1D3V12B4J3B2B32B3H1u3J1H3H42C12432B3W1D4C1F3M1D4E1D3V1C4K32E3H1u3M1D41H42C1B4D3W1D4C1F3M1D4E1D3V1E3F2D3E2H1t31g3J2B1F2z3d31[3F1Q31C3F1^32B1G2B1D212N3C2d32C32J3B1W31Q3F1D3F1Q31C3F1^3T2M32[3232J32J3B1W31Q3F1D31V31Z3B2H3V2B32h3B2T3C1W31Q31a34[32H3G21N2z3G3C1W34s34e3G2C1J2z3I3C1W34m32E34e3N2C1C2K31M3B2h3C1W34E32g32E34g3N21C2K323L12J32`31W34E32m34R32S3N21C2K323L1z3J34s34R3B2B12G32G3T2K3L1c3B21_34s31T31B2O3T2K3L1N32m3E1C31s31g3T2K3L1U3F1`3F1C31s31B32d3R2M3L1H3C23C2F3F1`3F1C31s31g3R2M3L1U3F1i31t3I1[3H1L2F1D3Q1C31T41D3J41I4D3L1u3I1X32B3H121J2F1D3Q1B321B42R4D3J41G4242C3L1q31C3I1[3H1L2F1D3Q1C31U4D3J41M4L1C31Y3C1P32C3I1L3B2M3H1L2F1D3Q1C31U4D3B2H41M4L1T3B1H3B1H3B2F32C3I1[3H1L2F1D3Q1C31I421J4D3B1V4L1C32F3B2H3B1H3B1H3B2J3I1C3G4Q3H1L2F1D3Q1C3J42K4D3B1V4L1J3B2H3B1H3B1H3B1J3I1C3G4Q3H1L2F1D3Q1C3V4D3B1H41M4L1J3B1H3B1H3B1I312I3I1C3G4B1B2M3H1L2F1D3Q1C31U4D3J41M4L1I321I3B1H3B1I3B2I3I13B2C4B2B4B1B2M3H1J212F1B323Q1C312L4B2F43B23J41I4C32L1I3B2I3C1^3I1323G4Q3H1J212F1D3Q1C312L4B2E413B23J41I4D3L1t31m3E2z3Q3G4R31s31m3E2z3Q3G4R31s31H31y32z3Y31s31C3F1y32^3C2s31s34C3F1z3z3K32M34s34s32z3i34s34s32z3i34s34M32z3R32z334e32M34M32M3B2z3z3E34M32T3B2N34M32J3B2B12z3z3E34M3C2M3F1O31X3B21H3B21P3E1M3D4l3B21B2T31C31O3F1H3F1O31f32P3F1L3D4W3F1N3B21B2O3F1C31O3F1H3F1O31w3F1L34B14W3F1c3F1C31O3F1^31z3k3F1l31Y3z1z1z1z1z1z1z11',
   port: '210x128:l1z3z3J3z1^1L3B2z3h32M3z1^1z3z3J3z1^1z3z3J3z1^1O32L1B2B32C32L12F321H412F32L12C32B3B2L12O3z1^1O32L1B2B32C32L12D3D12F12D1D32L12C32B3B2L12O3z1^1O32L1B2B32C32L12D3142J4241D32L12C32B3B2L12O3z1^1O32M12F32L12D31N41D32L12F32M12O3z1^1G32G32M12F32L12D31N41D32L12F32M12G32G3z1^1G32G32M12F32L12D3P4D32L12F32M12G32G3z1^1O32M12F3M12D3P4D32M1F32M12O3z1^1O32M12F3M12D31N41D32M1F32M12O3z1^1O32L1B2F3N2D31N41D3N2F3B2L12O3z1^1O32L1B2F321J212D312L421D321J212F3B2L12O3z1^1C32H32B32L1B2F3N2X3N2F3B2L12B32H32C3z1^1z3z3J3z1^1K3B2z3j3B2K3z1^1K3B2z3j3B2K3z1^1b3B2w3B2b3z1^1P2B3V2B3i2B3V2B3P2l1u3B23F4V3F43B2Z3B23F4V3F43B2z3z3z3z3z3K3I2X3212J3212m3212J3212X3I2d3L1E31O3I2z3z3J3I2O31E3L1B3L1D3G1C32z3z3i32C3G1D3L1R3F1D32T32J3B1b3F1J3F1b3B1J32T32D3F1h31X32K3D1U32I3F1J3F1I32U3D1K32X31j32N32X3F1S32I3F1J3F1I32S3F1X32N32v32F3B1R3D1I323B2w3B232I3D1R3B1F32z3C3C1L3B1T31z3Y31T3B1L3C1^32V3C1L3C1z3z3H3C1L3C1V32F32O31B2B1B3C1L3C1J3B2L32z3O32L3B2J3C1L3C1B3B1B21O32K3L1B2B1B3C1L3C1J3B2K3B2R3B21_31B2Q3C2K3B2J3C1L3C1B3B1B2L1P3L1B2B1B3C1L3C1K32b32_32b32K3C1L3C1B3B1B2L1P31Q3C1B32z3L3B2D3B2z3L32B3C1Q31c3C1g3212J3212m3212J3212g3C1u3C1]3B2X4m3X4B2]3C1u3C1[32D1Z4e3Z4D12[3C1u3C1g3T4e3T4g3C1u3O13X13B4B3L13M1C31B2D1B21C3M13L1B3B43X13O1u3O13X13B4B3L13M1C3B2F4B2C3M13L1B3B43X13O1^3E4R3O13X13B4B3L13M1C3D4B1D4C3M13L1B3B43X13O1R3E4F31D4R3O13X13B43M1B3L1C3D4B1D4C3L1B3M13B43X13O1R3D41F31D4R3O13X13B43M1B3L1C3D4B2D4C3L1B3M13B43X13O1R3D41F31D4J3231E3O13X1c3J4c3X13O1E3132J3D41F31D4R3C1z3B2L3J4L3B2z3C1R3D41F31D4R3C1z3N3J4z3N3C1R3D41F3E4R3C1G3L1C3M1E3M1B323M13J43M132B3M1E3M1C3L1G3C1R3E4^3C4G3L1323M1B3B23M1B323M13J43M132B3M13B2B3M1323L1G3C4q32C3C4G3L1C3M1E3M13B23M13J43M13B23M1E3M1C3L1G3C4C32m32C3121z3N3J4Z32m3121C32m32z3z3s32z3C3B2C32U32J3J1g3J1J32U32C3B2z3X32U32J3M12B1Z3B12M1J32U32z3t32J3L1B2B1Z3B1B2L1J32z3z3z3z3z3z3z3z3z3z3M32L32z3z3T32H3B1N2G3B2]32L32]3B2G3N2B1H32z3O32H3B1N2F3C2]32L32]3C2F3N2B1H32z3z3T32L32z3z3F32O3B2z3z3P32P32m32z3z3s32W32T32C3C13L1D3L1G3M1B2C3L1T3L1C3B2M1G3L1D3L13C1C32T32[3C13L12C3L1C3B2B3M1B2C3L1T3L1C3B2M1B3B2C3L1C32L13C1u3C1r32u32r3C1u3C1z3z3g3C1u3C1z3z3g3C1u3C1L3L1H3L1E3L1_3L1E3L1H3L1L3C1m3F1B3C1L3L13F43L1E3L1D3B2R3B2D3L1E3L13F43L1L3C1B3F1e3F1B3C1G32D3L13F43L1E3L1C3C2R3C2C3L1E3L13F43L1D32G3C1B3F1e3F1B3C1E3B21W3M1D3M1_3M1D3M1W31B2E3C1B3F1m3C1`3M1D3M1_3M1D3M1`3C1u3C1z3z3g3C1u3C1K32z3z3N32K3C1u3C1L32O3B1z3d3B1O32L3C1u3C1z3I32Q3B2z3I3C1Z31M4L3C1z3H3B2z3]3C1L3M4B12L4L3C1R3o4X3o4R3C1L3L42B1M4L3C1R342J42b4X3b42J424R3C1L3M4B1M4L3C1R342J42b4X3b42J424R3C1L3M4B1M4L3C1R3D42Y41C41B41C41D4X3D41C41B41C41Y42D4R3C1L3M4B1M4L3C1R3D42Y41C41B41C41D4B3B2E3F1E3B2B3D41C41B41C41Y42D4R3C1L3M4B1M4L3C1R3_41C41B41C41D4C32E3F1E32C3D41C41B41C41_4R3C1L3M4B1M4L3C1R3_41C41B41C41D4C32D3H1D32C3D41C41B41C41_4R3C1L3M4B1M4L3C1R3_41C41B41C41D4H3H1H3D41C41B41C41_4R3C1L3M4B1M4L3C1R3_41C41B41C41D4H3H1H3D41C41B41C41_4R3C1L3M4B1M4L3C1R3_41C41B41C41D4H3H1H3D41C41B41C41_4R3C1L3M4B14C1B2E4B2b3o4I3F1I3o4b3B2E4B2C14B14C1B2F42b3o4K3B1K3o4b32F4B2C141p3D4F1e4K3B2K3e4F1D4z3f3D4F1M421U4J3D1J3U412M4F1D4z3M32W3I41e4D32E3D1E32D3e41I4W32o32W3N4C1^4J3D1J3^4C1N4W32o32W3N4C1M41C41B41C41D4K3B2K3D41C41B41C41M4C1N4W32Z3M1`3N4C1M41C41B41C41D4J3D1J3D41C41B41C41M4C1N4`3M1F3M1`3N4C1M41C41B41C41D4I3F1I3D41C41B41C41M4C1N4`3M1F3M1`3N4C1M41C41B41C41D4H3H1H3D41C41B41C41M4C1N4`3M1s3N4C1M41C41B41C41D4H3H1H3D41C41B41C41M4C1N4z3H3B1[3C4242M4B1I41C41B41C41D4H3H1H3D41C41B41C41I4B1M4242C4[3B1e3B1F3C1R3C42O41J41C41B41C41D4H3H1H3D41C41B41C41J41O42C4R3C1F3B1U32N3B1F3C1R3C42Z41C41B41C41D4I3F1I3D41C41B41C41Z42C4R3C1F3B1N32F32N3B1F3C1R3o4B32G3D1G32B3o4R3C1F3B1N32F32M3C1F3C1R3o4X3o4R3C1F3C1M32T3C1F3C1R3I42e4X3e42I4R3C1F3C1e31F3C1R3o4X3o4R3C1F31X3F4O3C1R3Z42K42g42K42Z4R3C1O3F4J3F4O3C1R3z4z4B4R3C1O3F4`3C1R3L421a4X3a412L4R3C1o3B2D3C1R3L421a4X3a412L4R3C1D3B2o3C1z3z3g3C1u3C1z3z3g3C1z3z3z3z3z3b32G3B2K32B32K3B2G32z3g3B2z3R3B2Z3B2z3R3B2s3C2L3L1D32J1B2C3C1J2P3J2C1C3B2J12D3L1L3C2z3a3L1D32J1B2C3C1G2B12P32B1G2C1C3B2J12D3L1z3p3L1D3M2C31J212P321J21C3M2D3L1z3z3]3B2Z3B2z3z3V3B2z3B32w3B2z3W32^3B2z3U3B2^32z3K32^3B2z3U3B2^32m3N1R32L1D321J2D32J12D3M1B3M1D32J12D3J212D3L12R3N1T3N1R32L1D3J212D32J12D3M1B3M1D32J12D321J2D3L12R3N1T3B2C1I2R3M2D3L2D3L2D3M1B3M1D3L2D3L2D3M2R3I2C1B2z3Q3B2z3U3B2z3q3D2J3B2N32P32a32P32N3B2K3C2z3z3z3z3W3',
-  forest: '200x130:B3X7C3C7C3C7C3C7L3`7B3R7`3C6H3C6D7D3C7C3C7D3L7B6L7B37W3C73B6B7C63C7C3D7D3C63B6`3B6Y3C6D37C6F7F3D67B6G7F3B7C3C7D3C7K3C6K3737Z3761B63D6B37F37C3H6N36N361B6X3D6B373C6E37F3E61B63B6H37D37F37H3B6D3D6J37Z3G63C6C37F3C6B3G6I3B63D6M3D6X3D637B3C6E37F3C63E61B6G37D37F37G3D6C3C6K37Z3C67B6B37E37E3D6B3B6C2B6H3H6N3B6Z3B637C3C6E37F37D3B63D6G37D37F37G3D6m3C67D37E37F3E632B12J3D63B62D3C6g37K37F36F321C6G37D3B7E37G3D6m3B637D37E37F37B61B67B1L3C637B1D3D6I323N432J37F3B2C37E3C6D37B1J37E37E37z337D3B7D37F373D63B6C3C6J37B1D3C6L34B2H4B24L3B7E3B2C37E3D6D32K37E37E37M3B6l37D3B6D37F37B3B6361B6B3C6E32L36M3F4B1F4M37E32D3732C3C6Q37E37B63637L3C6K3C637S36G37C361B6C37F37E3D6B3C6a3N4M3B7I3B7F37Q37E3F67M3B6K3C637R3C6F37C3D6C37F37F3C6f3F4B2F4N3B7I37F3B7P37E3F67G3B6Q3C637Q3D6D3C6D3B6D37F37o3N4O3B7H3C7E3H7G3637E37C3B6B7F3C6P3C637R3C6D3C6E373D6B2C3C6J36I3B2W3N4P3C7D3B2B3B7K3C7C3D67B2C37F37E3D6F3B6I3B637Z3B6D3B63D67C3D6I3C6b3N4R3B7H3B7L37C3D637D3B7E37F3B6G3C63C6C3D6B7K3B6F3B6E37C361F67C3D672F3D6K37D2q37B27H3D7I372B3D637E37E37E3C6G3C63C6C3D637J3D6D3D6D37C3D63B63B7C3C6B7G3C67B2G32E1E7B37V3B6N3B7D127G37212B7G37G37E37E37E3C6K3C6323D637J3D6D3C6E3B2C3B6B7D3B7F3C7E3B2D12E32F1D3E7T361B6D3E737B632F17D372F1F37H37E37B3C672D3C6P3D6B37K3C6L3C232C3B7D3B7G3F72F12E7E12E3721C2G7K3D6B3B7E12C637G1C37H1G7G37F373C6212D3C6G36D3C6B3C6B37U3B2C32B12B3B63B7D3C7D3727B2C32F1B2C32B14F37F12E3C7J3B6C732F1C6C37D1B2B37G1E3B2G3B7E37C362C1M3C6B3D6C36C37Q3C6F3C12B3C63B7E3D72C1B2D37D13F2K7E12G3L7E32E1B3B63B6E37B2C32D1E37B12D3B7F37E32C1E36G3D6B3C6C3C63736O3C6F321B2B3C6B3C7B32C372C12L7C121H373B2C12B7[3F7D6D7C12I7B37C12D7G37G321E3C6E3D6H3D637C6N3C6H3B27F3D2B7E3712L37D1F3C21B2F3G7L3C2F7B3C27D6C37D1F363E7B12G3C27H32E3D6D3D6J3C637C6L3B2C6J3B7D37D1B2C7O3D7B1H72D1B2F3B7B3M71D2E32D13C6B37B2B1D7B3D6F32F32C12G37G3C6E3C6J3B6B37M3B2B1N3E732D12B3P7D34I37D121E72B12N37B12B3D72D12E7H3C7D6L72D1F3B7K3B2123B26N37N3C12Q3C72C12M36S34C1F37D1N7C12B7D37D1B2O3C6L37D1E3B7N3C1C2O37N3C12V3B1B7K3C6C3B2D3N7F34B1B2M371I3B23712D6C37C3B2T34C3C7P3D12P37N3212Z3L7D6H7M3G71C2S3F7B2D7D6T7F3E7C6R32B1R37E3H7k3C6a3H7B6J7L3D6S3G7D3D6Q3C2C3C6J37B37B3C7C32C3D7z3B3B2U3C6R3B2B3B6`3D6B2U3D6I37B3737M3B7N3B2B1B2i3C6R3B6z33B2C12S3C63D6E37B373C7L37O3D1M3C6D3D1Q3D6x3D1S32D12S36B3D6E37B37C3B7I3B7P32C1M3C6C31D41P3D6w31D41S3C1B2V3D6D3B6B37D3J7S3B12M3C6B31F41P36x31F41R3D2_3D637w3G41I36z3E31G4`3C6R3D67o3C6F3G41H3F62k32N31G4B3C6Z361B6Q3C637L32b3D6E31F41H3D61B6l3C6F36D31F41B361B6P3C62E3D6V3B6k323D6F31D41I3G6k361B6E3D6C31D41C3D6P36162F3B6V361B6m3B6H3D1N3C6k3D6E3D6D3D1E3B6Q3D6_3D6[32n3C6k3B6F3C6c3623C6]3B6z3P3D6E32Z3C2L3C6R36U3D6z3o3C6D32B1Z3B1K3D6P3D6C3B6O3D6z3_3B2T3B2B12Y312G3C6B3C6B3B6C3B2G3D6B361B6N3C6z3W3C6I3B2J3B6F32d361B6C36B361B2K3D6B3D6z3B3C2Y32H3D6Q32B361B6g3B63D6F3D6Q3C6D2W3C2[3C2312X32C1G3C6T3D6f361B63B6E2C3C6H3B6I32C12W3213C2L3B1C4e32D12B6B3B6R3D1B3B6K7E3J5E3G7D6C7B3B1D32I361B6G3B2C1C3C6`3C4D1C4j3C6361B6M3C632B12B7L3F7J5E7H3C6B3C7B12M3D6I3B2C3D6`3C4D1C4M32[3C63D6L361B6B3B27T3J5T37C2M3C6P3C6Q32M3C4D1C4S3D41O3D6B3D6L3D6361B6T3J5L36E3C6B72b36H31D4S3C41B21C4S3E4L3F6T3B6B3D6T3J5K3C6D361B6B7E3B6K37C6C7C6F7H3E4S3C41B21C4O32H4K361E6H3D7M3B6U3J5K3D6C3D637B3B63C6I373C6C361B6D37H3H42O3C41B21C4S3E4K3D6J37C3B7K37W3J5K3C6D3C6B3B731E6I373C6C3D6D37H3E4S3C412P3B2F3E4L3C6C32E37E37C3B6F37W3J5X37D636J37E323C6E37H3E4F3B2P3212B4l3B2C37D37C361B6E37W3J5X373B6L37E32J37a3B421B212B4N32U32K37D373F6B32B37H3G7H4B5F4B5H4G7I3C2M37P37Q32N3B421B21C4a37O3C73B73E6B3B2127G37F37Z1F37I3212K3B7P37b3C41B21C4N32O3D7P3B73D6B37B3B2127G37C32B371B4D5R41C32B37H37B1K37Q37S32N3C41B21C4^37C37P3C61B67B37F37G37F371X41F37I32E3D6B3B7Q37c3C41B21C4Q32K3B7B37D3B6I361E673B7F37G37F321N4B2H41F37I37E361B6C3D7B2L37P32Q3C41B21C4Q32L3C7E3C6F3B2F63B7H37G3732D321X41E327I37E3D6G3B12K3B7B37L32Q3C412V32M3B7D3D6F3213C6M37G3732C37B1B4B2T41E327I37F3B6H3B1M3E7K32y3B2G3C6E32B32P37G37E37B1S4B2C41F37I37O3B2R37z3H3B2B12I3B6X37G37E37B1X41F37I37P37R321z3H32B1I361B6W37G37F341X41F37I37P37R321z3I32K3C6W37G37G3M42L4F37I37P37Q3732z3O32F36X37G37G3M42L4F37I37P3B7L32C3732z332n37G37F371X414E37I37Q37P37I32z3g3B6G37F371X4B1E37I37Q37P37z3p361D62C3732D371C4B2S4B1D327I37Q3B7O37z3Y3B2E3C6E32F3D61B6C37F371T4B2B4B1E37I37R3B73B27J37z3X3B12E3D6B321C2E3F6C37F371X412E37I37G3B12I3B72B1I37z3W3B2B1F3D6B3B212G373D6B37F371H4B2N412E37I3B7F3B1K3B7B1B2F37z3Y32H3C6D32B36F373D6B37C32B371X41C32B37J37G3B2L3B72B7C2C7z3K3B2I3B12R3C63B6B373D6B37C32B371R4D5B41C32B37J37E3B62Q3B1B2G3B2z32D3B2G3B2B12L32E3F6B37G3H7Z1G7I37E3D6C32M3B1I3B2D32z3B2J3B2P36B367C6B37O3H4B5F4B5H4P37F3C6Q3C2H3B2b3I4B2R3B2K32O3C6373B7C3727B2S3J5W3C6F36S3B2D3C63B2R3B2I4D31B2E41B2B12F32e3D6D7B6B372B1T3J5T3D2C6`361B6J32F32B1B21E4B21D31G42B3B12F32Q32S3C6C3D63B712T3J5T3B23C6H36S32C3D6J32F32B1B32G41D31G42K32N32]3D6B37V3J5T32B37B6G3C6I3B6I3B2C6K32K32G41D31G41x3D6B3B7U3J5V37I3D6H3D6e31G41D31H4z3D3B67F3B6L3J5U37G36C3C6H3D6E3B6K32Q3H41D31H4^3D6I3B2P361B6B7C3D6C3C2E3J5F37M37G3C6I3B2B3D6D361B6]3H41D3B14B24B21U373B7D3D6J3C2H3C6C3D63D7D6B3C2B3D7J5D73212J3B7H3D6F3C2K3D6]31B24B24B1D3I4T3B7637D3D6D3C4D3B2G3D6D3C6D37D6B37B1B7D3J5C3C712G3C7J3C6G3B2D3C4F3B6E37W3I4O3E2C32I37C67B3B63B6D31C41M3C632D3D6E3C7B37F3J5D3B7B2D3C7J32Q31C41K3E7I32C3E2Z3E2L373C67361B6E31E41M36C32C3D6E3C6B7W32C3B7L32Q31E41I37D37M3E2l373C673D6D3I4T3D6E3C6Y373B7`3I4H37D37z3D3F7B3C6D3I4U3B6F3C6Y3B7b3I4H3B7C6z3T3I4_36z3D3I4I3D6e3B6i312D41G36N32q32V31D421K3C6d361B6i31C41G3C6z3U3C6E31C41E3B6C7C36b36B3D6_32J3C4H3C6z3U3C6F3C4E3616B372e36C3C6_32V3B6B3B21z3I31B2D3C6N3C637B2c37367b323C1C32T3B2B12z3E32B1B2D3C6M323B62B12b37C37S3B6M32B12S32G3B2z3E3B2J3B6M3732B1N3C7B6F7D6F7C3G7B2J361B6M3B2T3B2z3U3B23D6L3C7C2H3E7B361B6E3D6H37G32B13B7C3G6c3C2X321Z3B2W3C23D6P3B2F3B7G3D6E36126F3737F3B2C13D7F6F7y3B12X32B12[3B6X37G3E6E32D1E37B37G32C1E3C6C32D3B7q3B5D3212Z3B2E3B5o37G32D6F37D1C3B67B37H3212E376E72D37q3B5b3B2E3B5o37F323C6F363B212B3C67B37O37F3732C37l32D3B5i3B5D32X3C6N37E32J3D6E3C67B37M3B7G3C72B37[3B2I32I3B5F32Z32F3B5I32I3B2H3D6M37D32C3F7B3D6H37B37L37L3C7]3D2Q3B5i3B5Q3D2H3C6N37E3C7E3C7C6I37367K37D3F7_3B5W3B5i3B5W3B5E3B6N37D37D3C7C3B7K37B67J37C3B7E3C7]3B5O32G3B5i3B5W3B5U3E7C3B7B3C7B3B7K3E6F3B7C37I3B7T32F3B5O3C2E3B5i3B5E3C2O3B5F32U37F3C73C7B32F3E6F7D37K3B7S32F3B5W3B5i3B5W3B5F32T37I3B7B3B7J3C6J37C2I3B7Y3B5J3T5B3F5N3F5B3T5J3B5Z37I3B27C3I7C37J37371C2H37Y3B5J3T5B3F5N3F5B3T5J3B5Y37H3C21B7J37C37J37D3D2F37H32E32J3B5J3B5z3I3B5J3B5J32E32H37F3D2C37J37B367J37F3D237B37H32P3B5J3B5z3I3B5J3B5P32H37B373D2E37J37C67J3B7G3C21B37H32P3B5]32a32]3B5P32H3C71C2G37J37C67K37I3C27I32C3B6B3O5B3F5z3I3F5B3O5G32I37C2H37K37B63C6I3B7J327L3C6B3O5B3F5D32y32D3F5B3O5Q372J37K37C3D6I3B7I372H32C3C6u34C2D4C24z332H32B7H37L37C3D6J3B7F3B7O36v3L4z3C3C6F3B7F37M37C37B6L3G7V3D2n31J41S3E72C7Q3D2J32C6G3G7N3B7B37X3B2P3E2n312H421R37H37Q3E2J3C6[3C6B37X3212O32I32V32P31J41P32B7H37a3C6B3232U3D6B373B6Q32D3B1z3H31J41R37H37^3B6D3B2B12V3C6B3761B6G3C6I312B12z3G3L4Q37I37^3C6E3B12W367B37D6F361B6I3C62z3H314B2G41Q37I37]3C6b37B373C6F3D6I3B6z3J3L4Q37I37]3C6Y3B6F37B37K3C636N3B6e32G3C2g3C23B7G37^3C6E3B6Q3D63B637C37K3F6M3C6Q3B6F3C6F3B23C6C3D2e3D2B3C7B3B2B7_36E3C6F3C6H3E61B67C37K3F6M3C6P3D6E3C6F3B2D6t3C7B2P3B6C3B6P3B6F3C6H3C63D67B37B3J7F6N7B6B7N3D6E7C6I7C6H7C6C7g3C62E3C6G3C6C7C6W7C6D7I3C67B3C7H3C6R36163O7C67R36I3D63]7C67G3D6D3D6C3D7C6C3B6X3D6B3F7C67Q3C6R3C6q3C6^3D6H3D6E3C6H36`361B6F3D6G3',
+  forest:
+    '200x130:B3X7C3C7C3C7C3C7L3`7B3R7`3C6H3C6D7D3C7C3C7D3L7B6L7B37W3C73B6B7C63C7C3D7D3C63B6`3B6Y3C6D37C6F7F3D67B6G7F3B7C3C7D3C7K3C6K3737Z3761B63D6B37F37C3H6N36N361B6X3D6B373C6E37F3E61B63B6H37D37F37H3B6D3D6J37Z3G63C6C37F3C6B3G6I3B63D6M3D6X3D637B3C6E37F3C63E61B6G37D37F37G3D6C3C6K37Z3C67B6B37E37E3D6B3B6C2B6H3H6N3B6Z3B637C3C6E37F37D3B63D6G37D37F37G3D6m3C67D37E37F3E632B12J3D63B62D3C6g37K37F36F321C6G37D3B7E37G3D6m3B637D37E37F37B61B67B1L3C637B1D3D6I323N432J37F3B2C37E3C6D37B1J37E37E37z337D3B7D37F373D63B6C3C6J37B1D3C6L34B2H4B24L3B7E3B2C37E3D6D32K37E37E37M3B6l37D3B6D37F37B3B6361B6B3C6E32L36M3F4B1F4M37E32D3732C3C6Q37E37B63637L3C6K3C637S36G37C361B6C37F37E3D6B3C6a3N4M3B7I3B7F37Q37E3F67M3B6K3C637R3C6F37C3D6C37F37F3C6f3F4B2F4N3B7I37F3B7P37E3F67G3B6Q3C637Q3D6D3C6D3B6D37F37o3N4O3B7H3C7E3H7G3637E37C3B6B7F3C6P3C637R3C6D3C6E373D6B2C3C6J36I3B2W3N4P3C7D3B2B3B7K3C7C3D67B2C37F37E3D6F3B6I3B637Z3B6D3B63D67C3D6I3C6b3N4R3B7H3B7L37C3D637D3B7E37F3B6G3C63C6C3D6B7K3B6F3B6E37C361F67C3D672F3D6K37D2q37B27H3D7I372B3D637E37E37E3C6G3C63C6C3D637J3D6D3D6D37C3D63B63B7C3C6B7G3C67B2G32E1E7B37V3B6N3B7D127G37212B7G37G37E37E37E3C6K3C6323D637J3D6D3C6E3B2C3B6B7D3B7F3C7E3B2D12E32F1D3E7T361B6D3E737B632F17D372F1F37H37E37B3C672D3C6P3D6B37K3C6L3C232C3B7D3B7G3F72F12E7E12E3721C2G7K3D6B3B7E12C637G1C37H1G7G37F373C6212D3C6G36D3C6B3C6B37U3B2C32B12B3B63B7D3C7D3727B2C32F1B2C32B14F37F12E3C7J3B6C732F1C6C37D1B2B37G1E3B2G3B7E37C362C1M3C6B3D6C36C37Q3C6F3C12B3C63B7E3D72C1B2D37D13F2K7E12G3L7E32E1B3B63B6E37B2C32D1E37B12D3B7F37E32C1E36G3D6B3C6C3C63736O3C6F321B2B3C6B3C7B32C372C12L7C121H373B2C12B7[3F7D6D7C12I7B37C12D7G37G321E3C6E3D6H3D637C6N3C6H3B27F3D2B7E3712L37D1F3C21B2F3G7L3C2F7B3C27D6C37D1F363E7B12G3C27H32E3D6D3D6J3C637C6L3B2C6J3B7D37D1B2C7O3D7B1H72D1B2F3B7B3M71D2E32D13C6B37B2B1D7B3D6F32F32C12G37G3C6E3C6J3B6B37M3B2B1N3E732D12B3P7D34I37D121E72B12N37B12B3D72D12E7H3C7D6L72D1F3B7K3B2123B26N37N3C12Q3C72C12M36S34C1F37D1N7C12B7D37D1B2O3C6L37D1E3B7N3C1C2O37N3C12V3B1B7K3C6C3B2D3N7F34B1B2M371I3B23712D6C37C3B2T34C3C7P3D12P37N3212Z3L7D6H7M3G71C2S3F7B2D7D6T7F3E7C6R32B1R37E3H7k3C6a3H7B6J7L3D6S3G7D3D6Q3C2C3C6J37B37B3C7C32C3D7z3B3B2U3C6R3B2B3B6`3D6B2U3D6I37B3737M3B7N3B2B1B2i3C6R3B6z33B2C12S3C63D6E37B373C7L37O3D1M3C6D3D1Q3D6x3D1S32D12S36B3D6E37B37C3B7I3B7P32C1M3C6C31D41P3D6w31D41S3C1B2V3D6D3B6B37D3J7S3B12M3C6B31F41P36x31F41R3D2_3D637w3G41I36z3E31G4`3C6R3D67o3C6F3G41H3F62k32N31G4B3C6Z361B6Q3C637L32b3D6E31F41H3D61B6l3C6F36D31F41B361B6P3C62E3D6V3B6k323D6F31D41I3G6k361B6E3D6C31D41C3D6P36162F3B6V361B6m3B6H3D1N3C6k3D6E3D6D3D1E3B6Q3D6_3D6[32n3C6k3B6F3C6c3623C6]3B6z3P3D6E32Z3C2L3C6R36U3D6z3o3C6D32B1Z3B1K3D6P3D6C3B6O3D6z3_3B2T3B2B12Y312G3C6B3C6B3B6C3B2G3D6B361B6N3C6z3W3C6I3B2J3B6F32d361B6C36B361B2K3D6B3D6z3B3C2Y32H3D6Q32B361B6g3B63D6F3D6Q3C6D2W3C2[3C2312X32C1G3C6T3D6f361B63B6E2C3C6H3B6I32C12W3213C2L3B1C4e32D12B6B3B6R3D1B3B6K7E3J5E3G7D6C7B3B1D32I361B6G3B2C1C3C6`3C4D1C4j3C6361B6M3C632B12B7L3F7J5E7H3C6B3C7B12M3D6I3B2C3D6`3C4D1C4M32[3C63D6L361B6B3B27T3J5T37C2M3C6P3C6Q32M3C4D1C4S3D41O3D6B3D6L3D6361B6T3J5L36E3C6B72b36H31D4S3C41B21C4S3E4L3F6T3B6B3D6T3J5K3C6D361B6B7E3B6K37C6C7C6F7H3E4S3C41B21C4O32H4K361E6H3D7M3B6U3J5K3D6C3D637B3B63C6I373C6C361B6D37H3H42O3C41B21C4S3E4K3D6J37C3B7K37W3J5K3C6D3C6B3B731E6I373C6C3D6D37H3E4S3C412P3B2F3E4L3C6C32E37E37C3B6F37W3J5X37D636J37E323C6E37H3E4F3B2P3212B4l3B2C37D37C361B6E37W3J5X373B6L37E32J37a3B421B212B4N32U32K37D373F6B32B37H3G7H4B5F4B5H4G7I3C2M37P37Q32N3B421B21C4a37O3C73B73E6B3B2127G37F37Z1F37I3212K3B7P37b3C41B21C4N32O3D7P3B73D6B37B3B2127G37C32B371B4D5R41C32B37H37B1K37Q37S32N3C41B21C4^37C37P3C61B67B37F37G37F371X41F37I32E3D6B3B7Q37c3C41B21C4Q32K3B7B37D3B6I361E673B7F37G37F321N4B2H41F37I37E361B6C3D7B2L37P32Q3C41B21C4Q32L3C7E3C6F3B2F63B7H37G3732D321X41E327I37E3D6G3B12K3B7B37L32Q3C412V32M3B7D3D6F3213C6M37G3732C37B1B4B2T41E327I37F3B6H3B1M3E7K32y3B2G3C6E32B32P37G37E37B1S4B2C41F37I37O3B2R37z3H3B2B12I3B6X37G37E37B1X41F37I37P37R321z3H32B1I361B6W37G37F341X41F37I37P37R321z3I32K3C6W37G37G3M42L4F37I37P37Q3732z3O32F36X37G37G3M42L4F37I37P3B7L32C3732z332n37G37F371X414E37I37Q37P37I32z3g3B6G37F371X4B1E37I37Q37P37z3p361D62C3732D371C4B2S4B1D327I37Q3B7O37z3Y3B2E3C6E32F3D61B6C37F371T4B2B4B1E37I37R3B73B27J37z3X3B12E3D6B321C2E3F6C37F371X412E37I37G3B12I3B72B1I37z3W3B2B1F3D6B3B212G373D6B37F371H4B2N412E37I3B7F3B1K3B7B1B2F37z3Y32H3C6D32B36F373D6B37C32B371X41C32B37J37G3B2L3B72B7C2C7z3K3B2I3B12R3C63B6B373D6B37C32B371R4D5B41C32B37J37E3B62Q3B1B2G3B2z32D3B2G3B2B12L32E3F6B37G3H7Z1G7I37E3D6C32M3B1I3B2D32z3B2J3B2P36B367C6B37O3H4B5F4B5H4P37F3C6Q3C2H3B2b3I4B2R3B2K32O3C6373B7C3727B2S3J5W3C6F36S3B2D3C63B2R3B2I4D31B2E41B2B12F32e3D6D7B6B372B1T3J5T3D2C6`361B6J32F32B1B21E4B21D31G42B3B12F32Q32S3C6C3D63B712T3J5T3B23C6H36S32C3D6J32F32B1B32G41D31G42K32N32]3D6B37V3J5T32B37B6G3C6I3B6I3B2C6K32K32G41D31G41x3D6B3B7U3J5V37I3D6H3D6e31G41D31H4z3D3B67F3B6L3J5U37G36C3C6H3D6E3B6K32Q3H41D31H4^3D6I3B2P361B6B7C3D6C3C2E3J5F37M37G3C6I3B2B3D6D361B6]3H41D3B14B24B21U373B7D3D6J3C2H3C6C3D63D7D6B3C2B3D7J5D73212J3B7H3D6F3C2K3D6]31B24B24B1D3I4T3B7637D3D6D3C4D3B2G3D6D3C6D37D6B37B1B7D3J5C3C712G3C7J3C6G3B2D3C4F3B6E37W3I4O3E2C32I37C67B3B63B6D31C41M3C632D3D6E3C7B37F3J5D3B7B2D3C7J32Q31C41K3E7I32C3E2Z3E2L373C67361B6E31E41M36C32C3D6E3C6B7W32C3B7L32Q31E41I37D37M3E2l373C673D6D3I4T3D6E3C6Y373B7`3I4H37D37z3D3F7B3C6D3I4U3B6F3C6Y3B7b3I4H3B7C6z3T3I4_36z3D3I4I3D6e3B6i312D41G36N32q32V31D421K3C6d361B6i31C41G3C6z3U3C6E31C41E3B6C7C36b36B3D6_32J3C4H3C6z3U3C6F3C4E3616B372e36C3C6_32V3B6B3B21z3I31B2D3C6N3C637B2c37367b323C1C32T3B2B12z3E32B1B2D3C6M323B62B12b37C37S3B6M32B12S32G3B2z3E3B2J3B6M3732B1N3C7B6F7D6F7C3G7B2J361B6M3B2T3B2z3U3B23D6L3C7C2H3E7B361B6E3D6H37G32B13B7C3G6c3C2X321Z3B2W3C23D6P3B2F3B7G3D6E36126F3737F3B2C13D7F6F7y3B12X32B12[3B6X37G3E6E32D1E37B37G32C1E3C6C32D3B7q3B5D3212Z3B2E3B5o37G32D6F37D1C3B67B37H3212E376E72D37q3B5b3B2E3B5o37F323C6F363B212B3C67B37O37F3732C37l32D3B5i3B5D32X3C6N37E32J3D6E3C67B37M3B7G3C72B37[3B2I32I3B5F32Z32F3B5I32I3B2H3D6M37D32C3F7B3D6H37B37L37L3C7]3D2Q3B5i3B5Q3D2H3C6N37E3C7E3C7C6I37367K37D3F7_3B5W3B5i3B5W3B5E3B6N37D37D3C7C3B7K37B67J37C3B7E3C7]3B5O32G3B5i3B5W3B5U3E7C3B7B3C7B3B7K3E6F3B7C37I3B7T32F3B5O3C2E3B5i3B5E3C2O3B5F32U37F3C73C7B32F3E6F7D37K3B7S32F3B5W3B5i3B5W3B5F32T37I3B7B3B7J3C6J37C2I3B7Y3B5J3T5B3F5N3F5B3T5J3B5Z37I3B27C3I7C37J37371C2H37Y3B5J3T5B3F5N3F5B3T5J3B5Y37H3C21B7J37C37J37D3D2F37H32E32J3B5J3B5z3I3B5J3B5J32E32H37F3D2C37J37B367J37F3D237B37H32P3B5J3B5z3I3B5J3B5P32H37B373D2E37J37C67J3B7G3C21B37H32P3B5]32a32]3B5P32H3C71C2G37J37C67K37I3C27I32C3B6B3O5B3F5z3I3F5B3O5G32I37C2H37K37B63C6I3B7J327L3C6B3O5B3F5D32y32D3F5B3O5Q372J37K37C3D6I3B7I372H32C3C6u34C2D4C24z332H32B7H37L37C3D6J3B7F3B7O36v3L4z3C3C6F3B7F37M37C37B6L3G7V3D2n31J41S3E72C7Q3D2J32C6G3G7N3B7B37X3B2P3E2n312H421R37H37Q3E2J3C6[3C6B37X3212O32I32V32P31J41P32B7H37a3C6B3232U3D6B373B6Q32D3B1z3H31J41R37H37^3B6D3B2B12V3C6B3761B6G3C6I312B12z3G3L4Q37I37^3C6E3B12W367B37D6F361B6I3C62z3H314B2G41Q37I37]3C6b37B373C6F3D6I3B6z3J3L4Q37I37]3C6Y3B6F37B37K3C636N3B6e32G3C2g3C23B7G37^3C6E3B6Q3D63B637C37K3F6M3C6Q3B6F3C6F3B23C6C3D2e3D2B3C7B3B2B7_36E3C6F3C6H3E61B67C37K3F6M3C6P3D6E3C6F3B2D6t3C7B2P3B6C3B6P3B6F3C6H3C63D67B37B3J7F6N7B6B7N3D6E7C6I7C6H7C6C7g3C62E3C6G3C6C7C6W7C6D7I3C67B3C7H3C6R36163O7C67R36I3D63]7C67G3D6D3D6C3D7C6C3B6X3D6B3F7C67Q3C6R3C6q3C6^3D6H3D6E3C6H36`361B6F3D6G3',
   neon: '192x128:z1z1z1z1z1z1z1z1z1z1z1z1z1[1Q31V3i4a3i4V31R3C2M31D32H32H3i4a3i4H32H32D31M3C2B32J3B1C31D32Q3G42a4M3B2B3B2M3a42G4Q32D31C3B1J32M3B1C34Q3B2C1G42a4C1B2V3B2C1a42G4C1B2Q34C3B1^34J3B2E3B2C1i4C1B2V3B2C1i4C1B2E3B2J34X3B2H34I3B2K3i4I3C2H3C2I3i4K3B2I34H3B2N3B2H31p3C2y3C2p31H3B2X31p3C2y3C2p31c31z3z3k31R32O31z3z3k31O32R31z3z3k31c31z3z3k31c31z3z3k31Q3B2I32E31H32M32D32O32z3K32O32D32M32H31E32I3D2I32E34H32R32O32E3B1Y3D1Y3B1E32O32R32H34E32I3B2K32E34H32R32U3B1H3B2c3B2H3B1U32R32H34E32]34e3C2z3U3C2e34c34Q3B1u3C2H3C2u3B1Q34T32M31z3z3k31M32F32M31C3B2z3z3a3B2C31M32F31M31z3z3k31M31F31M31z3R3B2B3B2z3R31M31F31M31v3C2D34B1G4P3G4B14D3C2v31M31C3J4C1D41F32C3i4J3J4P3J4J3i4C32F31D4C1[41F32C3U42R4J3J4P3J4J3R42U4C32F31c41F32C3i4J3J4C31H31C3J4J3i4C32F31c41J3F4B1B4B1C4B1W4D1D2B3J4C31H31C3J4B3D2D1W4B1C4B1B4B1F4J31c41J3F4B1B4B1C4B1W4D1D2B3D4B1D4C31H31C3D4B1D4B3D2D1W4B1C4B1B4B1F4J31Q41Q4J3F4B1B4B1C4B1W4D1D2B3D4B1D4P3D4B1D4B3D2D1W4B1C4B1B4B1F4J3Q4B1D42L4J3F4B1B4B1C4B1F42P4D1D2B3D4B1X4B1D4B3D2D1P42F4B1C4B1B4B1F4J3L42D41R4J3F4B1B4B1C4B1F42L42C4J3D4B1X4B1D4J3C42L42F4B1C4B1B4B1F4J3R41P41J3e42C4F32C3D4B1X4B1D4C32F3C42e4J31P4B1P41D3B1D3^4B1I4F32C3D4B1D4P3D4B1D4C32F3I4B1^4D3B1D31P41Q41J3^4B1W4B1D4P3D4B1W4B1^4J31^42D41J3e42W4F3D2F3W42e4J31D42^41J3B4B1B4B1B4B1C4B1F42L42W4F3D2F3W42L42F4B1C4B1B4B1B4B1B4J31Q4N3C41B4H3B4B1B4B1B4B1C4B1W4J3J4P3J4J3W4B1C4B1B4B1B4B1B4H3B41C4]3C41B4B3B2D1B4B1B4B1B4B1C4B1W4J3J4P3J4J3W4B1C4B1B4B1B4B1B4D1B2B3B41C4O32L3C41B4B3B2D1B4B1B4B1B4B1C4B1W4N3C4E3B2H3B2E3C4N3W4B1C4B1B4B1B4B1B4D1B2B3B41C4L32B32L3C41B4B3B2D1B4B1B4B1B4B1C4B1W4D3C2G3C4V3C4G3C2D3W4B1C4B1B4B1B4B1B4D1B2B3B41C4L32O3C41B4B3B2D1i4N3C4V3C4N3i4D1B2B3B41C4X3B2C1B41B4H3g424N3C4V3C4N342g4H3B41B4C1B2T3B2C1B41B4H3i4J31K41J41K41J3i4H3B41B4C1B2X3F4Z3D4]3e4]3D4Z3F4[31F4Z3D4]3e4]3D4Z3F41Z31F4I3B2C14K3D4S3C4C1B23e43B2C1C4S3D4K34C1B2I3F41Z31C41z4z4k41C41R3B2G3C41o4C1P41X41P4C1o41C4G3B2S3C41z4I43B4B1C2C3B4C3C2B1B43z4I41C4]3C41z4I43B4B1C2C3B4C3C2B1B43z4I41C4]3C41z4I4K3B4K3z4I41C4]3C41B4Z3D4]3F4K3B4K3F4]3D4Z3B41C4]3C41B4Z3D4B3B2I3B1M3F4D3C4C2D4C2C4D3F4M3B1I3B2B3D4Z3B41C4Z323C41B4G3C2I3B1E3D4M3B1M3F4D341L414D3F4M3B1M3D4E3B1I3C2G3B41C432X323C41B4S3B1E3D4M3B1M31E4D3P4D3E41M3B1M3D4E3B1S3B41C432X32D3B1[3D4]3F4B3B2C4J3C4B2B3F4]3D4[3B1D32o32K3D4G32K3C2F3F4D3C4J3C4D3F4F3C2K32G3D4K32z31J32K3D4G32T3F4D3C4J3C4D3F4T32G3D4K32J31o31J32K34B14G32T3F4D3C4J3C4D3F4T32G34B14K32J31o31V34B14]3M4D3B2D3M4]34B14V31o31V34B14]3M4D3B2D3M4]34B14V31o31J32K34B14G32T3F4D3C4J3C4D3F4T32G34B14K32J31o31J32K3D4G32T3F4D3C4J3C4D3F4T32G3D4K32J31z32K3D4G32K3C2F3F4D3C4J3C4D3F4F3C2K32G3D4K32o32D3B1[3D4]3F4B3B2C4J3C4B2B3F4]3D4[3B1D32X323C41B4S3B1E3D4M3B1M31E4D3P4D3E41M3B1M3D4E3B1S3B41C432X323C41B4G3C2I3B1E3D4M3B1M3F4D341L414D3F4M3B1M3D4E3B1I3C2G3B41C432Z3C41B4Z3D4B3B2I3B1M3F4D3C4C2D4C2C4D3F4M3B1I3B2B3D4Z3B41C4]3C41B4Z3D4]3F4K3B4K3F4]3D4Z3B41C4]3C41z4I4K3B4K3z4I41C4]3C41z4I43B4B1C2C3B4C3C2B1B43z4I41C4]3C41z4I43B4B1C2C3B4C3C2B1B43z4I41C4S3B2G3C41o4C1P41X41P4C1o41C4G3B2R31C41z4z4k41C41Z31F4I3B2C14K3D4S3C4C1B23e43B2C1C4S3D4K34C1B2I3F41Z31F4Z3D4]3e4]3D4Z3F41[3F4Z3D4]3e4]3D4Z3F4X3B2C1B41B4H3i4J31K41J41K41J3i4H3B41B4C1B2T3B2C1B41B4H3g424N3C4V3C4N342g4H3B41B4C1B2X3C41B4B3B2D1i4N3C4V3C4N3i4D1B2B3B41C4O32L3C41B4B3B2D1B4B1B4B1B4B1C4B1W4D3C2G3C4V3C4G3C2D3W4B1C4B1B4B1B4B1B4D1B2B3B41C4L32B32L3C41B4B3B2D1B4B1B4B1B4B1C4B1W4N3C4E3B2H3B2E3C4N3W4B1C4B1B4B1B4B1B4D1B2B3B41C4L32O3C41B4B3B2D1B4B1B4B1B4B1C4B1W4J3J4P3J4J3W4B1C4B1B4B1B4B1B4D1B2B3B41C4]3C41B4H3B4B1B4B1B4B1C4B1W4J3J4P3J4J3W4B1C4B1B4B1B4B1B4H3B41C4N3Q41J3B4B1B4B1B4B1C4B1F42L42W4F3D2F3W42L42F4B1C4B1B4B1B4B1B4J31^42D41J3e42W4F3D2F3W42e4J31D42^41J3^4B1W4B1D4P3D4B1W4B1^4J31Q41P41D3B1D3^4B1I4F32C3D4B1D4P3D4B1D4C32F3I4B1^4D3B1D31P4B1P41J3e42C4F32C3D4B1X4B1D4C32F3C42e4J31P41R4J3F4B1B4B1C4B1F42L42C4J3D4B1X4B1D4J3C42L42F4B1C4B1B4B1F4J3R41D42L4J3F4B1B4B1C4B1F42P4D1D2B3D4B1X4B1D4B3D2D1P42F4B1C4B1B4B1F4J3L42D4B1Q4J3F4B1B4B1C4B1W4D1D2B3D4B1D4P3D4B1D4B3D2D1W4B1C4B1B4B1F4J3Q41Q41J3F4B1B4B1C4B1W4D1D2B3D4B1D4C31H31C3D4B1D4B3D2D1W4B1C4B1B4B1F4J31c41J3F4B1B4B1C4B1W4D1D2B3J4C31H31C3J4B3D2D1W4B1C4B1B4B1F4J31c41F32C3i4J3J4C31H31C3J4J3i4C32F31c41F32C3U42R4J3J4P3J4J3R42U4C32F31[4C1D41F32C3i4J3J4P3J4J3i4C32F31D4C1J4C31M31v3C2D34B1G4P3G4B14D3C2v31M31F31M31z3R3B2B3B2z3R31M31F31M31z3z3k31M31F32M31C3B2z3z3a3B2C31M32F32M31z3z3k31M32T34Q3B1u3C2H3C2u3B1Q34c34e3C2z3U3C2e34]32E34H32R32U3B1H3B2c3B2H3B1U32R32H34E32K3B2I32E34H32R32O32E3B1Y3D1Y3B1E32O32R32H34E32I3D2I32E31H32M32D32O32z3K32O32D32M32H31E32I3B2Q31z3z3k31c31z3z3k31c31z3z3k31R32O31z3z3k31O32R31z3z3k31c31p3C2y3C2p31X3B2H31p3C2y3C2p31H3B2N3B2H34I3B2K3i4I3C2H3C2I3i4K3B2I34H3B2X34J3B2E3B2C1i4C1B2V3B2C1i4C1B2E3B2J34^3B1C34Q3B2C1G42a4C1B2V3B2C1a42G4C1B2Q34C3B1M32J3B1C31D32Q3G42a4M3B2B3B2M3a42G4Q32D31C3B1J32B3C2M31D32H32H3i4a3i4H32H32D31M3C2R31V3i4a3i4V31Q3z1z1z1z1z1z1z1z1z1z1z1z1z1[1',
 };
 
@@ -36297,12 +36505,13 @@ const CONTROLS = [
   ['Ctrl or C', 'Crouch'],
   ['Space', 'Jump'],
   ['R', 'Reload'],
-  ['1 2 3', 'Primary gun, pistol, knife'],
+  ['1 2 3', 'Long gun (1 again: your second one), pistol, knife'],
+  ['E', 'Inventory: change guns and armor while the match is paused'],
   ['G', 'Grenade in hand; hold left click to wind up the throw'],
   ['4 5 6', 'Trauma pack, adrenaline, nano-regen'],
   ['7 8 9 or F', 'Killstreaks: UAV, stim, airstrike'],
   ['Wheel or Q', 'Next weapon, last weapon'],
-  ['B', 'Armory, while buying and at your buy zone'],
+  ['B', 'Armory: guns, ammunition, armor and stims, while buying and at your buy zone'],
   ['T', 'Open the whole map on the radar, and close it'],
   ['X', 'Take armor off or put it on'],
   ['Tab', 'Scoreboard'],
@@ -36311,7 +36520,7 @@ const CONTROLS = [
 
 /** Keyboard, mouse and touch, turned into one command per simulation tick. */
 class Input {
-  /** `on` holds callbacks: shop, rebuy, radar, scoreboard, pause, unlocked, digit, armor, watch. */
+  /** `on` holds callbacks: shop, bag, rebuy, radar, scoreboard, pause, unlocked, digit, armor, watch. */
   constructor(canvas, on) {
     this.canvas = canvas;
     this.on = on;
@@ -36464,8 +36673,8 @@ class Input {
       }
       return;
     }
-    if (code === 'KeyB') {
-      if (!e.repeat) this.on.shop();
+    if (code === 'KeyB' || code === 'KeyE') {
+      if (!e.repeat) this.on[code === 'KeyB' ? 'shop' : 'bag']();
       return;
     }
     if (this.menu) {
@@ -36616,6 +36825,7 @@ class TouchControls {
     ['nade', 'Frag'],
     ['swap', 'Swap'],
     ['shop', 'Shop'],
+    ['bag', 'Bag'],
     ['pause', 'Pause'],
     ['next', 'Next'], // these two are only there while watching a teammate
     ['skip', 'Skip'],
@@ -36665,8 +36875,8 @@ class TouchControls {
 
   /** A finger landed on a button. */
   press(id, e) {
-    if (id === 'shop') {
-      this.on.shop();
+    if (id === 'shop' || id === 'bag') {
+      this.on[id]();
       return;
     }
     if (id === 'pause') {
@@ -36831,7 +37041,6 @@ class SoldierView {
     this.pose = new Pose();
     this.s = animState();
     this.ragdoll = null;
-    this.gun = null;
     this.stagger = c.id;
     this.tr = new Trace();
     this.eye = new THREE.Vector3();
@@ -36887,60 +37096,18 @@ class SoldierView {
       info.zone,
       this.world,
     );
-    // The weapon leaves the hands and falls on its own.
-    if (WEAPONS[c.weapon.id].kind !== 'grenade')
-      this.gun = {
-        p: c.pose.gunP.clone(),
-        q: c.pose.gunQ.clone(),
-        v: c.vel.clone().add(new THREE.Vector3(d.x * 1.2 + vrand(-0.6, 0.6), 1.2, d.z * 1.2 + vrand(-0.6, 0.6))),
-        w: new THREE.Vector3(vrand(-4, 4), vrand(-4, 4), vrand(-4, 4)),
-        rest: false,
-      };
   }
   /** Back on their feet after a respawn. */
   revive() {
     this.ragdoll = null;
-    this.gun = null;
     this.s.phase = 0;
     this.rig.probe.value.copy(this.rig.probeTarget);
     this.fresh = true;
   }
 
-  /** Fixed-step part: corpses and dropped guns. */
+  /** Fixed-step part: the fallen. Their weapon is gone with them; nothing is ever dropped. */
   tick() {
     if (this.ragdoll) this.ragdoll.step();
-    const g = this.gun;
-    if (!g || g.rest) return;
-    g.v.y -= GRAVITY * TICK;
-    const t = this.world.trace(
-      g.p.x,
-      g.p.y,
-      g.p.z,
-      g.p.x + g.v.x * TICK,
-      g.p.y + g.v.y * TICK,
-      g.p.z + g.v.z * TICK,
-      0.05,
-      0.035,
-      B_MOVE,
-      this.tr,
-    );
-    g.p.set(t.x, t.y, t.z);
-    if (t.f < 1) {
-      const n = g.v.x * t.nx + g.v.y * t.ny + g.v.z * t.nz;
-      g.v.addScaledVector(_v1.set(t.nx, t.ny, t.nz), -1.25 * n).multiplyScalar(0.6);
-      g.w.multiplyScalar(0.5);
-      if (t.ny > 0.7) {
-        if (!g.clack) {
-          g.clack = true;
-          bus.emit('gunDrop', { x: g.p.x, y: g.p.y, z: g.p.z });
-        } // settle on its side
-        const side = _v2.set(1, 0, 0).applyQuaternion(g.q);
-        g.q.premultiply(_q1.setFromUnitVectors(side, _v3.set(0, side.y < 0 ? -1 : 1, 0)).slerp(_ident, 0.75));
-        if (g.v.lengthSq() < 0.02 && Math.abs(side.y) > 0.97) g.rest = true;
-      }
-    }
-    const w = g.w.length() * TICK;
-    if (w > 1e-4) g.q.premultiply(_q1.setFromAxisAngle(_v1.copy(g.w).normalize(), w));
   }
 
   /** Lay out the body for this frame. `mode`: 'full', 'shadow' (own body) or 'hidden'. */
@@ -36989,12 +37156,6 @@ class SoldierView {
       rig.equip(a.id, Armor.worn(c.armor) ? c.armor.suit : 0); // the fallen keep what they wore
     else if (!rig.gunId) rig.equip(a.id, rig.suit);
     rig.apply(P, showGun && !(a.id === 'frag' && c.weapon.launched));
-    // A dropped weapon falls on its own.
-    if (this.gun) {
-      rig.gun.visible = true;
-      rig.gun.matrix.compose(this.gun.p, this.gun.q, _one);
-      rig.gun.matrixWorldNeedsUpdate = true;
-    }
     // Light at the chest, refreshed every seventh frame and blended in between.
     if ((view.frame + this.stagger) % 7 === 0 || this.unlit === undefined) {
       const p = P.p[BONE.chest];
@@ -38107,7 +38268,6 @@ class SoundCues {
           reverb: 0.15,
         });
     });
-    on('gunDrop', e => audio.play('knifeWall', { at: e, gain: 0.35, rate: 0.6, ref: 2 }));
 
     /* bodies */
     on('step', e => {
@@ -38115,8 +38275,7 @@ class SoundCues {
       if (mine(e.c)) {
         // One's own steps stay in the background, or they would cover everybody else's.
         audio.play(e.gait === 'walk' ? s : `${s}.${e.gait}`, { gain: 0.2 * e.loud, reverb: 0.1 });
-        if (e.c.armor.suit >= 4 && !e.c.armor.stowed && e.gait !== 'crouch')
-          audio.play('gear', { gain: 0.07 * e.loud, reverb: 0 });
+        if (Armor.clanks(e.c.armor) && e.gait !== 'crouch') audio.play('gear', { gain: 0.07 * e.loud, reverb: 0 });
         return;
       }
       const foe = me.isEnemy(e.c);
@@ -38124,7 +38283,7 @@ class SoundCues {
         loud: e.loud,
         range: e.range,
         gain: foe ? 0.55 : 0.26,
-        heavy: e.c.armor.suit >= 4 && !e.c.armor.stowed,
+        heavy: Armor.clanks(e.c.armor),
         priority: foe ? 1 : 0,
       });
     });
@@ -38391,6 +38550,176 @@ class SoundCues {
       this.wasAds = ads;
       audio.play('aim', { gain: 0.28, reverb: 0 });
     }
+  }
+}
+
+
+/* ============================================================================
+ * §30a  INVENTORY
+ * ----------------------------------------------------------------------------
+ * What E opens: every gun and every suit the player owns, what of it is in use,
+ * and how much is left of it. The match stands still meanwhile, so the loadout
+ * can be changed at any time, in the middle of a fight as well as when down.
+ * ========================================================================== */
+
+/** The sheet over the frozen match. The rules behind every click are those of WeaponController and Shop. */
+class InventorySheet {
+  constructor(game) {
+    this.game = game;
+    this.root = $('bag');
+  }
+
+  /** Where a gun is right now, in words. */
+  static place(w, id) {
+    if (w.id === id) return 'In hands';
+    return { 1: 'Key 1', 2: 'Key 2', 5: 'Key 1, twice' }[w.slotOf(id)] || 'In the bag';
+  }
+  /** What a suit is doing right now, in words. */
+  static wear(a, suit) {
+    if (Armor.left(a, suit) <= 0) return 'Broken';
+    if (a.suit !== suit) return 'In the bag';
+    return a.stowed ? 'Taken off' : 'Worn';
+  }
+
+  /** Card of a gun: picture, ammunition, and where it is. A click takes it into the hands. */
+  gun(id) {
+    const w = this.game.player.weapon,
+      def = WEAPONS[id],
+      { mag, reserve } = w.ammo[id] || { mag: 0, reserve: 0 },
+      held = w.id === id;
+    return el(
+      'button',
+      {
+        class: `good own${held ? ' on' : ''}`,
+        type: 'button',
+        'data-item': id,
+        'aria-pressed': String(held),
+        onclick: () => this.change(id, () => w.hold(id)),
+      },
+      el('b', {}, def.name),
+      el('span', { class: 'state' }, InventorySheet.place(w, id)),
+      Pictures.img(id, true),
+      el('span', { class: 'fact num' }, `${mag} loaded, ${reserve} in reserve`),
+    );
+  }
+
+  /** Card of a suit with its durability. A click puts it on; clicking the one that is on takes it off. */
+  suit(n) {
+    const { player: me } = this.game,
+      a = me.armor,
+      left = Armor.left(a, n),
+      full = Armor.full(a, n),
+      on = a.suit === n && !a.stowed && left > 0;
+    return el(
+      'button',
+      {
+        class: `good own suit${on ? ' on' : ''}${left <= 0 ? ' broken' : ''}`,
+        type: 'button',
+        disabled: left <= 0,
+        'data-item': `suit:${n}`,
+        'aria-pressed': String(on),
+        onclick: () => this.change(`suit:${n}`, () => Shop.wear(me, n)),
+      },
+      el('img', { src: Pictures.suits[me.team][n], alt: '' }),
+      el('b', {}, ARMOR_SUITS[n].name),
+      el('span', { class: 'state' }, InventorySheet.wear(a, n)),
+      el(
+        'span',
+        { class: 'fact' },
+        left > 0
+          ? `${percent(Armor.resist(a, n))} less damage, ${ARMOR_SUITS[n].slow ? `−${percent(ARMOR_SUITS[n].slow)}` : 'full'} speed`
+          : 'Mended when you return, or repaired in the armory',
+      ),
+      el('span', { class: 'bar' }, el('i', { style: `width:${(left / full) * 100}%` })),
+      el('span', { class: 'fact num' }, `${Math.ceil(left)} of ${Math.round(full)} durability`),
+    );
+  }
+
+  /** Grenades, stims and the knife: carried, but nothing to choose. */
+  pockets() {
+    const { weapon: w, kit } = this.game.player,
+      row = (key, name, n) =>
+        el('li', { class: n ? '' : 'none' }, el('kbd', {}, key), name, el('b', { class: 'num' }, n));
+    return el(
+      'ul',
+      { class: 'pockets' },
+      row('3', WEAPONS[w.knife].short, 1),
+      row('G', WEAPONS.frag.short, w.frags),
+      ...CONSUMABLE_IDS.map(id => row(CONSUMABLES[id].key, CONSUMABLES[id].short, kit[id])),
+    );
+  }
+
+  /** Do something with an item, then show the new state with the focus still on it. */
+  change(item, act) {
+    if (!act()) audio.play('deny', { gain: 0.45, bus: 'ui', reverb: 0 });
+    this.show();
+    this.root.querySelector(`[data-item="${item}"]`)?.focus({ preventScroll: true });
+  }
+
+  /** Draw the whole sheet from what the player owns now. */
+  show() {
+    const { game } = this,
+      { player: me, match: m } = game,
+      w = me.weapon,
+      // What can be drawn comes first, in the order of its keys, then the rest in the order it was bought.
+      order = id => [1, 5, 2].indexOf(w.slotOf(id)) + 1 || 9,
+      guns = [...w.owned].sort((a, b) => order(a) - order(b)),
+      suits = [...me.armor.owned.keys()].sort((a, b) => b - a),
+      top = this.root.scrollTop;
+    this.root.replaceChildren(
+      el(
+        'div',
+        { class: 'sheet', tabindex: '-1' },
+        el(
+          'div',
+          { class: 'head' },
+          el('h2', {}, 'Inventory'),
+          el('p', {}, 'The match is paused. Whatever is in here stays yours.'),
+          el(
+            'button',
+            { class: 'btn go', type: 'button', onclick: () => game.toggleBag() },
+            'Back ',
+            el('kbd', {}, 'E'),
+          ),
+        ),
+        el(
+          'div',
+          { class: 'cols' },
+          el(
+            'div',
+            {},
+            el('h3', {}, m.rules.guns ? 'Guns' : 'Your gun comes from the ladder'),
+            el('div', { class: 'owned-guns' }, ...guns.map(id => this.gun(id))),
+          ),
+          el(
+            'div',
+            {},
+            el('h3', {}, 'Armor'),
+            suits.length
+              ? el('div', { class: 'owned-suits' }, ...suits.map(n => this.suit(n)))
+              : el(
+                  'p',
+                  { class: 'empty' },
+                  m.armorOn ? 'No suit yet. The armory sells six of them.' : 'Armor is off in this match.',
+                ),
+            el('h3', {}, 'Pockets'),
+            this.pockets(),
+          ),
+        ),
+        el(
+          'div',
+          { class: 'extras' },
+          el(
+            'button',
+            { class: 'btn', type: 'button', disabled: !m.canBuy(me), onclick: () => game.toggleShop() },
+            'Armory ',
+            el('kbd', {}, 'B'),
+          ),
+          el('p', {}, 'Click a gun to take it into your hands. Click a suit to put it on, and again to take it off.'),
+        ),
+      ),
+    );
+    this.root.scrollTop = top;
   }
 }
 
@@ -38988,56 +39317,114 @@ class Menus {
   }
   /** Click handler that buys one thing. */
   buyer(item) {
-    return () => {
-      Shop.buy(this.game.match, this.game.player, item);
-      this.refreshShop();
-    };
+    return () => this.buy(item);
+  }
+  /** Buy something, or say why not. */
+  buy(item) {
+    Shop.buy(this.game.match, this.game.player, item);
+    this.refreshShop();
+  }
+  /**
+   * What a card or its number key does with a gun or a suit: buy it, and once it is owned, use it. For a gun, `more`
+   * buys a pack of ammunition instead of drawing it.
+   */
+  pick(item, more = false) {
+    const me = this.game.player,
+      suit = item.startsWith('suit:') ? +item.slice(5) : 0;
+    if (suit ? !me.armor.owned.has(suit) : !me.weapon.owns(item)) return this.buy(item);
+    if (suit) Shop.wear(me, suit);
+    else if (more) return this.buy(`ammo:${item}`);
+    else me.weapon.hold(item);
+    this.refreshShop();
   }
 
-  /** Card of a gun or of the grenade: picture, damage per zone and four bars. */
-  gunCard(id, i) {
-    const w = WEAPONS[id],
-      bar = (label, v) => el('span', {}, label, el('i', { style: `--v:${Math.round(clamp01(v) * 100)}%` })),
-      n = w.pellets || 1,
-      facts = w.lethal
-        ? 'One hit kills, wherever it lands'
-        : w.isGun
-          ? `Head ${w.damage.head}, body ${w.damage.body}, limbs ${w.damage.limb}${n > 1 ? `, x${n} pellets` : ''}`
-          : `Deadly up close, ${w.radius} m radius, ${w.fuse} s fuse. `,
-      bars = w.isGun
-        ? [
-            bar('Rate', w.rpm / 750),
-            bar('Accuracy', 1 / (1 + w.spread.ads * 5)),
-            bar('Recoil', w.pattern.slice(0, 8).reduce((sum, kick) => sum + kick[1], 0) / 3),
-            bar('Mobility', (w.move - 0.8) / 0.2),
-          ]
-        : [];
+  /** Card of the grenade: a single button. */
+  fragCard(id, i) {
+    const w = WEAPONS[id];
     return this.stock(
       el(
         'button',
-        { class: `good gun${id === 'frag' ? ' frag' : ''}`, type: 'button', onclick: this.buyer(id) },
+        { class: 'good gun frag', type: 'button', onclick: this.buyer(id) },
         el('b', {}, el('kbd', {}, String(i + 1)), w.name),
         el('span', { class: 'cost num' }),
         Pictures.img(id, true),
-        el('span', { class: 'fact' }, facts, w.isGun ? null : el('span', { class: 'have num' })),
-        bars.length ? el('span', { class: 'stats' }, ...bars) : null,
+        el(
+          'span',
+          { class: 'fact' },
+          `Deadly up close, ${w.radius} m radius, ${w.fuse} s fuse. `,
+          el('span', { class: 'have num' }),
+        ),
       ),
       id,
     );
   }
 
+  /**
+   * Card of a gun. Its face shows the picture, the damage per zone and four bars, with the price on a tag. Once the gun
+   * is owned the tag says so, and two buttons take the place of the bars: another pack of ammunition, and equip.
+   */
+  gunCard(id, i) {
+    const w = WEAPONS[id],
+      hit = zone => Math.round(w.damage[zone] * this.game.player.edge.damage),
+      bar = (label, v) => el('span', {}, label, el('i', { style: `--v:${Math.round(clamp01(v) * 100)}%` })),
+      n = w.pellets || 1,
+      card = {
+        id,
+        cost: el('span', { class: 'cost num' }),
+        have: el('span', { class: 'have num' }),
+        pack: el(
+          'button',
+          { class: 'btn pack', type: 'button', onclick: this.buyer(`ammo:${id}`) },
+          `+${w.pack[0]} rounds`,
+          el('span', { class: 'cost num' }, money(w.pack[1])),
+        ),
+        take: el('button', { class: 'btn', type: 'button', onclick: () => this.pick(id) }),
+      };
+    card.face = el(
+      'button',
+      { class: 'face', type: 'button', title: w.note, onclick: () => this.pick(id) },
+      el('b', {}, el('kbd', {}, String(i + 1)), w.name),
+      card.cost,
+      Pictures.img(id, true),
+      el(
+        'span',
+        { class: 'fact' },
+        w.lethal
+          ? 'One hit kills, wherever it lands'
+          : `Head ${hit('head')}, body ${hit('body')}, limbs ${hit('limb')}${n > 1 ? `, x${n}` : ''}`,
+      ),
+      card.have,
+      el(
+        'span',
+        { class: 'stats' },
+        bar('Rate', w.rpm / 750),
+        bar('Accuracy', 1 / (1 + w.spread.ads * 5)),
+        bar('Recoil', w.pattern.slice(0, 8).reduce((sum, kick) => sum + kick[1], 0) / 3),
+        bar('Mobility', (w.move - 0.8) / 0.2),
+      ),
+    );
+    card.node = el('div', { class: 'good gun' }, card.face, el('div', { class: 'acts' }, card.pack, card.take));
+    this.gunCards.push(card);
+    return card.node;
+  }
+
   /** Card of a named suit, with a picture of a soldier of the player's team wearing it. */
-  suitCard(suit, team) {
+  suitCard(suit, me) {
     const a = ARMOR_SUITS[suit];
     return this.stock(
       el(
         'button',
-        { class: 'good suit', type: 'button', onclick: this.buyer(`suit:${suit}`), 'data-suit': suit },
-        el('img', { src: Pictures.suits[team][suit], alt: '' }),
+        { class: 'good suit', type: 'button', onclick: () => this.pick(`suit:${suit}`), 'data-suit': suit },
+        el('img', { src: Pictures.suits[me.team][suit], alt: '' }),
         el('b', {}, a.name),
-        el('span', { class: 'fact' }, `${percent(a.resist)} less damage`),
-        el('span', { class: 'fact' }, `${a.durability} durability, ${a.slow ? `−${percent(a.slow)}` : 'full'} speed`),
+        el('span', { class: 'fact' }, `${percent(Armor.resist(me.armor, suit))} less damage`),
+        el(
+          'span',
+          { class: 'fact' },
+          `${Math.round(Armor.full(me.armor, suit))} durability, ${a.slow ? `−${percent(a.slow)}` : 'full'} speed`,
+        ),
         el('span', { class: 'cost num' }),
+        el('span', { class: 'have' }),
         el('kbd', {}, `Shift ${suit}`),
       ),
       `suit:${suit}`,
@@ -39075,6 +39462,7 @@ class Menus {
           item,
         );
     this.shopItems = [];
+    this.gunCards = [];
     this.coins = el('span', { class: 'money num' });
     this.shopClock = el('p', { id: 'shopClock', class: 'num' });
     this.shopNote = el('p', { id: 'shopNote' });
@@ -39105,6 +39493,12 @@ class Menus {
           this.shopClock,
           el(
             'button',
+            { class: 'btn', type: 'button', onclick: () => this.game.toggleBag() },
+            'Inventory ',
+            el('kbd', {}, 'E'),
+          ),
+          el(
+            'button',
             { class: 'btn', type: 'button', onclick: () => this.game.closeShop() },
             'Close ',
             el('kbd', {}, 'B'),
@@ -39117,26 +39511,22 @@ class Menus {
             'div',
             {},
             el('h3', {}, m.rules.guns ? 'Weapons' : 'Weapons come from the ladder'),
-            el('div', { id: 'guns' }, ...Shop.weapons.map((id, i) => this.gunCard(id, i))),
+            el(
+              'div',
+              { id: 'guns' },
+              ...Shop.weapons.map((id, i) => (WEAPONS[id].isGun ? this.gunCard(id, i) : this.fragCard(id, i))),
+            ),
           ),
           el(
             'div',
             {},
             el('h3', {}, m.armorOn ? 'Full-body armor' : 'Armor is off in this match'),
-            el('div', { id: 'suits' }, ...ARMOR_SUITS.slice(1).map((_, i) => this.suitCard(i + 1, me.team))),
+            el('div', { id: 'suits' }, ...ARMOR_SUITS.slice(1).map((_, i) => this.suitCard(i + 1, me))),
             el('h3', {}, 'Stims'),
             el('div', { id: 'stimCards' }, ...CONSUMABLE_IDS.map((id, i) => this.stimCard(id, i))),
           ),
         ),
-        el(
-          'div',
-          { class: 'extras' },
-          this.again,
-          service('repair', 'Repair suit'),
-          service('ammo', 'Refill ammunition'),
-          this.wear,
-          this.shopNote,
-        ),
+        el('div', { class: 'extras' }, this.again, service('repair', 'Repair armor'), this.wear, this.shopNote),
       ),
     );
     this.refreshShop();
@@ -39146,26 +39536,46 @@ class Menus {
   refreshShop() {
     const { match: m, player: me } = this.game;
     if (!m || !this.shopItems) return;
-    const a = me.armor;
+    const a = me.armor,
+      w = me.weapon;
     setText(this.coins, money(me.coins));
     let blocked = '';
     for (const { node, item, cost } of this.shopItems) {
-      const q = Shop.quote(m, me, item);
-      if (node.disabled === q.ok) node.disabled = !q.ok;
+      const q = Shop.quote(m, me, item),
+        suit = item.startsWith('suit:') ? +item.slice(5) : 0,
+        broken = q.owned && Armor.left(a, suit) <= 0;
+      node.disabled = q.owned ? broken : !q.ok;
       setClass(node, 'owned', q.owned);
       setClass(node, 'poor', q.reason === 'Not enough coins');
-      setText(
-        cost,
-        q.owned ? (item.startsWith('suit') ? 'Worn' : 'Owned') : q.price ? money(q.price) : WEAPONS[item] ? 'Free' : '',
-      );
-      node.title = q.ok ? WEAPONS[item]?.note || ARMOR_SUITS[+item.split(':')[1]]?.note || '' : q.reason;
+      setText(cost, q.owned ? 'Owned' : q.price ? money(q.price) : '');
+      node.title = q.ok || q.owned ? ARMOR_SUITS[suit]?.note || '' : q.reason;
       if (/zone/.test(q.reason)) blocked = q.reason;
       if (CONSUMABLES[item]) setText(node.querySelector('.have'), `${me.kit[item]} of ${CONSUMABLES[item].carry}`);
-      if (item === 'frag')
-        setText(node.querySelector('.have'), `You carry ${me.weapon.frags} of ${WEAPONS.frag.carry}.`);
-      if (item.startsWith('suit') && !q.owned && a.suit === +item.slice(5)) setText(cost, `Renew ${money(q.price)}`);
+      if (item === 'frag') setText(node.querySelector('.have'), `You carry ${w.frags} of ${WEAPONS.frag.carry}.`);
+      if (suit)
+        setText(
+          node.querySelector('.have'),
+          !q.owned ? '' : broken ? 'Broken' : a.suit !== suit ? 'Click to wear' : a.stowed ? 'Taken off' : 'Worn',
+        );
     }
-    // What the last loadout would cost now.
+    for (const { id, node, face, cost, have, pack, take } of this.gunCards) {
+      const q = Shop.quote(m, me, id),
+        more = q.owned && Shop.quote(m, me, `ammo:${id}`),
+        shut = !q.ok && !q.owned;
+      face.disabled = shut;
+      setClass(node, 'shut', shut);
+      setClass(node, 'owned', q.owned);
+      setClass(node, 'poor', q.reason === 'Not enough coins');
+      setText(cost, q.owned ? 'Owned' : q.price ? money(q.price) : 'Free');
+      setText(have, q.owned ? `${w.ammo[id].mag} + ${w.ammo[id].reserve}` : '');
+      if (!q.owned) continue;
+      pack.disabled = !more.ok;
+      pack.title = more.reason;
+      setClass(pack, 'poor', more.reason === 'Not enough coins');
+      take.disabled = w.id === id;
+      setText(take, w.id === id ? 'In hands' : 'Equip');
+    }
+    // What was used up since the last round would cost this much now.
     const missing = Shop.missing(m, me),
       sum = missing.reduce((t, item) => t + Shop.quote(m, me, item).price, 0);
     this.again.disabled = !missing.length || !m.canBuy(me);
@@ -39177,9 +39587,9 @@ class Menus {
       this.shopNote,
       blocked ||
         (a.suit
-          ? `Wearing ${ARMOR_SUITS[a.suit].name}, ${Math.ceil(a.dur)} of ${ARMOR_SUITS[a.suit].durability} durability left.`
+          ? `Wearing ${ARMOR_SUITS[a.suit].name}, ${Math.ceil(a.dur)} of ${Math.round(Armor.full(a))} durability left.`
           : m.armorOn
-            ? 'No armor worn. Every suit covers head, body, arms and legs.'
+            ? 'No armor worn. What you buy stays yours for the whole match.'
             : ''),
     );
   }
@@ -39352,6 +39762,7 @@ class Game {
     this.player = null;
     this.shopOpen = false;
     this.wantShop = false; // open the armory with the next frame
+    this.bagOpen = false; // the inventory is open and the match stands still
     this.speed = 1; // more than 1 while a fallen player skips ahead
     this.skipped = 0;
     this.accumulator = 0;
@@ -39401,6 +39812,7 @@ class Game {
     // Interface.
     this.input = new Input($('view'), {
       shop: () => this.toggleShop(),
+      bag: () => this.toggleBag(),
       rebuy: () => this.rebuy(),
       watch: () => this.watchNext(),
       radar: () => {
@@ -39423,6 +39835,7 @@ class Game {
     this.cues = new SoundCues(this);
     this.backdrop = new Backdrop(this.view);
     this.menus = new Menus(this);
+    this.inventory = new InventorySheet(this);
     this.menus.mapProgress(this.map.spec.id, 1);
     // Touch or mouse: start with a guess, then follow whichever was used last.
     this.useTouch(matchMedia('(pointer: coarse)').matches && !matchMedia('(pointer: fine)').matches);
@@ -39611,7 +40024,7 @@ class Game {
     this.view.effects.clear();
     this.backdrop.enter();
     this.menus.syncLobby();
-    for (const id of ['pause', 'over', 'shop']) this.menus.close(id);
+    for (const id of ['pause', 'over', 'shop', 'bag']) this.menus.close(id);
     this.showTouch();
     this.menus.open('lobby', $('deploy'));
   }
@@ -39651,7 +40064,7 @@ class Game {
   begin() {
     const S = Settings.data;
     this.endMatch();
-    for (const id of ['lobby', 'pause', 'over']) this.menus.close(id);
+    for (const id of ['lobby', 'pause', 'over', 'bag']) this.menus.close(id);
     this.backdrop.leave();
     const match = (this.match = new Match({
         map: this.map,
@@ -39675,7 +40088,7 @@ class Game {
     this.input.setAngles(me.yaw, 0);
     this.input.active = true;
     this.input.menu = false;
-    this.shopOpen = false;
+    this.shopOpen = this.bagOpen = false;
     this.wantShop = Settings.get('autoShop');
     this.speed = 1;
     this.skipped = 0;
@@ -39733,17 +40146,39 @@ class Game {
     this.showTouch();
     this.menus.open('pause');
   }
-  /** Back into the match. */
-  resume() {
+  /** Back into the match. After the inventory the mouse comes back by itself, as after the armory. */
+  resume(relock = true) {
     if (this.state !== 'paused') return;
-    for (const id of ['pause', 'settings', 'controls']) this.menus.close(id);
+    const { bagOpen } = this;
+    for (const id of ['pause', 'settings', 'controls', 'bag']) this.menus.close(id);
+    this.bagOpen = false;
     this.state = 'playing';
     this.input.menu = false;
     this.settle = 2;
     this.showTouch();
     audio.unlock();
     document.activeElement?.blur();
-    this.input.lock();
+    if (relock) this.input.lock(bagOpen);
+  }
+
+  /** E: open the inventory over the frozen match, or close it and carry on. */
+  toggleBag() {
+    if (this.bagOpen) {
+      this.resume();
+      return;
+    }
+    if (this.state !== 'playing' || this.match.phase === 'over') return;
+    if (this.shopOpen) this.closeShop(false);
+    this.wantShop = false;
+    this.bagOpen = true;
+    this.state = 'paused';
+    this.input.menu = true;
+    this.input.unlock();
+    this.input.releaseAll();
+    this.showTouch();
+    audio.play('cloth', { gain: 0.6, bus: 'ui', reverb: 0 });
+    this.inventory.show();
+    this.menus.open('bag', $('bag').firstChild);
   }
 
   /** Open or close the armory, or say why it stays shut. */
@@ -39752,6 +40187,7 @@ class Game {
       this.closeShop();
       return;
     }
+    if (this.bagOpen && this.match.canBuy(this.player)) this.resume(false);
     const m = this.match,
       me = this.player;
     if (this.state !== 'playing' || !me.alive || m.phase === 'over') return;
@@ -39788,7 +40224,10 @@ class Game {
       this.input.lock(true);
     }
   }
-  /** Keys in the armory: 1 to 7 guns and grenade, Shift with 1 to 6 suits, 8 9 0 stims. */
+  /**
+   * Keys in the armory: 1 to 7 guns and grenade, Shift with 1 to 6 suits, 8 9 0 stims. For a gun that is owned already
+   * its key buys ammunition; for a suit it changes into it.
+   */
   buyDigit(n, shift) {
     if (!this.shopOpen) return false;
     const item = shift
@@ -39797,8 +40236,7 @@ class Game {
         ? Shop.weapons[n - 1]
         : CONSUMABLE_IDS[(n + 2) % 10];
     if (!item) return false;
-    Shop.buy(this.match, this.player, item);
-    this.menus.refreshShop();
+    this.menus.pick(item, true);
     return true;
   }
   /** Everything that was lost since the last round, in one go. */
