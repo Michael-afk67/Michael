@@ -77,11 +77,9 @@ kbd { display: inline-block; min-width: 26px; padding: 1px 7px; border: 1px soli
 #hurt { background: radial-gradient(ellipse at center, transparent 52%, rgba(140, 22, 4, .58) 118%); }
 #heal { background: radial-gradient(ellipse at center, transparent 50%, rgba(226, 190, 88, .34) 100%); }
 
-#cross { position: absolute; left: 50%; top: 50%; width: 0; height: 0; color: #7dff9b; }
-#cross i, #cross b { position: absolute; background: currentColor; box-shadow: 0 0 0 1px rgba(0, 0, 0, .55); }
-#cross i { width: 9px; height: 2px; left: -4.5px; top: -1px; }
-#cross i:nth-child(1), #cross i:nth-child(2) { width: 2px; height: 9px; left: -1px; top: -4.5px; }
-#cross b { width: 2px; height: 2px; left: -1px; top: -1px; }
+#cross, .mark { position: absolute; left: 50%; top: 50%; width: 0; height: 0; color: #7dff9b; }
+#cross svg, .mark svg { position: absolute; left: -150px; top: -150px; width: 300px; height: 300px; max-width: none; pointer-events: none; }
+#cross.blind .ring { display: none; }
 /* The hit marker: a white X, gold for a head that survived, red and larger for a kill, with a crown for a headshot. */
 #hitmark { position: absolute; left: 50%; top: 50%; width: 44px; height: 44px; margin: -22px; opacity: 0; fill: none; stroke: #fff; stroke-width: 2; }
 #hitmark .rim { stroke: rgba(0, 0, 0, .8); stroke-width: 4.2; }
@@ -278,11 +276,11 @@ kbd { display: inline-block; min-width: 26px; padding: 1px 7px; border: 1px soli
 .btn.go { background: var(--side); border-color: transparent; color: var(--ink); }
 .btn.go:hover { filter: brightness(1.12); }
 .stack { display: grid; gap: 10px; }
-.field { display: grid; grid-template-columns: 138px 1fr; gap: 4px 16px; align-items: center; min-height: 46px; }
+.field { display: grid; grid-template-columns: 138px minmax(0, 1fr); gap: 4px 16px; align-items: center; min-height: 46px; }
 .field > .label { font: 600 18px/1.15 var(--cond); color: var(--mute); }
 .field > .help { grid-column: 2; color: var(--mute); font-size: 14.5px; line-height: 1.3; }
 .seg { display: flex; border: 1px solid var(--line); border-radius: 4px; overflow: hidden; background: rgba(20, 18, 14, .5); }
-.seg label { flex: 1 1 0; position: relative; }
+.seg label { flex: 1 1 0; min-width: 0; position: relative; }
 .seg input { position: absolute; inset: 0; opacity: 0; margin: 0; cursor: pointer; }
 .seg span { display: grid; place-items: center; min-height: 44px; padding: 0 9px; font: 600 18px/1 var(--cond); color: var(--mute); text-align: center; }
 .seg label + label span { border-left: 1px solid var(--line); }
@@ -295,10 +293,10 @@ kbd { display: inline-block; min-width: 26px; padding: 1px 7px; border: 1px soli
 .stepper button:hover { background: var(--side); color: var(--ink); }
 .stepper button[aria-disabled=true] { opacity: .35; background: transparent; color: inherit; cursor: default; }
 .stepper button:focus-visible { outline-offset: -3px; }
-.stepper > div { flex: 1; display: grid; align-content: center; justify-items: center; gap: 5px; }
+.stepper > div { flex: 1; min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr); padding: 0 6px; align-content: center; justify-items: center; gap: 5px; }
 .stepper output { font: 700 23px/1 var(--cond); }
-.notches { display: flex; gap: 4px; }
-.notches i { width: 20px; height: 4px; background: rgba(239, 231, 214, .2); }
+.notches { display: flex; gap: 4px; justify-content: center; width: 100%; }
+.notches i { flex: 0 1 20px; height: 4px; background: rgba(239, 231, 214, .2); }
 .notches i.on { background: var(--side); }
 .seg input:focus-visible + span { outline: 3px solid var(--bone); outline-offset: -3px; }
 .range { display: flex; align-items: center; gap: 14px; min-height: 44px; }
@@ -462,6 +460,28 @@ input[type=range]::-moz-range-thumb { width: 14px; height: 26px; background: var
 
 /* Scoreboard and results */
 #board { position: absolute; inset: 0; z-index: 20; pointer-events: none; display: grid; place-items: center; }
+/* Crosshair and sights */
+#sights .sheet { width: min(1120px, calc(100vw - 24px)); }
+#sights .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 36px; align-items: start; }
+#sights .tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+#sights .tile { position: relative; height: 170px; overflow: hidden; border-radius: 4px; }
+#sights .tile img { position: absolute; left: 50%; top: 50%; width: 176px; max-width: none; transform: translate(-51%, -20%); }
+#sights .sand { background: linear-gradient(#cdb893 0 62%, #a48c66 62%); }
+#sights .snow { background: linear-gradient(#cfdbe2 0 58%, #eef3f5 58%); }
+#sights .dark { background: linear-gradient(#1c1e20 0 60%, #111213 60%); }
+#sights .dark img { filter: brightness(.45); }
+.shapes { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; }
+.shapes label { position: relative; display: grid; gap: 5px; justify-items: center; }
+.shapes input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.shapes .box { position: relative; width: 100%; height: 58px; overflow: hidden; border: 1px solid var(--line); border-radius: 4px; background: rgba(20, 18, 14, .5); }
+.shapes .mark { color: var(--bone); }
+.shapes small { font: 600 15px/1.1 var(--cond); color: var(--mute); text-align: center; }
+.shapes input:checked + .box { border-color: var(--side); box-shadow: inset 0 0 0 2px var(--side); }
+.shapes input:checked ~ small { color: var(--bone); }
+.shapes input:focus-visible + .box { outline: 3px solid var(--bone); outline-offset: 2px; }
+#sights .rig { display: block; width: 100%; aspect-ratio: 640 / 229; object-fit: contain; margin: 10px 0; padding: 8px 14px; border-radius: 4px; background: rgba(239, 231, 214, .1); }
+#sights .fixed { font: 600 18px/1.2 var(--cond); }
+#sights .note { color: var(--mute); font-size: 14.5px; }
 #board .sheet { width: min(860px, calc(100vw - 24px)); max-height: calc(100vh - 16px); overflow: hidden; background: rgba(20, 18, 13, .93); }
 .table { width: 100%; border-collapse: collapse; font: 600 18px/1.1 var(--cond); }
 .table th { font-size: 15px; color: var(--mute); font-weight: 600; text-align: right; padding: 4px 8px; }
@@ -495,6 +515,7 @@ body:has(.screen:not([hidden])) #toast { bottom: 14px; } /* menus: out of the wa
 #touch .t-shop { --x: 148px; --y: 162px; }
 #touch .t-swap { --x: 206px; --y: 34px; }
 #touch .t-bag { --x: 212px; --y: 124px; }
+#touch .t-lens { --x: 150px; --y: 28px; }
 #touch .t-pause { right: auto; bottom: auto; left: calc(var(--safe-l) + 126px); top: var(--safe-t); }
 #touch .t-next { --x: 0px; --y: 70px; width: 76px; height: 76px; }
 #touch .t-skip { --x: 92px; --y: 70px; width: 76px; height: 76px; }
@@ -572,8 +593,12 @@ body:not(.watching) #touch .t-next, body:not(.watching) #touch .t-skip { display
   #watch strong { font-size: 21px; }
   .arc { width: 230px; height: 230px; margin: -115px; }
   .sheet { padding: 14px 14px 16px; }
-  .field { grid-template-columns: 96px 1fr; gap: 2px 10px; }
+  .field { grid-template-columns: 96px minmax(0, 1fr); gap: 2px 10px; }
   .seg span { font-size: 16px; padding: 0 4px; }
+  #sights .cols { gap: 10px 20px; }
+  #sights .rig { max-height: 150px; }
+  .shapes { grid-template-columns: repeat(3, 1fr); }
+  #sights .tile { height: 130px; }
 }
 /* The armory on a phone: small cards, so that ten seconds are enough to find something */
 @media (max-width: 760px), (max-height: 520px) {
@@ -690,6 +715,7 @@ body:not(.watching) #touch .t-next, body:not(.watching) #touch .t-skip { display
   #touch .t-nade { --x: 156px; --y: 138px; }
   #touch .t-shop { --x: 14px; --y: 290px; }
   #touch .t-swap { --x: 156px; --y: 74px; }
+  #touch .t-lens { --x: 156px; --y: 202px; }
   #touch .t-pause { left: var(--safe-l); top: calc(var(--safe-t) + 152px); }
   .touch #belt { left: var(--safe-l); bottom: calc(var(--safe-b) + 244px); transform: none; flex-direction: column; }
   .touch #prompt { bottom: calc(var(--safe-b) + 347px); }
@@ -708,8 +734,12 @@ body:not(.watching) #touch .t-next, body:not(.watching) #touch .t-skip { display
   .stim { grid-template-columns: 1fr; }
 }
 @media (max-width: 760px) {
-  #lobby { background: linear-gradient(180deg, rgba(17, 15, 11, 0) 0, rgba(17, 15, 11, .15) 24vh, rgba(17, 15, 11, .94) 46vh); }
-  #lobby .col { padding: 34vh 16px 16px; }
+  .field { grid-template-columns: minmax(0, 1fr); }
+  .field > .help { grid-column: 1; }
+  #sights .cols { grid-template-columns: minmax(0, 1fr); }
+  .sheet .head h2 { font-size: clamp(27px, 8vw, 44px); }
+  #lobby { background: none; }
+  #lobby .col { padding: 34vh 16px 16px; background: linear-gradient(180deg, rgba(17, 15, 11, 0) 0, rgba(17, 15, 11, .15) 24vh, rgba(17, 15, 11, .94) 46vh); }
   #lobby h1 { font-size: 21vw; }
   #lobby .actions { flex-wrap: wrap; padding: 14px 0 12px; }
   #deploy { flex: 1 0 100%; }
@@ -752,7 +782,7 @@ body:not(.watching) #touch .t-next, body:not(.watching) #touch .t-skip { display
   <div id="hurt"></div><div id="heal"></div>
   <div id="tags"></div>
   <div id="arcs"></div>
-  <div id="cross"><i></i><i></i><i></i><i></i><b></b></div>
+  <div id="cross"></div>
   <svg id="hitmark" viewBox="0 0 44 44" aria-hidden="true"><path class="rim" d="M8.3 8.3l8.4 8.4M35.7 8.3l-8.4 8.4M8.3 35.7l8.4-8.4M35.7 35.7l-8.4-8.4"/><path d="M9 9l7 7M35 9l-7 7M9 35l7-7M35 35l-7-7"/><g class="crown"><path class="rim" d="M22 1v8M22 35v8M1 22h8M35 22h8"/><path d="M22 2v6M22 36v6M2 22h6M36 22h6"/></g></svg>
   <div id="nade" hidden></div>
   <div id="tl"><canvas id="radar" width="380" height="380" aria-label="Radar"></canvas><div id="place"></div><div id="fps" class="num" hidden></div></div>
@@ -790,6 +820,7 @@ body:not(.watching) #touch .t-next, body:not(.watching) #touch .t-skip { display
     <div id="options"></div>
     <div class="actions">
       <button id="deploy" class="btn go" type="button">Deploy</button>
+      <button id="lobbySights" class="btn" type="button" title="Crosshair, sights and lasers">Crosshair</button>
       <button id="lobbySettings" class="btn" type="button">Settings</button>
       <button id="lobbyControls" class="btn" type="button">Controls</button>
     </div>
@@ -799,6 +830,7 @@ body:not(.watching) #touch .t-next, body:not(.watching) #touch .t-skip { display
 <section id="bag" class="screen shade" aria-label="Inventory" hidden></section>
 <section id="pause" class="screen shade" aria-label="Paused" hidden></section>
 <section id="settings" class="screen shade" aria-label="Settings" hidden></section>
+<section id="sights" class="screen shade" aria-label="Crosshair and sights" hidden></section>
 <section id="controls" class="screen shade" aria-label="Controls" hidden></section>
 <section id="over" class="screen shade" aria-label="Match result" hidden></section>
 <div id="toast" role="status"></div>
@@ -1847,6 +1879,49 @@ const STREAKS = [
 const STIM = { speed: 1.3, reload: 1.3 };
 const AIRSTRIKE = { shells: 10, delay: 1.9, spacing: 0.28, scatter: 9, damage: 300, radius: 9, curve: 1.4 };
 
+/* -------------------------------------------------- crosshair and optics -- */
+
+/**
+ * Shapes of the crosshair. None of them puts anything solid in the middle: there is a small open ring round the point
+ * of aim, so the target stays in sight.
+ */
+const CROSS_STYLES = {
+  lines: 'Lines',
+  tee: 'Three lines',
+  corners: 'Corners',
+  arrows: 'Arrows',
+  circle: 'Circle',
+  ring: 'Ring only',
+};
+/** Colors on offer. The holographic sight uses the same one. */
+const CROSS_COLORS = {
+  '#7dff9b': 'Green',
+  '#f0e8d8': 'White',
+  '#ffe14d': 'Yellow',
+  '#ff5bd0': 'Pink',
+  '#4de3ff': 'Cyan',
+  '#ff5a3c': 'Red',
+};
+/** Limits of the sliders, in pixels. */
+const CROSS_SIZES = {
+  crossLength: { min: 3, max: 20, step: 1, value: 8 },
+  crossWidth: { min: 1, max: 4, step: 1, value: 2 },
+  crossRing: { min: 1.5, max: 6, step: 0.5, value: 2.5 },
+};
+/** What fits on the rails of each gun, and what is mounted there at first. The AWP keeps its scope. */
+const MOUNTS = {
+  ak47: { sight: 'magnified', laser: 'off' },
+  mp5: { sight: 'holo', laser: 'off' },
+  nova: { sight: 'iron', laser: 'off' },
+  awp: { laser: 'off' },
+  usp: { laser: 'off' },
+  glock: { laser: 'off' },
+};
+const SIGHTS = { iron: 'Iron sights', holo: 'Holographic', magnified: 'Holographic and magnifier' };
+const LASERS = { off: 'Off', red: 'Red', green: 'Green' };
+/** The magnifier: how much larger things look through it, and how long it takes to swing it to the side or back. */
+const MAGNIFIER = { zoom: 3, time: 0.34 };
+
 /* --------------------------------------------------------- graphics quality --
  * Presets can be switched live from the pause menu. `hdr` turns on the floating
  * point render path with tone mapping in a final pass; Low and Medium draw
@@ -2231,7 +2306,14 @@ const Settings = {
     voice: 0.9,
     ambient: 0.6,
     crosshair: '#7dff9b',
+    crossStyle: 'lines',
+    ...Object.fromEntries(Object.entries(CROSS_SIZES).map(([key, s]) => [key, s.value])),
+    crossOutline: true,
     dynamicCrosshair: true,
+    // Attachments are chosen for each gun on its own: sight_ak47, laser_usp, ...
+    ...Object.fromEntries(
+      Object.entries(MOUNTS).flatMap(([id, m]) => Object.entries(m).map(([part, v]) => [`${part}_${id}`, v])),
+    ),
     viewBob: !globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches,
     holdAds: true,
     damageNumbers: false,
@@ -2272,6 +2354,13 @@ const Settings = {
     if (!MAPS[this.data.map]) this.data.map = this.defaults.map;
     if (!['corner', 'key'].includes(this.data.radar)) this.data.radar = this.defaults.radar;
     if (!ECONOMY.starts.some(s => s.coins === this.data.funds)) this.data.funds = this.defaults.funds;
+    if (!CROSS_COLORS[this.data.crosshair]) this.data.crosshair = this.defaults.crosshair;
+    if (!CROSS_STYLES[this.data.crossStyle]) this.data.crossStyle = this.defaults.crossStyle;
+    for (const [key, s] of Object.entries(CROSS_SIZES))
+      this.data[key] = clamp(Math.round(this.data[key] / s.step) * s.step || s.value, s.min, s.max);
+    for (const [id, m] of Object.entries(MOUNTS))
+      for (const part in m)
+        if (!{ sight: SIGHTS, laser: LASERS }[part][this.data[`${part}_${id}`]]) this.data[`${part}_${id}`] = m[part];
     this.data.bots = clamp(Math.round(this.data.bots) || this.defaults.bots, 1, MAX_BOTS);
     for (const { id } of Object.values(MODES)) this.data[`limit_${id}`] = scoreLimit(this.data[`limit_${id}`]);
     return this.data;
@@ -18849,6 +18938,272 @@ class FoliageFactory {
 
 
 /* ============================================================================
+ * §13b  SIGHTS, MAGNIFIER AND LASER
+ * ----------------------------------------------------------------------------
+ * What the player can mount on the rails of a gun. Every part is modelled round
+ * the line of sight: x to the right, y up, the muzzle at -z, and the middle of
+ * the window (or lens) at the origin. `Mount` puts them where a gun has room.
+ * ========================================================================== */
+
+/** Geometry of the attachments, built once when first asked for. */
+const OpticModels = {
+  cache: {},
+  /** One part by name: 'holo', 'pane', 'clamp', 'magnifier', 'lens', 'shade', 'red' or 'green' (lasers). */
+  get(name) {
+    return (this.cache[name] ||= this[name]());
+  },
+
+  /** Rounded rectangle as an outline, from corner to corner. */
+  frame(x0, y0, x1, y1, r) {
+    const out = [];
+    for (const [cx, cy, a] of [
+      [x1 - r, y1 - r, 0],
+      [x0 + r, y1 - r, 1],
+      [x0 + r, y0 + r, 2],
+      [x1 - r, y0 + r, 3],
+    ])
+      for (let i = 0; i <= 4; i++) {
+        const t = (a + i / 4) * (PI / 2);
+        out.push([cx + Math.cos(t) * r, cy + Math.sin(t) * r]);
+      }
+    return out;
+  },
+
+  /** Holographic sight: base with battery box, hood round the window, buttons, and a lever that clamps it down. */
+  holo() {
+    const s = new Shape(),
+      coat = { color: [0.05, 0.052, 0.055], rough: 0.5, metal: 0.35, kind: 1, amount: 0.55, wear: 0.4 };
+    s.use(coat);
+    // Base over the rail, with the battery box in front.
+    s.box(-0.0205, -0.0285, -0.05, 0.0205, -0.0165, 0.043, 0.0026);
+    s.extrude(
+      [
+        [0.026, -0.0175],
+        [0.05, -0.0175],
+        [0.05, -0.0115],
+        [0.046, -0.0075],
+        [0.03, -0.0075],
+        [0.026, -0.0105],
+      ],
+      -0.0185,
+      0.0185,
+      { bevel: 0.0018 },
+    );
+    // Hood: a bent steel strap round the glass, thicker at the feet.
+    s.extrude(this.frame(-0.0232, -0.0175, 0.0232, 0.0188, 0.0042), -0.0215, 0.0135, {
+      plane: 'front',
+      bevel: 0.0011,
+      holes: [this.frame(-0.0178, -0.0128, 0.0178, 0.0142, 0.0026)],
+    });
+    for (const k of [-1, 1]) {
+      s.box(k * 0.0228, -0.0175, -0.0175, k * 0.0248, 0.006, 0.0095, 0.0008);
+      // Vents in the hood and screws at its feet.
+      GunKit.hole(s, k * 0.0249, -0.0035, -0.004, 0.0115, 0.0025);
+      GunKit.pin(s, 0.0135, -0.0125, 0.0249, 0.0021);
+      GunKit.pin(s, -0.0055, -0.0125, 0.0249, 0.0021);
+    }
+    // Two rubber buttons and a ridge at the back, a serial plate on the side.
+    s.use(FINISH.rubber);
+    for (const x of [-0.0085, 0.0085]) s.push(x, -0.0222, 0).cyl(0.0046, 0.042, 0.0452, 12, 'z', 0.0008).pop();
+    s.use(FINISH.polymer);
+    s.box(-0.0213, -0.026, -0.022, -0.0204, -0.019, 0.006, 0.0002);
+    // Clamp on the rail: jaw, cross bolt and throw lever on the right.
+    s.use(FINISH.gunmetal);
+    s.box(-0.0132, -0.0335, -0.03, 0.0132, -0.0275, 0.028, 0.0012);
+    s.push(0, -0.0305, -0.012).cyl(0.0026, -0.0165, 0.0225, 10, 'x', 0.0005).pop();
+    s.push(0.0215, -0.0305, -0.012, 0.12).box(-0.0012, -0.0042, -0.006, 0.0022, 0.0042, 0.03, 0.0012).pop();
+    // A tiny lamp that shows the sight is awake.
+    s.use({ color: [0.2, 1, 0.35], rough: 0.4, metal: 0, kind: DETAIL.glow, amount: 1.4, wear: 0 });
+    s.box(-0.0008, -0.0228, 0.0428, 0.0008, -0.0212, 0.0434);
+    return s.geometry();
+  },
+
+  /** The rear window of the sight; its material draws the reticle. */
+  pane() {
+    const g = new THREE.PlaneGeometry(0.036, 0.0275);
+    g.translate(0, 0.0007, 0.006);
+    return g;
+  },
+
+  /** What of the magnifier stays on the rail: jaw, bolt and the hinge at the lower right. */
+  clamp() {
+    const s = new Shape();
+    s.use(FINISH.gunmetal);
+    s.box(-0.0132, -0.0335, -0.016, 0.0132, -0.026, 0.016, 0.0012);
+    s.push(0, -0.0302, 0).cyl(0.0026, -0.0205, 0.0165, 10, 'x', 0.0005).pop();
+    s.push(-0.019, -0.0302, 0, 0.1).box(-0.002, -0.004, -0.005, 0.0014, 0.004, 0.024, 0.0011).pop();
+    s.box(0.0125, -0.0325, -0.015, 0.0215, -0.0265, -0.0065, 0.0012);
+    s.box(0.0125, -0.0325, 0.0065, 0.0215, -0.0265, 0.015, 0.0012);
+    s.use(FINISH.bare, { color: [0.4, 0.4, 0.4] });
+    s.push(Mount.HINGE[0], Mount.HINGE[1], 0).cyl(0.0016, -0.017, 0.017, 8, 'z', 0.0004).pop();
+    return s.geometry();
+  },
+
+  /** The magnifier itself: tube with a wide front bell, a rubber eyepiece, and the arm down to the hinge. */
+  magnifier() {
+    const s = new Shape(),
+      coat = { color: [0.05, 0.052, 0.055], rough: 0.46, metal: 0.4, kind: 1, amount: 0.5, wear: 0.4 };
+    s.use(coat);
+    s.lathe(
+      [
+        [-0.0385, 0.0158],
+        [-0.0385, 0.0196],
+        [-0.036, 0.0204],
+        [-0.022, 0.0204],
+        [-0.019, 0.0186],
+        [0.012, 0.0186],
+        [0.013, 0.0196],
+        [0.024, 0.0196],
+        [0.025, 0.0186],
+        [0.03, 0.0186],
+      ],
+      30,
+      { axis: 'z', caps: false },
+    );
+    // Ribbed focus ring, eyepiece and the inside of both ends.
+    s.use(FINISH.rubber);
+    GunKit.knurl(s, 0.0199, 0.0145, 0.0225, 'z', 26);
+    s.lathe(
+      [
+        [0.029, 0.0188],
+        [0.031, 0.0202],
+        [0.0385, 0.0202],
+        [0.0405, 0.0192],
+        [0.0405, 0.0162],
+        [0.036, 0.0156],
+      ],
+      30,
+      { axis: 'z', caps: false },
+    );
+    s.use(FINISH.glass, { color: [0.02, 0.035, 0.05] });
+    s.push(0, 0, -0.0345, 0, PI, 0)
+      .lathe(
+        [
+          [0, 0.0158],
+          [0.0014, 0.012],
+          [0.002, 0],
+        ],
+        24,
+        { axis: 'z' },
+      )
+      .pop();
+    // Adjustment caps on top and on the left.
+    s.use(coat);
+    s.push(0, 0, -0.006).cyl(0.0058, 0.0165, 0.0232, 14, 'y', 0.001);
+    s.push(0, 0, 0, 0, 0, PI / 2)
+      .cyl(0.0058, 0.0165, 0.0225, 14, 'y', 0.001)
+      .pop();
+    s.pop();
+    // Ring mount and the arm to the hinge.
+    s.use(FINISH.gunmetal);
+    s.push(0, 0, 0).cyl(0.0212, -0.0095, 0.0055, 26, 'z', 0.001).pop();
+    s.extrude(
+      [
+        [-0.009, -0.0185],
+        [0.0135, -0.0175],
+        [0.0208, -0.024],
+        [0.0208, -0.0325],
+        [0.0145, -0.0325],
+        [0.0105, -0.0262],
+        [-0.009, -0.0255],
+      ],
+      -0.0058,
+      0.0058,
+      { plane: 'front', bevel: 0.001 },
+    );
+    return s.geometry();
+  },
+
+  /** Eyepiece lens. Drawn twice: once to cut everything behind it out of the picture, once as glass. */
+  lens() {
+    const g = new THREE.CircleGeometry(0.0157, 40);
+    g.translate(0, 0, 0.0375);
+    return g;
+  },
+
+  /** Ring of shadow round the eyepiece, as when an eye comes close to it. */
+  shade() {
+    const g = new THREE.RingGeometry(0.0186, 0.17, 48, 6),
+      p = g.attributes.position,
+      rgba = [];
+    for (let i = 0; i < p.count; i++) {
+      const r = Math.hypot(p.getX(i), p.getY(i));
+      rgba.push(0, 0, 0, 0.5 + 0.47 * smoothstep(0.018, 0.07, r));
+    }
+    g.setAttribute('color', new THREE.Float32BufferAttribute(rgba, 4));
+    g.translate(0, 0, 0.0412);
+    return g;
+  },
+
+  /** Laser module with a red or green eye. Origin at the back of its housing, which clamps on at +x. */
+  laser(color) {
+    const s = new Shape();
+    s.use({ color: [0.058, 0.06, 0.062], rough: 0.52, metal: 0.3, kind: 1, amount: 0.55, wear: 0.4 });
+    s.box(-0.0135, -0.0115, -0.056, 0.0095, 0.0115, 0, 0.0026);
+    s.push(-0.0035, 0.0028, 0).cyl(0.0062, 0.05, 0.0605, 16, '-z', 0.001).pop();
+    s.push(-0.0035, -0.0062, 0).cyl(0.0038, 0.05, 0.0585, 12, '-z', 0.0008).pop();
+    // Rail jaw, adjustment screws, switch.
+    s.use(FINISH.gunmetal);
+    s.box(0.0088, -0.0085, -0.045, 0.0145, 0.0085, -0.012, 0.0012);
+    s.push(-0.0135, 0.004, -0.032).cyl(0.0024, -0.0008, 0.0003, 10, 'x', 0.0003).pop();
+    s.push(-0.002, 0.0115, -0.03).cyl(0.0024, -0.0004, 0.0008, 10, 'y', 0.0003).pop();
+    s.use(FINISH.rubber);
+    s.box(-0.0095, -0.0072, -0.0004, 0.0055, 0.0068, 0.0022, 0.0012);
+    s.use({ color, rough: 0.3, metal: 0, kind: DETAIL.glow, amount: 5, wear: 0 });
+    s.push(-0.0035, 0.0028, 0).cyl(0.0031, 0.0598, 0.0609, 14, '-z').pop();
+    return s.geometry();
+  },
+  /** Laser module, red. */
+  red() {
+    return this.laser([1, 0.06, 0.03]);
+  },
+  /** Laser module, green. */
+  green() {
+    return this.laser([0.08, 1, 0.2]);
+  },
+  /** Where the beam leaves the module. */
+  EYE: [-0.0035, 0.0028, -0.0612],
+};
+
+/** Where attachments go on a gun, as placements in the frame of the gun. */
+const Mount = {
+  /** Hinge of the magnifier relative to the line of sight, and how far it swings out to the right. */
+  HINGE: [0.0175, -0.0295],
+  SWING: -1.72,
+  /** Height of the line of sight above the top of the rail. */
+  RISE: 0.0325,
+
+  /** Line of sight through the window: { y, z } of its middle, or null if the gun takes no sight. */
+  axis(model) {
+    const r = model.mount?.rail;
+    return r ? { y: r.y + this.RISE, z: r.sight } : null;
+  },
+  /** Placement of the sight. */
+  holo(model, out) {
+    const a = this.axis(model);
+    return out.makeTranslation(0, a.y, a.z);
+  },
+  /** Placement of the fixed part of the magnifier. */
+  clamp(model, out) {
+    return out.makeTranslation(0, this.axis(model).y, model.mount.rail.magnifier);
+  },
+  /** Placement of the magnifier itself; `aside` 1 is swung out all the way. */
+  magnifier(model, aside, out) {
+    const [x, y] = this.HINGE;
+    return this.clamp(model, out)
+      .multiply(_m1.makeTranslation(x, y, 0))
+      .multiply(_m1.makeRotationZ(this.SWING * aside))
+      .multiply(_m1.makeTranslation(-x, -y, 0));
+  },
+  /** Placement of the laser. */
+  laser(model, out) {
+    const [x, y, z, roll] = model.mount.laser;
+    return out.makeRotationZ(roll).setPosition(x, y, z);
+  },
+};
+
+
+/* ============================================================================
  * §13  WEAPON MODELS
  * ----------------------------------------------------------------------------
  * Each weapon is modelled at real scale from published dimensions. Guns point
@@ -18857,7 +19212,8 @@ class FoliageFactory {
  *
  * A model returns moving parts as separate meshes (slide, bolt, magazine, pump)
  * plus the anchor points that the hands, sights, muzzle flash and ejected brass
- * attach to.
+ * attach to. `mount` says where a sight and a laser go; `rail` is a base that
+ * comes with the sight, `irons` are sights that make room for it.
  * ========================================================================== */
 
 /** Small shared pieces: rails, screws, apertures, trigger groups. */
@@ -19266,8 +19622,31 @@ const WEAPON_BUILDERS = {
       .ball(0, 0, 0, 0.005, 0.0055, 0.0055, 10, 6)
       .pop()
       .pop();
+    // Side mount for a sight: plate on the left of the receiver, an arm over the dust cover, a rail on top.
+    const rail = new Shape();
+    rail.use(FINISH.parkerized, { color: [0.075, 0.077, 0.08] });
+    rail.box(-0.0212, 0.0165, -0.118, -0.0172, 0.0485, -0.028, 0.0014);
+    for (const u of [0.036, 0.074, 0.11]) GunKit.pin(rail, u, 0.032, 0.0212, 0.0034);
+    rail.extrude(
+      [
+        [-0.0212, 0.046],
+        [-0.0172, 0.046],
+        [-0.0172, 0.0665],
+        [-0.0105, 0.0787],
+        [0.0105, 0.0787],
+        [0.0105, 0.0812],
+        [-0.0118, 0.0812],
+        [-0.0212, 0.0692],
+      ],
+      -0.106,
+      -0.05,
+      { plane: 'front', bevel: 0.0009 },
+    );
+    GunKit.rail(rail, 0.0, 0.176, 0.0795);
     return {
       parts: { body, mag, bolt, trigger: GunKit.trigger(0.036, 0.01) },
+      extra: { rail },
+      mount: { rail: { y: 0.0867, sight: -0.126, magnifier: -0.041 }, laser: [-0.0262, 0.0835, -0.284, -0.5] },
       travel: { bolt: [0, 0, 0.085] },
       muzzle: [0, 0.043, -0.584],
       eject: [0.02, 0.06, -0.095],
@@ -19587,6 +19966,7 @@ const WEAPON_BUILDERS = {
     bolt.use(FINISH.polymer).ball(0.058, -0.031, 0.042, 0.0098, 0.0098, 0.0098, 12, 8).pop();
     return {
       parts: { body, mag, bolt, trigger: GunKit.trigger(0.04, -0.01, 0.02) },
+      mount: { laser: [-0.0395, 0.012, -0.345, 0] },
       travel: { bolt: [0, 0, 0.095] },
       boltAxis: 0.056,
       muzzle: [0, 0.056, -0.915],
@@ -19739,8 +20119,10 @@ const WEAPON_BUILDERS = {
     body.box(-0.006, 0.08, -0.312, 0.006, 0.09, -0.298, 0.001);
     body.box(-0.001, 0.088, -0.3065, 0.001, 0.0985, -0.3035);
     body.box(-0.0105, 0.068, -0.02, 0.0105, 0.082, 0.012, 0.002);
-    body.push(0, 0.0845, 0.004, 0.42).cyl(0.0112, -0.006, 0.005, 18, 'y', 0.001).pop();
-    body
+    const irons = new Shape();
+    irons.use(FINISH.gunmetal);
+    irons.push(0, 0.0845, 0.004, 0.42).cyl(0.0112, -0.006, 0.005, 18, 'y', 0.001).pop();
+    irons
       .push(0, 0.0985, 0)
       .lathe(
         [
@@ -19754,7 +20136,18 @@ const WEAPON_BUILDERS = {
         { axis: '-z', caps: false },
       )
       .pop();
-    body.box(-0.005, 0.086, -0.004, 0.005, 0.0928, 0.004, 0.0008);
+    irons.box(-0.005, 0.086, -0.004, 0.005, 0.0928, 0.004, 0.0008);
+    // Claw mount: two pairs of hooks under the receiver ribs, a bridge, and the rail.
+    const rail = new Shape();
+    rail.use(FINISH.parkerized, { color: [0.075, 0.077, 0.08] });
+    for (const z of [-0.142, -0.034])
+      for (const k of [-1, 1]) {
+        rail.box(k * 0.0186, 0.05, z - 0.011, k * 0.0216, 0.0795, z + 0.011, 0.001);
+        GunKit.pin(rail, -z, 0.062, 0.0216, 0.0036);
+      }
+    rail.box(-0.0216, 0.0765, -0.154, 0.0216, 0.0815, -0.022, 0.0012);
+    rail.box(-0.0085, 0.08, -0.19, 0.0085, 0.0862, 0.004, 0.001);
+    GunKit.rail(rail, -0.006, 0.196, 0.086);
     // Fixed stock.
     body.use(FINISH.polymer);
     body.loft(
@@ -19829,7 +20222,9 @@ const WEAPON_BUILDERS = {
       .pop()
       .pop();
     return {
-      parts: { body, mag, bolt, trigger: GunKit.trigger(0.036, 0.008) },
+      parts: { body, mag, bolt, irons, trigger: GunKit.trigger(0.036, 0.008) },
+      extra: { rail },
+      mount: { rail: { y: 0.0932, sight: -0.144, magnifier: -0.055 }, laser: [-0.0345, 0.052, -0.352, 0] },
       travel: { bolt: [0, 0, 0.07] },
       boltManual: true,
       muzzle: [0, 0.044, -0.5],
@@ -19917,9 +20312,11 @@ const WEAPON_BUILDERS = {
     GunKit.rail(body, 0.05, 0.19, 0.0775, 0.0095);
     // Ghost ring and front blade.
     body.use(FINISH.gunmetal);
-    body.box(-0.0095, 0.084, -0.078, 0.0095, 0.09, -0.058, 0.001);
-    for (const k of [-1, 1]) body.box(k * 0.0078, 0.088, -0.072, k * 0.01, 0.1065, -0.062, 0.0008);
-    body
+    const irons = new Shape();
+    irons.use(FINISH.gunmetal);
+    irons.box(-0.0095, 0.084, -0.078, 0.0095, 0.09, -0.058, 0.001);
+    for (const k of [-1, 1]) irons.box(k * 0.0078, 0.088, -0.072, k * 0.01, 0.1065, -0.062, 0.0008);
+    irons
       .push(0, 0.0985, 0)
       .lathe(
         [
@@ -20012,7 +20409,8 @@ const WEAPON_BUILDERS = {
     shell.use(FINISH.brass);
     shell.cyl(0.0102, -0.034, -0.017, 14, '-z', 0.001);
     return {
-      parts: { body, pump, bolt, trigger: GunKit.trigger(0.042, 0.014, 0.022) },
+      parts: { body, pump, bolt, irons, trigger: GunKit.trigger(0.042, 0.014, 0.022) },
+      mount: { rail: { y: 0.0847, sight: -0.144, magnifier: -0.06 }, laser: [-0.0268, 0.047, -0.505, 0] },
       extra: { shell },
       travel: { bolt: [0, 0, 0.07], pump: [0, 0, 0.088] },
       muzzle: [0, 0.062, -0.676],
@@ -20155,6 +20553,7 @@ const WEAPON_BUILDERS = {
     mag.push(0, 0.0125, -0.006).cyl(0.0052, -0.01, 0.016, 8, '-z').pop();
     return {
       parts: { body, slide, mag, trigger: GunKit.trigger(0.046, 0.002, 0.019) },
+      mount: { laser: [0, -0.0098, -0.083, PI / 2] },
       travel: { slide: [0, 0, 0.04] },
       muzzle: [0, 0.0345, -0.36],
       eject: [0.016, 0.046, -0.058],
@@ -20287,6 +20686,7 @@ const WEAPON_BUILDERS = {
     mag.push(0, 0.0095, -0.004).cyl(0.0048, -0.01, 0.016, 8, '-z').pop();
     return {
       parts: { body, slide, mag, trigger: GunKit.trigger(0.044, -0.001, 0.019) },
+      mount: { laser: [0, -0.012, -0.078, PI / 2] },
       travel: { slide: [0, 0, 0.038] },
       muzzle: [0, 0.0315, -0.148],
       eject: [0.015, 0.043, -0.052],
@@ -20808,26 +21208,50 @@ const BIND = (() => {
 })();
 
 /* --------------------------------------------------------------- hitboxes -- *
- * Capsules fixed to bones, in bind space. Order matters: when a bullet clips
- * two at once the first contact along its path wins.                          */
+ * Capsules fixed to bones, in bind space: zone, bone, both ends and the radius for each look, first without a suit and
+ * then in suits 1 to 6. They were fitted to the outlines of the drawn soldiers from twelve sides, so what you see is
+ * what you hit. When a bullet clips two at once, the first contact along its path wins.                          */
+
 const HITBOXES = [
-  { zone: 'head', bone: BONE.head, a: [0, 1.64, -0.012], b: [0, 1.715, -0.008], r: 0.108 },
-  { zone: 'chest', bone: BONE.chest, a: [-0.055, 1.35, 0.005], b: [0.055, 1.35, 0.005], r: 0.15 },
-  { zone: 'chest', bone: BONE.chest, a: [-0.1, 1.425, 0.01], b: [0.1, 1.425, 0.01], r: 0.085 },
-  { zone: 'stomach', bone: BONE.spine, a: [-0.035, 1.13, 0], b: [0.035, 1.13, 0], r: 0.135 },
-  { zone: 'stomach', bone: BONE.pelvis, a: [-0.045, 0.98, 0], b: [0.045, 0.98, 0], r: 0.13 },
-  ...['R', 'L'].flatMap(k => [
-    { zone: 'shoulder', bone: BONE['arm' + k], a: JOINT['shoulder' + k], b: JOINT['elbow' + k], r: 0.066 },
-    { zone: 'forearm', bone: BONE['fore' + k], a: JOINT['elbow' + k], b: JOINT['wrist' + k], r: 0.052 },
-    { zone: 'forearm', bone: BONE['hand' + k], a: JOINT['wrist' + k], b: JOINT['knuckle' + k], r: 0.05 },
-    { zone: 'thigh', bone: BONE['thigh' + k], a: JOINT['hip' + k], b: JOINT['knee' + k], r: 0.092 },
-    { zone: 'shin', bone: BONE['shin' + k], a: JOINT['knee' + k], b: JOINT['ankle' + k], r: 0.068 },
-    { zone: 'shin', bone: BONE['foot' + k], a: JOINT['ankle' + k], b: JOINT['toe' + k], r: 0.055 },
-  ]),
-].map(h => {
-  const m = BIND[h.bone].inverse; // store in bone-local space
-  return { ...h, la: new THREE.Vector3(...h.a).applyMatrix4(m), lb: new THREE.Vector3(...h.b).applyMatrix4(m) };
-});
+  ['head', 'head', [0, 1.715, -0.014], [0, 1.715, 0.029], [0.095, 0.106, 0.117, 0.118, 0.118, 0.122, 0.156]],
+  ['head', 'head', [0, 1.652, -0.033], [0, 1.646, 0.012], [0.082, 0.077, 0.076, 0.126, 0.095, 0.114, 0.09]],
+  ['chest', 'chest', [-0.012, 1.506, 0.02], [0.012, 1.506, 0.02], [0.097, 0.1, 0.1, 0.114, 0.098, 0.104, 0.197]],
+  ['chest', 'chest', [-0.065, 1.38, 0.019], [0.065, 1.38, 0.019], [0.17, 0.163, 0.16, 0.159, 0.165, 0.17, 0.229]],
+  ['chest', 'chest', [-0.027, 1.185, 0.005], [0.027, 1.185, 0.005], [0.174, 0.147, 0.192, 0.206, 0.18, 0.166, 0.191]],
+  ['stomach', 'spine', [-0.023, 1.136, -0.02], [0.023, 1.136, -0.02], [0.111, 0.115, 0.16, 0.176, 0.139, 0.148, 0.169]],
+  ['stomach', 'pelvis', [-0.053, 0.997, 0.033], [0.053, 0.997, 0.033], [0.141, 0.14, 0.14, 0.143, 0.141, 0.14, 0.149]],
+  [
+    'stomach',
+    'pelvis',
+    [-0.017, 0.919, -0.025],
+    [0.017, 0.919, -0.025],
+    [0.106, 0.106, 0.106, 0.152, 0.106, 0.142, 0.189],
+  ],
+  ['shoulder', 'armR', [0.222, 1.445, 0.002], [0.289, 1.355, 0.013], [0.055, 0.06, 0.061, 0.075, 0.079, 0.089, 0.095]],
+  [
+    'shoulder',
+    'armR',
+    [0.278, 1.347, -0.002],
+    [0.372, 1.223, 0.019],
+    [0.062, 0.062, 0.062, 0.062, 0.062, 0.062, 0.084],
+  ],
+  ['forearm', 'foreR', [0.381, 1.245, 0.028], [0.51, 1.058, -0.006], [0.048, 0.055, 0.056, 0.058, 0.057, 0.067, 0.074]],
+  ['forearm', 'handR', [0.565, 0.962, -0.016], [0.57, 0.947, -0.036], [0.052, 0.052, 0.052, 0.05, 0.05, 0.047, 0.045]],
+  ['thigh', 'thighR', [0.12, 0.858, -0.005], [0.125, 0.673, -0.009], [0.103, 0.103, 0.103, 0.104, 0.103, 0.105, 0.118]],
+  ['thigh', 'thighR', [0.066, 0.81, 0.005], [0.115, 0.496, -0.006], [0.073, 0.075, 0.075, 0.075, 0.075, 0.081, 0.097]],
+  ['shin', 'shinR', [0.109, 0.466, 0.012], [0.115, 0.075, 0.009], [0.066, 0.066, 0.068, 0.068, 0.068, 0.081, 0.088]],
+  ['shin', 'footR', [0.112, 0.051, 0.008], [0.112, 0.049, -0.126], [0.055, 0.055, 0.055, 0.055, 0.055, 0.055, 0.055]],
+]
+  .flatMap(row => {
+    if (!row[1].endsWith('R')) return [row];
+    const mirror = p => [-p[0], p[1], p[2]]; // the left limb is the right one in a mirror
+    return [row, [row[0], row[1].slice(0, -1) + 'L', mirror(row[2]), mirror(row[3]), row[4]]];
+  })
+  .map(([zone, name, a, b, r]) => {
+    const bone = BONE[name],
+      local = p => new THREE.Vector3(...p).applyMatrix4(BIND[bone].inverse);
+    return { zone, bone, la: local(a), lb: local(b), r };
+  });
 
 /* ------------------------------------------------------------------- pose -- */
 
@@ -20839,16 +21263,17 @@ class Pose {
     this.gunP = new THREE.Vector3();
     this.gunQ = new THREE.Quaternion();
     this.eye = new THREE.Vector3();
-    this.capsules = HITBOXES.map(h => ({ zone: h.zone, r: h.r, a: new THREE.Vector3(), b: new THREE.Vector3() }));
+    this.capsules = HITBOXES.map(h => ({ zone: h.zone, r: h.r[0], a: new THREE.Vector3(), b: new THREE.Vector3() }));
   }
 
-  /** Refresh hitbox capsules from the bones. */
-  placeCapsules() {
+  /** Refresh the hitbox capsules from the bones, as thick as the suit worn. */
+  placeCapsules(suit = 0) {
     for (let i = 0; i < HITBOXES.length; i++) {
       const h = HITBOXES[i],
         c = this.capsules[i];
       c.a.copy(h.la).applyQuaternion(this.q[h.bone]).add(this.p[h.bone]);
       c.b.copy(h.lb).applyQuaternion(this.q[h.bone]).add(this.p[h.bone]);
+      c.r = h.r[suit];
     }
     return this.capsules;
   }
@@ -26422,7 +26847,182 @@ class ViewHand {
 
 
 /* ============================================================================
- * §15b  FIRST-PERSON VIEW
+ * §15b  SIGHTS ON THE PLAYER'S GUN
+ * ----------------------------------------------------------------------------
+ * Holographic sight, flip-to-side magnifier and laser module in the first-person
+ * view. The reticle is not painted on the glass: as in a real holographic sight
+ * it hangs far away on the line of fire. However the gun sways, it stays in the
+ * middle of the screen, where the bullets go, and shows only through the window.
+ * ========================================================================== */
+
+/**
+ * Glass with a reticle: a ring with four ticks and a tiny open ring in the middle, nothing solid.
+ * `ink` is the light of the reticle, `span` the size of the big ring as a tangent, `line` half the width of its lines
+ * in pixels, `glass` colour and density of the pane.
+ */
+function reticleMaterial(uniforms) {
+  const material = new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide });
+  material.onBeforeCompile = shader => {
+    Object.assign(shader.uniforms, uniforms);
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 vRay;\nvarying vec2 vPane;')
+      .replace('#include <project_vertex>', '#include <project_vertex>\nvRay = mvPosition.xyz;\nvPane = uv;');
+    shader.fragmentShader = shader.fragmentShader
+      .replace(
+        '#include <common>',
+        `#include <common>
+        varying vec3 vRay;
+        varying vec2 vPane;
+        uniform vec3 ink;
+        uniform float span, line;
+        uniform vec4 glass;
+        // Coverage of a line whose middle is d pixels away.
+        float stroke(float d) { return 1.0 - smoothstep(line - 0.5, line + 0.5, abs(d)); }`,
+      )
+      .replace(
+        '#include <opaque_fragment>',
+        `
+        vec2 q = vRay.xy / -vRay.z / span;
+        float r = length(q), px = max(fwidth(r), 1e-5);
+        vec2 a = abs(q);
+        float tick = max(stroke(a.x / px) * step(1.0, a.y) * step(a.y, 1.42), stroke(a.y / px) * step(1.0, a.x) * step(a.x, 1.42));
+        // The ring in the middle never closes to a dot, however small the picture is.
+        float lit = max(max(stroke((r - 1.0) / px), stroke(r / px - max(0.17 / px, line + 1.7))), tick) * step(r, 2.0);
+        // Coated glass: darker towards the rim, with the sky in its upper left corner.
+        float sky = smoothstep(0.55, 0.0, length((vPane - vec2(0.3, 0.74)) * vec2(1.0, 1.5)));
+        diffuseColor.a = mix(glass.a, 1.0, lit);
+        outgoingLight = mix(glass.rgb * (0.6 + 0.6 * vPane.y) + vec3(0.1, 0.15, 0.19) * sky, ink, lit);
+        #include <opaque_fragment>`,
+      );
+  };
+  return material;
+}
+
+/** Attachments in the player's hands: which ones are mounted, how they move, and where the laser starts. */
+class SightRig {
+  /** Distance from the eye to the window: alone, and with the magnifier in between. */
+  static EYE = [0.205, 0.178];
+
+  /** `gun` is the group that moves with the weapon, `material` the one the weapon is made of. */
+  constructor(gun, material) {
+    this.gun = gun;
+    this.key = '';
+    this.model = null;
+    this.sight = 'iron';
+    this.laser = 'off';
+    this.aside = 1; // 0 behind the sight, 1 swung out to the right
+    this.meshes = {};
+    this.ink = { value: new THREE.Color(1, 1, 1) };
+    this.line = { value: 0.8 };
+    const glass = (r, g, b, a, span) => ({
+        ink: this.ink,
+        line: this.line,
+        span: { value: span },
+        glass: { value: new THREE.Vector4(r, g, b, a) },
+      }),
+      pane = (this.pane = glass(0.2, 0.32, 0.4, 0.08, 0.0132)),
+      lens = (this.lens = glass(0.02, 0.035, 0.05, 0.9, 0.034)),
+      add = (name, geometry, mat, order = 0) => {
+        const m = (this.meshes[name] = new THREE.Mesh(geometry, mat));
+        m.matrixAutoUpdate = false;
+        m.frustumCulled = false;
+        m.visible = false;
+        m.renderOrder = order;
+        gun.add(m);
+      };
+    for (const name of ['rail', 'holo', 'clamp', 'magnifier', 'laser']) add(name, new THREE.BufferGeometry(), material);
+    add('pane', OpticModels.get('pane'), reticleMaterial(pane), 1);
+    // Looking through the magnifier: first the lens cuts the gun behind it out of the picture, which leaves the
+    // enlarged world, then it is drawn as glass with the reticle, and a ring of shadow falls round it.
+    add('cut', OpticModels.get('lens'), new THREE.MeshBasicMaterial({ colorWrite: false }), -5);
+    add('lens', OpticModels.get('lens'), reticleMaterial(lens), 2);
+    add(
+      'shade',
+      OpticModels.get('shade'),
+      new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false }),
+      3,
+    );
+  }
+
+  /** Bolt on what the player has chosen for this gun. Returns true if a sight sits on the rail. */
+  mount(model, sight, laser) {
+    const key = `${model.id} ${sight} ${laser}`;
+    if (key === this.key) return this.sight !== 'iron';
+    this.key = key;
+    this.model = model;
+    this.sight = model.mount?.rail && sight ? sight : 'iron';
+    this.laser = model.mount?.laser && laser ? laser : 'off';
+    const M = this.meshes,
+      on = this.sight !== 'iron',
+      large = this.sight === 'magnified',
+      lit = this.laser !== 'off',
+      /** Give a mesh its geometry and its place on the gun. */
+      put = (name, geometry, place) => {
+        const m = M[name];
+        m.visible = !!geometry;
+        if (!geometry) return;
+        m.geometry = geometry;
+        place?.call(Mount, model, m.matrix);
+        m.matrixWorldNeedsUpdate = true;
+      };
+    put('rail', on && model.extra.rail, (_, out) => out.identity());
+    put('holo', on && OpticModels.get('holo'), Mount.holo);
+    put('pane', on && OpticModels.get('pane'), Mount.holo);
+    put('clamp', large && OpticModels.get('clamp'), Mount.clamp);
+    put('magnifier', large && OpticModels.get('magnifier'));
+    put('cut', large && OpticModels.get('lens'));
+    put('lens', large && OpticModels.get('lens'));
+    put('laser', lit && OpticModels.get(this.laser), Mount.laser);
+    M.shade.visible = false;
+    this.swingTo(this.aside);
+    return on;
+  }
+
+  /** Turn the magnifier on its hinge. */
+  swingTo(aside) {
+    this.aside = aside;
+    if (this.sight !== 'magnified') return;
+    const M = this.meshes,
+      at = Mount.magnifier(this.model, smooth01(aside), _st.m);
+    for (const name of ['magnifier', 'cut', 'lens', 'shade']) {
+      M[name].matrix.copy(at);
+      M[name].matrixWorldNeedsUpdate = true;
+    }
+  }
+
+  /** Move towards the side the player wants, and clear the glass as the eye comes up to it. */
+  update(dt, aside, ads, color, height) {
+    if (this.sight === 'iron') return;
+    const want = aside ? 1 : 0;
+    if (this.aside !== want) this.swingTo(approach(this.aside, want, dt / MAGNIFIER.time));
+    this.ink.value.set(color).multiplyScalar(1.7);
+    this.line.value = clamp(height / 1100, 0.75, 2.5);
+    this.pane.glass.value.w = lerp(0.1, 0.035, ads);
+    // From the hip the lens is a dark mirror; up close there is nothing but the picture in it.
+    const near = this.sight === 'magnified' ? ads * (1 - smooth01(this.aside)) : 0;
+    this.lens.glass.value.w = lerp(0.86, 0.0, smoothstep(0.35, 0.95, near));
+    this.meshes.shade.visible = near > 0.5;
+    this.meshes.shade.material.opacity = smoothstep(0.5, 1, near);
+  }
+
+  /** Height and place of the line of sight for aiming, or null over the irons. */
+  axis() {
+    if (this.sight === 'iron') return null;
+    const { y, z } = Mount.axis(this.model),
+      pane = z + 0.006;
+    return { y, z: pane, eye: lerp(...SightRig.EYE, 1 - (this.sight === 'magnified' ? smooth01(this.aside) : 1)) };
+  }
+
+  /** Where the beam leaves the laser, in the frame of the gun; null without one. */
+  source(out) {
+    if (this.laser === 'off') return null;
+    return out.set(...OpticModels.EYE).applyMatrix4(this.meshes.laser.matrix);
+  }
+}
+
+
+/* ============================================================================
+ * §15c  FIRST-PERSON VIEW
  * ----------------------------------------------------------------------------
  * The weapon in front of the camera and what the hands do with it. It lives in
  * its own small scene, drawn after the world with a cleared depth buffer, so a
@@ -26965,6 +27565,9 @@ class ViewModel {
     this.row = new Array(6).fill(0);
     /* What this frame's action does: left-hand track, bolt travel and turn, bolt cycle, pump, magazine, stim. */
     this.now = { left: null, t: 0, bolt: 0, turn: 0, rack: -1, pump: 0, mag: 1, gone: false, item: null };
+    this.sights = new SightRig(this.gun, this.materials.gun);
+    /* How far the gun is turned away from its resting pose; the laser follows it. */
+    this.stray = new THREE.Quaternion();
     this.makeFlash();
   }
 
@@ -27077,6 +27680,7 @@ class ViewModel {
     for (const m of Object.values(this.parts)) this.gun.remove(m);
     this.parts = {};
     for (const [name, geometry] of Object.entries({ ...this.model.parts, ...this.model.extra })) {
+      if (name === 'rail') continue; // comes with the sight
       const m = new THREE.Mesh(geometry, this.materials.gun);
       m.matrixAutoUpdate = false;
       m.frustumCulled = false;
@@ -27206,7 +27810,7 @@ class ViewModel {
   /**
    * ctx: { id, team, suit, state, t, dur, empty, stage, item, power, launched, fuse, ads, sinceShot, mag, swing,
    *        speed, sprint, slide, crouch, onGround, moveX, yawRate, pitchRate, rest, hidden, aspect, quaternion, sunlit,
-   *        probe, bobbing }
+   *        probe, bobbing, sight, laser, aside, color, height }
    */
   update(dt, ctx) {
     this.setWeapon(ctx.id);
@@ -27215,12 +27819,17 @@ class ViewModel {
     const P = this.gunP,
       e = _st.e,
       ads = smooth01(ctx.ads);
+    const sighted = this.sights.mount(this.model, ctx.sight, ctx.laser);
+    if (this.parts.irons) this.parts.irons.visible = !sighted;
+    this.sights.update(dt, ctx.aside, ads, ctx.color || '#7dff9b', ctx.height || 1080);
     this.look(dt, ctx, ads);
     this.settle(dt, ctx);
     this.hold(P, e, ads);
+    this.stray.setFromEuler(e).invert();
     this.carry(P, e, ads);
     this.act(P, e, ctx, dt, ads);
     this.gunQ.setFromEuler(e);
+    this.stray.premultiply(this.gunQ);
     this.gun.matrix.compose(P, this.gunQ, _one);
     this.gun.matrixWorldNeedsUpdate = true;
     this.moveParts(dt);
@@ -27270,8 +27879,10 @@ class ViewModel {
     P.y -= 0.004 * this.crouch;
     e.set(...pose.rot, 'YXZ');
     if (!pose.rear) return;
-    const [ry, rz] = pose.rear,
-      [fy, fz] = pose.front,
+    const sight = this.sights.axis(),
+      [ry, rz] = sight ? [sight.y, sight.z] : pose.rear,
+      [fy, fz] = sight ? [sight.y, sight.z - 1] : pose.front,
+      away = sight ? -sight.eye - sight.z : pose.ads,
       tilt = -Math.atan2(fy - ry, rz - fz);
     // Put the rear sight on the camera axis and the front post level behind it.
     const c = Math.cos(tilt),
@@ -27280,7 +27891,7 @@ class ViewModel {
       zz = ry * s + rz * c;
     P.x = lerp(P.x, 0, ads);
     P.y = lerp(P.y, -yy, ads);
-    P.z = lerp(P.z, pose.ads - rz + (rz - zz) + rz, ads);
+    P.z = lerp(P.z, away - rz + (rz - zz) + rz, ads);
     e.x = lerp(e.x, tilt, ads);
     e.y = lerp(e.y, 0, ads);
     e.z = lerp(e.z, 0, ads);
@@ -29161,6 +29772,86 @@ class Weather {
 
 
 /* ============================================================================
+ * §16b  LASER SIGHT
+ * ----------------------------------------------------------------------------
+ * The beam of the module on the player's gun, seen in the dust of the air, and
+ * the dot where it lands. Purely a picture; the rules know nothing about it.
+ * ========================================================================== */
+
+/** One beam and one dot, stretched and placed by uniforms. */
+class LaserBeam {
+  static COLORS = { red: [1, 0.05, 0.03], green: [0.1, 1, 0.22] };
+
+  constructor(scene) {
+    const quad = new THREE.PlaneGeometry(2, 2),
+      own = (this.own = {
+        from: { value: new THREE.Vector3() },
+        to: { value: new THREE.Vector3() },
+        ink: { value: new THREE.Color() },
+        beam: { value: 1 },
+        time: SHARED.uTime,
+      }),
+      make = (vertexShader, fragmentShader) => {
+        const m = new THREE.Mesh(
+          quad,
+          new THREE.ShaderMaterial({
+            ...EFFECT_BLEND,
+            side: THREE.DoubleSide,
+            uniforms: own,
+            vertexShader,
+            fragmentShader,
+          }),
+        );
+        m.frustumCulled = false;
+        m.visible = false;
+        m.renderOrder = 83;
+        scene.add(m);
+        return m;
+      };
+    // Beam: a ribbon that always shows its broad side, at least about a pixel wide.
+    this.beam = make(
+      /* glsl */ `uniform vec3 from, to; varying vec2 vP; varying float vD;
+        void main(){ vec4 a = viewMatrix * vec4(from, 1.), b = viewMatrix * vec4(to, 1.); vec3 d = normalize(b.xyz - a.xyz + 1e-5), c = mix(a.xyz, b.xyz, position.y * .5 + .5);
+          vec3 side = normalize(cross(d, c)); c += side * position.x * max(.0016, -c.z * .0009); vP = position.xy; vD = distance(a.xyz, c); gl_Position = projectionMatrix * vec4(c, 1.); }`,
+      /* glsl */ `uniform vec3 ink; uniform float beam, time; varying vec2 vP; varying float vD;
+        float h(float n){ return fract(sin(n * 91.7) * 4375.5); }
+        float dust(float x){ float i = floor(x), f = fract(x); return mix(h(i), h(i + 1.), f * f * (3. - 2. * f)); }
+        void main(){ float mote = .45 + .8 * dust(vD * 7. - time * .7) * dust(vD * 2.3 + time * .4) + .25 * dust(vD * 31. + time * 1.3);
+          float a = (1. - vP.x * vP.x) * mix(1., .22, smoothstep(0., 9., vD)) * smoothstep(0., .02, vD) * mote * beam; gl_FragColor = vec4(ink * .75, 1.);
+          #include <tonemapping_fragment>
+          #include <colorspace_fragment>
+          gl_FragColor.rgb *= a; gl_FragColor.a = 0.; }`,
+    );
+    // Dot: a small core in a soft glow. It never fills more than the open ring of the crosshair.
+    this.dot = make(
+      /* glsl */ `uniform vec3 to; varying vec2 vP;
+        void main(){ vec4 c = viewMatrix * vec4(to, 1.); c.xyz *= .995; vP = position.xy; c.xy += position.xy * max(.013, -c.z * .0052); gl_Position = projectionMatrix * c; }`,
+      /* glsl */ `uniform vec3 ink; uniform float time; varying vec2 vP;
+        void main(){ float r = length(vP), speck = .9 + .1 * sin(time * 61.) * sin(time * 47.), core = smoothstep(.36, .2, r) * speck, glow = pow(max(0., 1. - r), 2.6) * .4;
+          gl_FragColor = vec4(mix(ink, vec3(1.), core * .35) * 5., 1.);
+          #include <tonemapping_fragment>
+          #include <colorspace_fragment>
+          gl_FragColor.rgb *= core + glow; gl_FragColor.a = 0.; }`,
+    );
+  }
+
+  /** Show it from one point to another; `beam` is the strength of the ray, 0 leaves only the dot. */
+  show(from, to, color, beam) {
+    this.own.from.value.copy(from);
+    this.own.to.value.copy(to);
+    this.own.ink.value.setRGB(...LaserBeam.COLORS[color]);
+    this.own.beam.value = beam;
+    this.beam.visible = beam > 0;
+    this.dot.visible = true;
+  }
+  /** Switch it off. */
+  hide() {
+    this.beam.visible = this.dot.visible = false;
+  }
+}
+
+
+/* ============================================================================
  * §17  COMBATANTS, HITBOXES AND ARMOR
  * ----------------------------------------------------------------------------
  * A Combatant is one soldier, human or bot. Both are driven by the same command
@@ -29331,7 +30022,9 @@ class Combatant {
       a.pitch = this.pitch;
       a.ground[0] = a.ground[1] = 0;
       solvePose(a, this.pose);
-      this.pose.placeCapsules();
+      // Shots count wherever a bot is seen, plates included. The player's own outline is nobody's business: a heavy suit
+      // must not make them easier to hit.
+      this.pose.placeCapsules(this.isBot && Armor.worn(this.armor) ? this.armor.suit : 0);
     }
     return this.pose.capsules;
   }
@@ -29584,6 +30277,8 @@ const NADE_GRAVITY = GRAVITY * 1.15;
 const FRAGMENTS = { count: 15, reach: 1.5 }; // marks left on nearby walls; reach is in blast radii
 const SHELL_HEIGHT = 60; // airstrike shells start above every roof and crane
 
+const NOBODY = [];
+
 /**
  * Bullets, grenades, airstrike shells and knives. Bullets are projectiles with travel time, drop and drag, not
  * instant rays.
@@ -29597,6 +30292,7 @@ class Ballistics {
     this.grenades = [];
     this.strikes = [];
     this.tr = new Trace();
+    this.line = new THREE.Vector3(); // scratch: direction of the sight
     this.serial = 0;
   }
 
@@ -29611,7 +30307,7 @@ class Ballistics {
   /* ------------------------------------------------------------- bullets ---- */
 
   /** Launch every projectile of one shot along `dir`, scattered inside a cone. */
-  fire(owner, def, origin, yaw, pitch, spreadDeg) {
+  fire(owner, def, origin, yaw, pitch, spreadDeg, sure = null) {
     const n = def.pellets || 1,
       zero = (GRAVITY * 25) / (2 * def.velocity * def.velocity); // sights are zeroed at 25 m
     for (let i = 0; i < n; i++) {
@@ -29625,9 +30321,12 @@ class Ballistics {
         start: new THREE.Vector3(),
         hit: [],
       };
-      dirFromAngles(yaw + (Math.cos(a) * r) / Math.max(0.2, Math.cos(pitch)), pitch + Math.sin(a) * r + zero, b.v);
+      // The first bullet, or the first pellet, goes to whoever is in the middle of the sight.
+      b.sure = i ? null : sure;
+      if (b.sure) b.v.copy(sure.dir);
+      else dirFromAngles(yaw + (Math.cos(a) * r) / Math.max(0.2, Math.cos(pitch)), pitch + Math.sin(a) * r + zero, b.v);
       b.v.multiplyScalar(def.velocity * (n > 1 ? randRange(0.94, 1.04) : 1));
-      b.p.copy(origin);
+      b.p.copy(b.sure ? sure.eye : origin);
       b.q.copy(origin);
       b.start.copy(origin);
       b.owner = owner;
@@ -29646,6 +30345,58 @@ class Ballistics {
       this.bullets.push(b);
     }
     this.warn(owner, origin, yaw, pitch);
+  }
+
+  /**
+   * What the middle of the screen rests on: the nearest enemy hitbox with nothing solid in front of it, or null.
+   *
+   * Two lines count: the one of the last picture, with everybody where that picture showed them (`match.sight`, left
+   * there by the renderer), and the one of this very tick. So a shot registers on what the player saw, at any frame
+   * rate and however fast the target runs. The crosshair asks the same question for its colour.
+   */
+  sure(owner, eye, yaw, pitch) {
+    const seen = this.match.sight;
+    return (
+      (seen && this.along(owner, seen.eye, seen.dir, seen.at)) ||
+      this.along(owner, eye, dirFromAngles(yaw, pitch, this.line), null)
+    );
+  }
+
+  /** Nearest enemy hitbox along a line, if it is in the open. `at` says where a picture showed each fighter. */
+  along(owner, eye, dir, at) {
+    let best = null;
+    const list = this.match.combatants;
+    for (let i = 0; i < list.length; i++) {
+      const c = list[i];
+      if (!c.alive || !owner.isEnemy(c)) continue;
+      const p = at?.[i],
+        x = eye.x + (p ? c.pos.x - p.x : 0),
+        y = eye.y + (p ? c.pos.y - p.y : 0),
+        z = eye.z + (p ? c.pos.z - p.z : 0),
+        // Generous by less than half a pixel, so that the very edge of a figure counts as well, and by what the swinging
+        // arms and legs of a runner cover between two ticks.
+        fat = 0.006 + 0.0004 * Math.hypot(c.pos.x - x, c.pos.z - z) + 0.004 * Math.hypot(c.vel.x, c.vel.z),
+        h = rayCombatant(c, this.match.tick, x, y, z, dir.x, dir.y, dir.z, best ? best.t : 220, fat);
+      if (h) best = { c, t: h.t, zone: h.zone, eye: null, dir: null };
+    }
+    if (!best) return null;
+    const t = best.t;
+    this.world.trace(
+      eye.x,
+      eye.y,
+      eye.z,
+      eye.x + dir.x * t,
+      eye.y + dir.y * t,
+      eye.z + dir.z * t,
+      0,
+      0,
+      B_SHOT,
+      this.tr,
+    );
+    if (this.tr.f < 1) return null;
+    best.eye = eye.clone();
+    best.dir = dir.clone();
+    return best;
   }
 
   /** Bots notice when somebody shoots at them, even if the shot misses. */
@@ -29691,11 +30442,16 @@ class Ballistics {
       b.dead = true;
       return;
     }
+    // A bullet that was fired with an enemy in the middle of the sight registers at once.
+    const sure = b.sure?.c.alive ? b.sure : null;
+    b.sure = null;
     // Air resistance and gravity bend the path a little more every tick.
     b.q.copy(b.p);
-    b.v.multiplyScalar(1 - b.def.drag * TICK);
-    b.v.y -= GRAVITY * TICK;
-    let left = b.v.length() * TICK;
+    if (!sure) {
+      b.v.multiplyScalar(1 - b.def.drag * TICK);
+      b.v.y -= GRAVITY * TICK;
+    }
+    let left = Math.max(b.v.length() * TICK, sure ? sure.t + 0.05 : 0);
     const d = _v1.copy(b.v).normalize();
     let dx = d.x,
       dy = d.y,
@@ -29706,12 +30462,15 @@ class Ballistics {
     for (let guard = 0; guard < 6 && left > 1e-4; guard++) {
       const p = b.p,
         t = this.tr;
-      this.world.trace(p.x, p.y, p.z, p.x + dx * left, p.y + dy * left, p.z + dz * left, 0, 0, B_SHOT, t);
-      const wall = t.f * left;
-      // Closest living enemy before the wall.
-      let victim = null,
-        hit = null;
-      const list = this.match.combatants;
+      // Closest living enemy before the first wall.
+      let victim = guard === 0 && sure ? sure.c : null,
+        hit = victim && sure,
+        wall = 0;
+      if (!victim) {
+        this.world.trace(p.x, p.y, p.z, p.x + dx * left, p.y + dy * left, p.z + dz * left, 0, 0, B_SHOT, t);
+        wall = t.f * left;
+      }
+      const list = victim ? NOBODY : this.match.combatants;
       for (let i = 0; i < list.length; i++) {
         const c = list[i];
         if (!c.alive || !b.owner.isEnemy(c) || b.hit.includes(c.id)) continue;
@@ -30267,6 +31026,8 @@ class WeaponController {
     this.kick = { x: 0, y: 0 };
     this.glide = { x: 0, y: 0 }; // speed at which the view returns after a burst
     this.sway = { x: 0, y: 0 };
+    this.fit = null; // (gun, 'sight' or 'laser') => what the player has mounted; bots have nothing
+    this.near = new Set(); // guns whose magnifier stands behind the sight; the others have it at the side
     this.reset();
   }
 
@@ -30335,6 +31096,26 @@ class WeaponController {
   get busy() {
     return this.state !== 'ready';
   }
+  /** Sight on the gun in hand: 'iron', 'holo' or 'magnified'. `fit` is where the player keeps these choices. */
+  get sight() {
+    return this.fit?.(this.id, 'sight') || 'iron';
+  }
+  /** Laser on the gun in hand: 'off', 'red' or 'green'. */
+  get laser() {
+    return this.fit?.(this.id, 'laser') || 'off';
+  }
+  /** Is there a magnifier behind the sight right now? */
+  get magnified() {
+    return this.sight === 'magnified' && this.near.has(this.id);
+  }
+  /** Swing the magnifier to the side or back behind the sight. Returns false if there is none. */
+  flip() {
+    if (this.sight !== 'magnified') return false;
+    if (!this.near.delete(this.id)) this.near.add(this.id);
+    bus.emit('flip', { c: this.owner, near: this.magnified });
+    return true;
+  }
+
   /** Magnification in use, for the camera. */
   get zoom() {
     const d = this.def;
@@ -30342,7 +31123,7 @@ class WeaponController {
       ? this.adsT > 0.95 && this.scope
         ? d.scope[this.scope - 1]
         : 1
-      : lerp(1, d.adsZoom || 1, smooth01(this.adsT));
+      : lerp(1, this.magnified ? MAGNIFIER.zoom : d.adsZoom || 1, smooth01(this.adsT));
   }
   /** Looking through a scope? */
   get scoped() {
@@ -30680,8 +31461,13 @@ class WeaponController {
     const eye = c.eye(new THREE.Vector3()),
       yaw = c.yaw - this.punch.x - this.sway.x,
       pitch = clamp(c.pitch + this.punch.y + this.sway.y, -1.55, 1.55);
-    // Nobody holds a gun perfectly still: a bot's hands add a cone of their own.
-    match.ballistics.fire(c, def, eye, yaw, pitch, c.brain ? Math.hypot(this.spread(), c.brain.cone) : this.spread());
+    // Whoever the player has in the middle of the crosshair or sight is hit, whatever the spread. A sniper rifle has
+    // neither until it is scoped. And nobody holds a gun perfectly still: a bot's hands add a cone of their own.
+    if (c.brain) match.ballistics.fire(c, def, eye, yaw, pitch, Math.hypot(this.spread(), c.brain.cone));
+    else {
+      const sure = def.scope && !this.scoped ? null : match.ballistics.sure(c, eye, yaw, pitch);
+      match.ballistics.fire(c, def, eye, yaw, pitch, this.spread(), sure);
+    }
     // Next step of the spray pattern, softened by sights, crouch and stimulants.
     const i = Math.floor(this.shots) % def.pattern.length,
       step = def.pattern[i],
@@ -33783,6 +34569,8 @@ class Match {
     this.searched = new Map(); // per side: when each patch of the map was last looked at
     this.uav = new Map();
     this.sniperLuck = rand(); // 0..1, added to the number of snipers a side may have and rounded down
+    /* The line of sight in the last picture the player saw, and where it showed everybody. Without a screen: null. */
+    this.sight = null;
     this.stats = { stuck: 0, shots: 0 };
     this.ballistics = new Ballistics(this);
     this.nav.heat.fill(0);
@@ -35215,6 +36003,100 @@ const MODE_CLASSES = { tdm: TeamDeathmatch, gungame: GunGame, ctf: CaptureTheFla
 
 
 /* ============================================================================
+ * §26b  CROSSHAIR
+ * ----------------------------------------------------------------------------
+ * One drawing for the game and for the menu in which it is chosen. Every shape
+ * leaves the middle free: a thin open ring marks the point where the bullet
+ * goes, and what is inside it stays visible.
+ * ========================================================================== */
+
+/** A crosshair in an SVG of its own, centred on the element it was given. */
+class Crosshair {
+  /** Directions of the pieces of each shape in degrees. Every piece is drawn pointing up and then turned. */
+  static TURNS = {
+    lines: [0, 90, 180, 270],
+    tee: [90, 180, 270],
+    corners: [45, 135, 225, 315],
+    arrows: [0, 90, 180, 270],
+    circle: [],
+    ring: [],
+  };
+
+  /** What the player has chosen in the settings. */
+  static choice() {
+    const S = Settings.data;
+    return {
+      style: S.crossStyle,
+      length: S.crossLength,
+      width: S.crossWidth,
+      ring: S.crossRing,
+      outline: S.crossOutline,
+    };
+  }
+
+  constructor(host) {
+    this.svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    this.svg.setAttribute('viewBox', '-150 -150 300 300');
+    this.svg.setAttribute('aria-hidden', 'true');
+    host.append(this.svg);
+    this.gap = 0;
+    this.draw();
+  }
+
+  /** One piece as a path, `e` pixels longer at both ends for the outline. */
+  static piece(style, L, e) {
+    if (style === 'arrows') {
+      const a = L * 0.6 + e * 0.7;
+      return `M${-a} ${-a}L0 0L${a} ${-a}`;
+    }
+    if (style === 'corners') {
+      const b = (L + e) * Math.SQRT1_2;
+      return `M${-b} ${b}L0 0L${b} ${b}`;
+    }
+    return `M0 ${e}V${-L - e}`;
+  }
+
+  /** Build the drawing for a set of choices. */
+  draw(look = Crosshair.choice()) {
+    const { style, length: L, width: W, ring: R, outline } = look,
+      line = (d, w, ink) => `<path d="${d}" fill="none" stroke="${ink}" stroke-width="${w}" stroke-linejoin="miter"/>`,
+      loop = (r, w, ink, cls = '') =>
+        `<circle class="${cls}" r="${r}" fill="none" stroke="${ink}" stroke-width="${w}"/>`,
+      dark = 'rgba(0,0,0,.6)',
+      thin = W > 1 ? 1.5 : 1; // of the ring in the middle
+    let s = '';
+    for (const turn of Crosshair.TURNS[style])
+      s += `<g data-turn="${turn}">${outline ? line(Crosshair.piece(style, L, 1), W + 2, dark) : ''}${line(Crosshair.piece(style, L, 0), W, 'currentColor')}</g>`;
+    if (style === 'circle') s += (outline ? loop(20, W + 2, dark, 'wide') : '') + loop(20, W, 'currentColor', 'wide');
+    // The outline of the ring lies outside of it, so the hole stays clear.
+    s += `<g class="ring">${outline ? loop(R + thin / 2 + 0.6, 1.2, dark) : ''}${loop(R, thin, 'currentColor')}</g>`;
+    this.svg.innerHTML = s;
+    this.look = look;
+    this.pieces = [...this.svg.querySelectorAll('[data-turn]')];
+    this.wide = [...this.svg.querySelectorAll('.wide')];
+    /* Closest that the pieces come to the middle. */
+    this.near = R + thin / 2 + 3;
+    const gap = this.gap;
+    this.gap = -1;
+    this.open(gap);
+  }
+
+  /** Move the pieces to `gap` pixels from the middle. */
+  open(gap) {
+    gap = Math.max(this.near, gap);
+    if (Math.abs(gap - this.gap) < 0.05) return;
+    this.gap = gap;
+    for (const p of this.pieces) {
+      // Corners sit on the diagonal, so their distance is longer by the square root of two.
+      const d = this.look.style === 'corners' ? (gap + this.look.length * 0.3) * Math.SQRT2 : gap;
+      p.style.transform = `rotate(${p.dataset.turn}deg) translateY(${-d.toFixed(2)}px)`;
+    }
+    for (const c of this.wide) c.setAttribute('r', (gap + 3).toFixed(2));
+  }
+}
+
+
+/* ============================================================================
  * §26a  HUD: HELPERS AND PICTURES
  * ----------------------------------------------------------------------------
  * The in-game overlay is plain DOM (crisp text, cheap compositing) plus one
@@ -35311,6 +36193,7 @@ const icon = (name, cls = '') =>
 const Pictures = {
   shaded: {},
   flat: {},
+  fitted: {}, // guns with attachments, taken when first asked for
   suits: [[], []], // [team][suit]
 
   /** Take them all. */
@@ -35318,44 +36201,32 @@ const Pictures = {
     const scene = new THREE.Scene(),
       camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.01, 12),
       sun = new THREE.DirectionalLight(0xfff2dc, 5.5),
-      fill = new THREE.DirectionalLight(0xbcd2ff, 1.6);
+      fill = new THREE.DirectionalLight(0xbcd2ff, 1.6),
+      material = Materials.uber({ probe: { value: new THREE.Vector4(0.9, 1, 0, 0.6) } });
     scene.environment = environment;
     scene.add(sun, fill, sun.target, fill.target);
+    this.studio = { renderer, scene, camera, sun, fill, material };
+    this.session(() => {
+      this.things();
+      this.soldiers(renderer, scene, camera, sun, fill);
+    });
+  },
+
+  /** Borrow the renderer of the game for a few pictures and hand it back as it was. */
+  session(work) {
+    const { renderer } = this.studio;
     renderer.setClearColor(0x000000, 0);
-    this.things(renderer, scene, camera, sun, fill);
-    this.soldiers(renderer, scene, camera, sun, fill);
+    work();
     renderer.setRenderTarget(null);
     renderer.setClearColor(0x9aa4ad, 1);
   },
 
   /** Weapons with the muzzle to the right, and the three stims. */
-  things(renderer, scene, camera, sun, fill) {
-    const mesh = new THREE.Mesh(
-        new THREE.BufferGeometry(),
-        Materials.uber({ probe: { value: new THREE.Vector4(0.9, 1, 0, 0.6) } }),
-      ),
-      box = new THREE.Box3(),
-      size = new THREE.Vector3(),
-      mid = new THREE.Vector3(),
-      wide = this.camera(renderer, scene, camera, 420, 150),
-      square = this.camera(renderer, scene, camera, 150, 150);
-    sun.position.set(2.2, 3, -1.4);
-    fill.position.set(1.4, -1.2, 1.6);
-    scene.add(mesh);
+  things() {
     for (const id of [...Object.keys(WEAPONS), ...CONSUMABLE_IDS]) {
-      const item = !!CONSUMABLES[id];
-      mesh.geometry = item ? ItemModels.get(id) : WeaponModels.get(id).world;
-      box.setFromBufferAttribute(mesh.geometry.attributes.position);
-      box.getSize(size);
-      box.getCenter(mid);
-      const half = item ? size.y * 0.52 : Math.max(size.z * 0.5, (size.y * 0.5 * 420) / 150) * 1.04,
-        high = item ? half : (half * 150) / 420;
-      Object.assign(camera, { left: -half, right: half, top: high, bottom: -high });
-      // Weapons from the side; stims from the front and a little above.
-      camera.position.copy(mid).add(item ? _v1.set(1.3, 0.5, 2.7) : _v1.set(3, 0, 0));
-      camera.lookAt(mid);
-      camera.updateProjectionMatrix();
-      const canvas = (item ? square : wide)(),
+      const canvas = CONSUMABLES[id]
+          ? this.shoot([[ItemModels.get(id)]], true)
+          : this.shoot([[WeaponModels.get(id).world]]),
         g = canvas.getContext('2d');
       this.shaded[id] = canvas.toDataURL();
       g.globalCompositeOperation = 'source-atop';
@@ -35363,10 +36234,65 @@ const Pictures = {
       g.fillRect(0, 0, canvas.width, canvas.height);
       this.flat[id] = canvas.toDataURL();
     }
-    wide.done();
-    square.done();
-    scene.remove(mesh);
-    mesh.material.dispose();
+  },
+
+  /** Photograph geometries, each with an optional placement: guns from the side, stims from the front. */
+  shoot(list, item = false, width = 420, height = item ? width : Math.round((width * 150) / 420)) {
+    const { renderer, scene, camera, sun, fill, material } = this.studio,
+      box = new THREE.Box3(),
+      one = new THREE.Box3(),
+      size = new THREE.Vector3(),
+      mid = new THREE.Vector3(),
+      meshes = list.map(([geometry, matrix]) => {
+        const m = new THREE.Mesh(geometry, material);
+        if (matrix) m.applyMatrix4(matrix);
+        m.updateMatrixWorld();
+        box.union(one.setFromBufferAttribute(geometry.attributes.position).applyMatrix4(m.matrixWorld));
+        return m;
+      });
+    if (item) width = height = 150;
+    sun.position.set(2.2, 3, -1.4);
+    fill.position.set(1.4, -1.2, 1.6);
+    box.getSize(size);
+    box.getCenter(mid);
+    const half = item ? size.y * 0.52 : Math.max(size.z * 0.5, (size.y * 0.5 * width) / height) * 1.04,
+      high = (half * height) / width;
+    Object.assign(camera, { left: -half, right: half, top: high, bottom: -high });
+    camera.position.copy(mid).add(item ? _v1.set(1.3, 0.5, 2.7) : _v1.set(3, 0, 0));
+    camera.lookAt(mid);
+    camera.updateProjectionMatrix();
+    scene.add(...meshes);
+    const take = this.camera(renderer, scene, camera, width, height),
+      canvas = take();
+    take.done();
+    scene.remove(...meshes);
+    return canvas;
+  },
+
+  /** Picture of a gun with whatever the player has mounted on it. */
+  gun(id) {
+    const model = WeaponModels.get(id),
+      sight = (model.mount?.rail && Settings.get(`sight_${id}`)) || 'iron',
+      laser = (model.mount?.laser && Settings.get(`laser_${id}`)) || 'off',
+      key = `${id} ${sight} ${laser}`;
+    if (sight === 'iron' && laser === 'off') return this.shaded[id];
+    if (this.fitted[key]) return this.fitted[key];
+    const list = Object.entries(model.parts)
+        .filter(([name]) => name !== 'irons' || sight === 'iron')
+        .map(([, geometry]) => [geometry]),
+      at = place => place(new THREE.Matrix4());
+    if (sight !== 'iron') {
+      if (model.extra.rail) list.push([model.extra.rail]);
+      list.push([OpticModels.get('holo'), at(m => Mount.holo(model, m))]);
+    }
+    if (sight === 'magnified')
+      list.push(
+        [OpticModels.get('clamp'), at(m => Mount.clamp(model, m))],
+        [OpticModels.get('magnifier'), at(m => Mount.magnifier(model, 0, m))],
+      );
+    if (laser !== 'off') list.push([OpticModels.get(laser), at(m => Mount.laser(model, m))]);
+    this.session(() => (this.fitted[key] = this.shoot(list, false, 640).toDataURL()));
+    return this.fitted[key];
   },
 
   /** A soldier of each team in all six suits, from the thighs up. */
@@ -35433,6 +36359,10 @@ const Pictures = {
   img(id, shaded = false) {
     return el('img', { src: (shaded ? this.shaded : this.flat)[id], alt: WEAPONS[id]?.short || '' });
   },
+  /** Image element of a gun the player owns, with its attachments. */
+  own(id) {
+    return el('img', { src: MOUNTS[id] ? this.gun(id) : this.shaded[id], alt: WEAPONS[id]?.short || '' });
+  },
 };
 
 
@@ -35460,6 +36390,8 @@ class Hud {
     this.stats = { shots: 0, hits: 0 };
     this.radar = new Radar($('radar'), game.map);
     this.gap = 0;
+    this.cross = new Crosshair($('cross'));
+    bus.on('setting', ({ key }) => key.startsWith('cross') && this.cross.draw());
     this.markT = 9;
     this.buildScopeMarks();
   }
@@ -36123,8 +37055,27 @@ class Hud {
   updateCrosshair(dt, me, w) {
     const c = $('cross'),
       d = w.def,
-      show = me.alive && !w.scoped && !(d.isGun && w.adsT > 0.65 && !d.scope) && this.match.phase !== 'over';
-    setStyle(c, 'opacity', show ? (d.scope ? 0.45 : 1) : 0);
+      // A sniper rifle has no mark in the middle until it is scoped; with sights at the eye there is the sight.
+      blind = !!d.scope,
+      show = me.alive && !w.scoped && !(d.isGun && w.adsT > 0.65 && !blind) && this.match.phase !== 'over',
+      eye = me.eye(_v1),
+      hot =
+        me.alive &&
+        d.isGun &&
+        !(blind && !w.scoped) &&
+        this.match.ballistics.sure(me, eye, me.yaw - w.punch.x - w.sway.x, me.pitch + w.punch.y + w.sway.y),
+      target = this.aimedAt,
+      own = Settings.get('crosshair'),
+      // Red means: a shot fired now is a hit. For those who chose red it turns yellow.
+      ink = hot
+        ? own === '#ff5a3c'
+          ? '#ffe14d'
+          : '#ff5b3d'
+        : target && !me.isEnemy(target)
+          ? TEAMS[me.team].color
+          : own;
+    this.game.view.reticle = ink;
+    setStyle(c, 'opacity', show ? (blind ? 0.5 : 1) : 0);
     if (!show) return;
     const px =
         ((Math.tan((d.isGun ? w.spread() : 0.7) * DEG) / Math.tan((this.game.view.camera.fov * DEG) / 2)) *
@@ -36132,14 +37083,9 @@ class Hud {
         2,
       want = Settings.get('dynamicCrosshair') ? clamp(px, 3, 130) + 4 : 9;
     this.gap = damp(this.gap, want, want > this.gap ? 30 : 14, dt);
-    const g = (this.gap + 4.5).toFixed(1),
-      l = c.children;
-    setStyle(l[0], 'transform', `translateY(-${g}px)`);
-    setStyle(l[1], 'transform', `translateY(${g}px)`);
-    setStyle(l[2], 'transform', `translateX(-${g}px)`);
-    setStyle(l[3], 'transform', `translateX(${g}px)`);
-    const target = this.aimedAt;
-    setStyle(c, 'color', target ? (me.isEnemy(target) ? '#ff5b3d' : TEAMS[me.team].color) : Settings.get('crosshair'));
+    this.cross.open(this.gap);
+    setClass(c, 'blind', blind);
+    setStyle(c, 'color', ink);
   }
 
   /** Scope overlay: hair lines, zoom level and breath. */
@@ -37184,6 +38130,8 @@ const CONTROLS = [
   ['B', 'Armory: guns, ammunition, armor and stims, while buying and at your buy zone'],
   ['T', 'Open the whole map on the radar, and close it'],
   ['X', 'Take armor off or put it on'],
+  ['Z', 'Swing the magnifier behind the sight, and back to the side'],
+  ['L', 'Laser on and off'],
   ['Tab', 'Scoreboard'],
   ['Esc', 'Pause and settings'],
 ];
@@ -37375,6 +38323,8 @@ class Input {
     if (code === 'KeyQ') this.wantLast = true;
     if (code === 'KeyX') this.on.armor();
     if (code === 'KeyT') this.on.radar();
+    if (code === 'KeyZ') this.on.magnifier();
+    if (code === 'KeyL') this.on.laser();
   }
   /** Fire and aim buttons; the first click also captures the mouse. */
   mouseDown(e) {
@@ -37496,6 +38446,7 @@ class TouchControls {
     ['swap', 'Swap'],
     ['shop', 'Shop'],
     ['bag', 'Bag'],
+    ['lens', '3x'], // only there while the gun in hand has a magnifier
     ['pause', 'Pause'],
     ['next', 'Next'], // these two are only there while watching a teammate
     ['skip', 'Skip'],
@@ -37555,6 +38506,10 @@ class TouchControls {
     }
     if (id === 'next') {
       this.on.watch();
+      return;
+    }
+    if (id === 'lens') {
+      this.on.magnifier();
       return;
     }
     if (id === 'ads') this.adsOn = !this.adsOn;
@@ -37665,6 +38620,7 @@ class TouchControls {
     const has = id => this.held.has(id) || this.taps.has(id),
       player = this.input.player;
     if (!player?.alive && (this.adsOn || this.crouchOn)) this.release();
+    setShown(this.buttons.lens, player?.weapon.sight === 'magnified');
     if (this.move) {
       c.forward = -this.stick.y;
       c.right = this.stick.x;
@@ -38070,6 +39026,10 @@ class GameView {
     this.death = null;
     this.watching = null; // teammate a fallen player looks over the shoulder of
     this.nades = [];
+    this.reticle = '#7dff9b'; // colour of the holographic sight; the HUD keeps it the same as the crosshair
+    this.loose = 0; // 1 while the laser follows a gun that points somewhere else, as in a reload
+    /* The laser: where the beam leaves the module, where its line starts, where it ends, and its direction. */
+    this.ray = Object.fromEntries(['from', 'start', 'to', 'dir'].map(k => [k, new THREE.Vector3()]));
     this.off = new THREE.Vector3();
     this.sunFloor = 0; // height of the ground the shadow map is centred on
     this.fovNow = 60;
@@ -38100,6 +39060,7 @@ class GameView {
     this.vm = new ViewModel();
     this.vm.setAtlas(this.library.particles);
     this.effects = new Effects(this.scene, this.library.particles);
+    this.laser = new LaserBeam(this.scene);
     this.flags = [new FlagView(this.scene, TEAM_T), new FlagView(this.scene, TEAM_CT)];
     this.nadeMaterial = Materials.uber({ probe: { value: new THREE.Vector4(1, 1, 0, 0.5) } });
     this.halo = new THREE.SpriteMaterial({
@@ -38655,6 +39616,8 @@ class GameView {
     this.indoor = damp(this.indoor, 1 - clamp01(this.probe.x * 2.2), 4, dt);
     this.adaptEyes(dt);
     if (first) this.updateHands(alpha, dt, c);
+    this.placeLaser(dt, c, first);
+    this.noteSight(alpha, c, first);
     this.hurt = damp(this.hurt, first ? smoothstep(45, 8, c.hp) * 0.9 : c && !c.alive && this.death ? 0.7 : 0, 5, dt);
     this.daze = Math.max(0, this.daze - dt * 0.42);
     const r = this.renderer;
@@ -38729,7 +39692,59 @@ class GameView {
       sunlit: this.probe.y,
       probe: this.probe,
       bobbing: Settings.get('viewBob'),
+      sight: w.sight,
+      laser: w.laser,
+      aside: !w.magnified,
+      color: this.reticle,
+      height: this.height * this.ratio,
     });
+  }
+
+  /** The laser of the player's gun: from its module to the first thing in the way. */
+  placeLaser(dt, c, first) {
+    const w = c?.weapon,
+      eye = this.camera.position,
+      { from, start, to, dir } = this.ray;
+    if (!first || w.laser === 'off' || !w.def.isGun || !this.vm.sights.source(from)) {
+      this.laser.hide();
+      return;
+    }
+    // Ready to fire, the gun only trembles about the line of sight. In a reload or a sprint the beam goes along.
+    this.loose = damp(this.loose, w.busy || c.sprinting ? 1 : 0.16, 11, dt);
+    dir
+      .set(0, 0, -1)
+      .applyQuaternion(_q1.identity().slerp(this.vm.stray, this.loose))
+      .applyQuaternion(this.camera.quaternion);
+    // The module sits beside the barrel, so its beam runs a hand's breadth to the lower left of the line of sight. Up
+    // close, where the dot is large, it therefore stays out of the ring in the middle.
+    start.set(-0.034, -0.036, 0).applyQuaternion(this.camera.quaternion).add(eye);
+    to.copy(start).addScaledVector(dir, 160);
+    this.camTrace ||= new Trace();
+    let far = this.world.trace(start.x, start.y, start.z, to.x, to.y, to.z, 0, 0, B_SHOT, this.camTrace).f * 160;
+    for (const o of this.match.combatants)
+      if (o !== c && o.alive)
+        far = rayCombatant(o, this.match.tick, start.x, start.y, start.z, dir.x, dir.y, dir.z, far)?.t ?? far;
+    this.vm.toWorld(from.toArray(), this.camera, from);
+    // Through a magnifier the beam would begin in mid-air, so that only its dot is drawn there.
+    this.laser.show(from, to.copy(start).addScaledVector(dir, far), w.laser, smoothstep(20, 34, this.camera.fov));
+  }
+
+  /** Tell the rules what this picture shows: the line through its middle, and where everybody stands in it. */
+  noteSight(alpha, c, first) {
+    const m = this.match;
+    if (!m) return;
+    if (!first || !c?.alive) {
+      m.sight = null;
+      return;
+    }
+    const s = (m.sight ||= {
+      eye: new THREE.Vector3(),
+      dir: new THREE.Vector3(),
+      at: m.combatants.map(() => new THREE.Vector3()),
+    });
+    s.eye.copy(this.camera.position);
+    s.dir.set(0, 0, -1).applyQuaternion(this.camera.quaternion);
+    m.combatants.forEach((o, i) => s.at[i].lerpVectors(o.prev, o.pos, alpha));
   }
 
   /** Put each flag on its stand, on its carrier's back or on the ground. */
@@ -38909,6 +39924,11 @@ class SoundCues {
     });
     on('dryfire', e => {
       if (mine(e.c)) audio.play('dry', { gain: 0.7, reverb: 0.05, priority: 1 });
+    });
+    on('flip', e => {
+      if (!mine(e.c)) return;
+      audio.play('boltBack', { gain: 0.3, rate: 1.55, reverb: 0.05, priority: 1 });
+      audio.play('magIn', { gain: 0.32, rate: 1.7, delay: MAGNIFIER.time * 0.85, reverb: 0.05, priority: 1 });
     });
     on('equip', e => {
       const s = WEAPONS[e.id].kind === 'melee' ? 'knifeDraw' : 'equip';
@@ -39290,7 +40310,7 @@ class InventorySheet {
       },
       el('b', {}, def.name),
       el('span', { class: 'state' }, InventorySheet.place(w, id)),
-      Pictures.img(id, true),
+      Pictures.own(id),
       el('span', { class: 'fact num' }, `${mag} loaded, ${reserve} in reserve`),
     );
   }
@@ -39406,6 +40426,11 @@ class InventorySheet {
             { class: 'btn', type: 'button', disabled: !m.canBuy(me), onclick: () => game.toggleShop() },
             'Armory ',
             el('kbd', {}, 'B'),
+          ),
+          el(
+            'button',
+            { class: 'btn', type: 'button', onclick: () => game.menus.sights.open() },
+            'Crosshair and sights',
           ),
           el('p', {}, 'Click a gun to take it into your hands. Click a suit to put it on, and again to take it off.'),
         ),
@@ -39548,16 +40573,18 @@ const Form = {
 class Menus {
   constructor(game) {
     this.game = game;
+    this.returnTo = []; // what had the focus under each screen that lies on top of another
     this.buildLobby();
     this.buildSettings();
     this.buildControls();
     this.buildPause();
+    this.sights = new SightsSheet(this);
     // Esc closes whatever is on top before the game sees the key.
     window.addEventListener(
       'keydown',
       e => {
         if (e.code !== 'Escape') return;
-        for (const id of ['settings', 'controls'])
+        for (const id of ['sights', 'settings', 'controls'])
           if (!$(id).hidden) {
             e.preventDefault();
             e.stopImmediatePropagation();
@@ -39597,11 +40624,13 @@ class Menus {
   /** Close a screen that was opened over another and return the focus. */
   back(id) {
     this.close(id);
-    this.returnTo?.focus({ preventScroll: true });
+    // The inventory shows the guns with their attachments, so it is drawn again.
+    if (id === 'sights' && this.game.bagOpen) this.game.inventory.show();
+    this.returnTo.pop()?.focus({ preventScroll: true });
   }
   /** Open a screen on top of the current one. */
   showOver(id) {
-    this.returnTo = document.activeElement;
+    this.returnTo.push(document.activeElement);
     this.open(id);
   }
   /** Tint the interface in the colour of the player's side. */
@@ -39712,6 +40741,7 @@ class Menus {
     );
     $('deploy').addEventListener('click', () => this.game.deploy());
     $('lobbySettings').addEventListener('click', () => this.showOver('settings'));
+    $('lobbySights').addEventListener('click', () => this.sights.open());
     $('lobbyControls').addEventListener('click', () => this.showOver('controls'));
     this.syncLobby();
   }
@@ -39826,25 +40856,6 @@ class Menus {
     );
     const quality = Form.field('Quality', this.setQuality, QUALITY[S.quality].blurb);
     this.qualityHelp = quality.help;
-    const colors = ['#7dff9b', '#f0e8d8', '#ffe14d', '#ff5bd0', '#4de3ff', '#ff5a3c'],
-      swatches = el(
-        'div',
-        { class: 'swatches', role: 'radiogroup', 'aria-label': 'Crosshair colour' },
-        ...colors.map((c, i) =>
-          el(
-            'label',
-            {},
-            el('input', {
-              type: 'radio',
-              name: 'crossColor',
-              checked: S.crosshair === c,
-              'aria-label': ['Green', 'White', 'Yellow', 'Pink', 'Cyan', 'Red'][i],
-              onchange: () => Settings.set('crosshair', c),
-            }),
-            el('span', { style: `background:${c}` }),
-          ),
-        ),
-      );
     this.autoToggle = Form.toggle(
       'Lower quality by itself when the game runs slowly',
       S.autoQuality,
@@ -39923,10 +40934,9 @@ class Menus {
           ),
         ),
         Form.field('Look', Form.toggle('Invert vertical look', S.invertY, set('invertY'))),
-        Form.field('Crosshair', swatches),
         Form.field(
-          '',
-          Form.toggle('Crosshair opens with movement and fire', S.dynamicCrosshair, set('dynamicCrosshair')),
+          'Crosshair',
+          el('button', { class: 'btn', type: 'button', onclick: () => this.sights.open() }, 'Crosshair and sights'),
         ),
         Form.field('', Form.toggle('Damage numbers', S.damageNumbers, set('damageNumbers'))),
         el('h3', {}, 'Sound'),
@@ -39995,6 +41005,7 @@ class Menus {
           'div',
           { class: 'stack' },
           button('Resume', () => g.resume(), true),
+          button('Crosshair and sights', () => this.sights.open()),
           button('Settings', () => this.showOver('settings')),
           button('Controls', () => this.showOver('controls')),
           button('Restart match', () => g.deploy()),
@@ -40356,6 +41367,216 @@ class Menus {
 
 
 /* ============================================================================
+ * §30b  CROSSHAIR AND SIGHTS
+ * ----------------------------------------------------------------------------
+ * Where the player chooses what is in the middle of the screen and what sits on
+ * the rails of each gun. It opens from the lobby, the pause menu, the settings
+ * and the inventory; every change is stored and applies at once.
+ * ========================================================================== */
+
+/** The customizer sheet. */
+class SightsSheet {
+  /** Grounds the crosshair is shown on: a sunny wall, snow, and a dark room. */
+  static GROUNDS = ['sand', 'snow', 'dark'];
+
+  constructor(menus) {
+    this.menus = menus;
+    this.root = $('sights');
+    this.gun = 'ak47';
+    bus.on('setting', ({ key }) => {
+      if (key === 'crosshair' || key === 'dynamicCrosshair' || key.startsWith('cross')) this.redraw();
+    });
+  }
+
+  /** Open it, showing the gun the player holds. */
+  open() {
+    const id =
+      this.menus.game.state === 'playing' || this.menus.game.state === 'paused'
+        ? this.menus.game.player?.weapon.id
+        : null;
+    if (MOUNTS[id]) this.gun = id;
+    this.build();
+    this.menus.showOver('sights');
+  }
+
+  /** One tile of the preview: an enemy with the crosshair on the head. */
+  tile(ground) {
+    const host = el('span', { class: 'mark' }),
+      node = el('div', { class: `tile ${ground}` }, el('img', { src: Pictures.suits[TEAM_T][2], alt: '' }), host);
+    this.marks.push([host, new Crosshair(host)]);
+    return node;
+  }
+
+  /** Draw every preview again and hide the sliders that mean nothing for this shape. */
+  redraw() {
+    if (!this.marks) return;
+    const S = Settings.data;
+    for (const [host, cross] of this.marks) {
+      host.style.color = S.crosshair;
+      cross.draw();
+      cross.open(9);
+    }
+    this.lengthRow.hidden = S.crossStyle === 'circle' || S.crossStyle === 'ring';
+    this.widthRow.hidden = this.opensRow.hidden = S.crossStyle === 'ring';
+  }
+
+  /** Slider for one of the measures of the crosshair, in pixels. */
+  size(key, label, help) {
+    const s = CROSS_SIZES[key];
+    return Form.field(
+      label,
+      Form.slider(label, { ...s, value: Settings.get(key), format: v => `${v} px` }, v => Settings.set(key, v)),
+      help,
+    );
+  }
+
+  /** Shapes, colours and measures of the crosshair. */
+  crosshair() {
+    const S = Settings.data,
+      shapes = el(
+        'div',
+        { class: 'shapes', role: 'radiogroup', 'aria-label': 'Shape' },
+        ...Object.entries(CROSS_STYLES).map(([id, name]) => {
+          const host = el('span', { class: 'mark' }),
+            node = el(
+              'label',
+              { title: name },
+              el('input', {
+                type: 'radio',
+                name: 'crossStyle',
+                checked: S.crossStyle === id,
+                'aria-label': name,
+                onchange: () => Settings.set('crossStyle', id),
+              }),
+              el('span', { class: 'box' }, host),
+              el('small', {}, name),
+            );
+          const cross = new Crosshair(host);
+          cross.draw({ style: id, length: 7, width: 2, ring: 2.5, outline: false });
+          cross.open(7);
+          return node;
+        }),
+      ),
+      colors = el(
+        'div',
+        { class: 'swatches', role: 'radiogroup', 'aria-label': 'Color' },
+        ...Object.entries(CROSS_COLORS).map(([c, name]) =>
+          el(
+            'label',
+            {},
+            el('input', {
+              type: 'radio',
+              name: 'crossColor',
+              checked: S.crosshair === c,
+              'aria-label': name,
+              onchange: () => Settings.set('crosshair', c),
+            }),
+            el('span', { style: `background:${c}` }),
+          ),
+        ),
+      );
+    this.marks = [];
+    this.lengthRow = this.size('crossLength', 'Length');
+    this.widthRow = this.size('crossWidth', 'Thickness');
+    this.opensRow = Form.field(
+      '',
+      Form.toggle('Opens with movement and fire', S.dynamicCrosshair, v => Settings.set('dynamicCrosshair', v)),
+    );
+    return el(
+      'div',
+      { class: 'stack' },
+      el('h3', {}, 'Crosshair'),
+      el('div', { class: 'tiles' }, ...SightsSheet.GROUNDS.map(g => this.tile(g))),
+      shapes,
+      Form.field('Color', colors),
+      this.size('crossRing', 'Open ring', 'The target stays visible inside it. When it turns red, a shot is a hit.'),
+      this.lengthRow,
+      this.widthRow,
+      Form.field(
+        '',
+        Form.toggle('Dark outline', S.crossOutline, v => Settings.set('crossOutline', v)),
+      ),
+      this.opensRow,
+    );
+  }
+
+  /** Sight and laser of one gun, with its picture. */
+  attachments() {
+    const id = this.gun,
+      can = MOUNTS[id],
+      keys = !this.menus.game.input?.touch,
+      choose = (part, table) =>
+        Form.segment(part === 'sight' ? 'Sight' : 'Laser', Object.entries(table), Settings.get(`${part}_${id}`), v => {
+          Settings.set(`${part}_${id}`, v);
+          this.showGun();
+        }),
+      box = el(
+        'div',
+        { class: 'stack' },
+        el('h3', {}, 'On the gun'),
+        Form.segment(
+          'Gun',
+          Object.keys(MOUNTS).map(g => [g, WEAPONS[g].short]),
+          id,
+          g => {
+            this.gun = g;
+            const next = this.attachments();
+            this.rig.replaceWith(next);
+            this.rig = next;
+            next.querySelector('input:checked')?.focus({ preventScroll: true });
+          },
+        ),
+        (this.photo = el('img', { class: 'rig', alt: '' })),
+        can.sight
+          ? Form.field(
+              'Sight',
+              choose('sight', SIGHTS),
+              keys
+                ? 'Z swings the magnifier behind the sight for three times the size, and back to the side.'
+                : 'The 3x button swings the magnifier behind the sight, and back to the side.',
+            )
+          : Form.field(
+              'Sight',
+              el('p', { class: 'fixed' }, WEAPONS[id].scope ? 'Its own scope, 2x and 4x' : 'Iron sights'),
+            ),
+        Form.field('Laser', choose('laser', LASERS), keys ? 'L switches it on and off during a match.' : ''),
+        el(
+          'p',
+          { class: 'note' },
+          'Attachments cost nothing and change no damage. The laser shows where the gun points.',
+        ),
+      );
+    this.showGun();
+    return box;
+  }
+
+  /** Photograph the gun with what is mounted on it now. */
+  showGun() {
+    this.photo.src = Pictures.gun(this.gun);
+    this.photo.alt = `${WEAPONS[this.gun].name} with its attachments`;
+  }
+
+  /** Put the sheet together from the current settings. */
+  build() {
+    this.root.replaceChildren(
+      el(
+        'div',
+        { class: 'sheet' },
+        el(
+          'div',
+          { class: 'head' },
+          el('h2', {}, 'Crosshair and sights'),
+          el('button', { class: 'btn go', type: 'button', onclick: () => this.menus.back('sights') }, 'Done'),
+        ),
+        el('div', { class: 'cols' }, this.crosshair(), (this.rig = this.attachments())),
+      ),
+    );
+    this.redraw();
+  }
+}
+
+
+/* ============================================================================
  * §31  GAME
  * ----------------------------------------------------------------------------
  * Owns the life of a match and the frame loop:
@@ -40526,6 +41747,8 @@ class Game {
       armor: () => {
         if (this.player?.alive && !Shop.toggleArmor(this.player)) this.hud.toast('No armor to put on');
       },
+      magnifier: () => this.flipMagnifier(),
+      laser: () => this.toggleLaser(),
     });
     this.hud = new Hud(this);
     this.cues = new SoundCues(this);
@@ -40775,6 +41998,8 @@ class Game {
         name: S.name,
       })),
       me = (this.player = match.player);
+    // Sights and lasers are a matter of taste, so they live in the settings and not in the rules.
+    me.weapon.fit = (gun, part) => S[`${part}_${gun}`];
     this.view.attach(match, me);
     for (const c of match.combatants) if (c.alive) this.view.onSpawn({ c });
     this.hud.attach(match, me);
@@ -40846,7 +42071,8 @@ class Game {
   resume(relock = true) {
     if (this.state !== 'paused') return;
     const { bagOpen } = this;
-    for (const id of ['pause', 'settings', 'controls', 'bag']) this.menus.close(id);
+    for (const id of ['pause', 'settings', 'controls', 'sights', 'bag']) this.menus.close(id);
+    this.menus.returnTo.length = 0;
     this.bagOpen = false;
     this.state = 'playing';
     this.input.menu = false;
@@ -40855,6 +42081,29 @@ class Game {
     audio.unlock();
     document.activeElement?.blur();
     if (relock) this.input.lock(bagOpen);
+  }
+
+  /** Swing the magnifier of the gun in hand to the side, or back. */
+  flipMagnifier() {
+    const w = this.player?.weapon;
+    if (this.state !== 'playing' || !this.player.alive || !w.def.isGun || w.busy) return;
+    if (!w.flip())
+      this.hud.toast(
+        MOUNTS[w.id]?.sight
+          ? 'No magnifier on this gun. Mount one under "Crosshair and sights".'
+          : 'This gun takes no magnifier',
+      );
+  }
+
+  /** Switch the laser of the gun in hand; it comes back in the colour it had. */
+  toggleLaser() {
+    const id = this.player?.weapon.id,
+      key = `laser_${id}`;
+    if (this.state !== 'playing' || !this.player.alive || !MOUNTS[id]) return;
+    const now = Settings.get(key);
+    if (now !== 'off') this.laserColor = now;
+    Settings.set(key, now === 'off' ? this.laserColor || 'red' : 'off');
+    audio.play('dry', { gain: 0.3, rate: 1.5, bus: 'ui', reverb: 0 });
   }
 
   /** E: open the inventory over the frozen match, or close it and carry on. */
