@@ -82,11 +82,18 @@ kbd { display: inline-block; min-width: 26px; padding: 1px 7px; border: 1px soli
 #cross i { width: 9px; height: 2px; left: -4.5px; top: -1px; }
 #cross i:nth-child(1), #cross i:nth-child(2) { width: 2px; height: 9px; left: -1px; top: -4.5px; }
 #cross b { width: 2px; height: 2px; left: -1px; top: -1px; }
-#hitmark { position: absolute; left: 50%; top: 50%; width: 44px; height: 44px; margin: -22px; opacity: 0; stroke: var(--bone); stroke-width: 2.4; filter: drop-shadow(0 0 1px #000); }
-#hitmark.kill { stroke: #ff6a4a; }
+/* The hit marker: a white X, gold for a head that survived, red and larger for a kill, with a crown for a headshot. */
+#hitmark { position: absolute; left: 50%; top: 50%; width: 44px; height: 44px; margin: -22px; opacity: 0; fill: none; stroke: #fff; stroke-width: 2; }
+#hitmark .rim { stroke: rgba(0, 0, 0, .8); stroke-width: 4.2; }
+#hitmark .crown { display: none; }
 #hitmark.head { stroke: #ffd46a; }
-.arc { position: absolute; left: 50%; top: 50%; width: 340px; height: 340px; margin: -170px; opacity: 0; }
-.arc path { fill: none; stroke: #ff4a2c; stroke-width: 9; filter: drop-shadow(0 0 2px rgba(0, 0, 0, .7)); }
+#hitmark.kill { stroke: #ff2a1c; stroke-width: 2.8; }
+#hitmark.kill .rim { stroke-width: 5.2; }
+#hitmark.kill.head .crown { display: inline; }
+#arcs { position: absolute; inset: 0; z-index: 2; pointer-events: none; }
+/* Where a hit came from: a red crescent with a tip that points at the shooter. */
+.arc { position: absolute; left: 50%; top: 50%; width: 340px; height: 340px; margin: -170px; opacity: 0; will-change: transform, opacity; }
+.arc path { fill: #ff2f1c; stroke: rgba(20, 0, 0, .65); stroke-width: 1.5; paint-order: stroke; }
 .dmg { position: absolute; left: 0; top: 0; font: 700 22px/1 var(--cond); text-shadow: 0 1px 3px #000, 0 0 2px #000; }
 .dmg.head { color: #ffd46a; }
 
@@ -746,7 +753,7 @@ body:not(.watching) #touch .t-next, body:not(.watching) #touch .t-skip { display
   <div id="tags"></div>
   <div id="arcs"></div>
   <div id="cross"><i></i><i></i><i></i><i></i><b></b></div>
-  <svg id="hitmark" viewBox="0 0 44 44" aria-hidden="true"><path d="M10 10l7 7M34 10l-7 7M10 34l7-7M34 34l-7-7"/></svg>
+  <svg id="hitmark" viewBox="0 0 44 44" aria-hidden="true"><path class="rim" d="M8.3 8.3l8.4 8.4M35.7 8.3l-8.4 8.4M8.3 35.7l8.4-8.4M35.7 35.7l-8.4-8.4"/><path d="M9 9l7 7M35 9l-7 7M9 35l7-7M35 35l-7-7"/><g class="crown"><path class="rim" d="M22 1v8M22 35v8M1 22h8M35 22h8"/><path d="M22 2v6M22 36v6M2 22h6M36 22h6"/></g></svg>
   <div id="nade" hidden></div>
   <div id="tl"><canvas id="radar" width="380" height="380" aria-label="Radar"></canvas><div id="place"></div><div id="fps" class="num" hidden></div></div>
   <div id="bigmap" hidden><canvas id="mapCanvas" width="600" height="390" aria-label="Map of the whole place"></canvas><ul><li><i></i>Your side</li><li class="foe"><i></i>Enemy seen or firing</li><li class="close"><kbd>T</kbd>closes</li></ul></div>
@@ -1010,9 +1017,10 @@ const scoreLimit = n => clamp(Math.round(n / SCORE.step) * SCORE.step, SCORE.min
  *  damage   factor on every bullet and pellet they fire
  *  leak     share of what gets through a suit that still reaches them
  *  tough    factor on the durability of every suit
- *  sprint   factor on the sprint speed */
-const PLAYER_EDGE = { damage: 1.5, leak: 0.7, tough: 1.6, sprint: 1.2 };
-const NO_EDGE = { damage: 1, leak: 1, tough: 1, sprint: 1 };
+ *  sprint   factor on the sprint speed
+ *  slide    may turn a sprint into a slide */
+const PLAYER_EDGE = { damage: 1.5, leak: 0.7, tough: 1.6, sprint: 1.2, slide: true };
+const NO_EDGE = { damage: 1, leak: 1, tough: 1, sprint: 1, slide: false };
 
 /* ---------------------------------------------------------------- hit zones --
  * Every zone belongs to one of three damage groups: one hit to the head, two to
@@ -1510,6 +1518,25 @@ const MOVE = {
   crouchEye: 1.12,
   crouchTime: 0.15,
   hardLanding: 12.0, // m/s; a drop of about four metres
+  rushTime: 0.26, // s from a run to a full sprint
+  easeTime: 0.18, // s from a sprint back to a run
+};
+
+/* ----------------------------------------------------------- tactical slide --
+ * Crouch during a sprint and the body drops low and rides out its momentum. The numbers balance it: further than a
+ * dash for cover, too short and too seldom to replace running. */
+const SLIDE = {
+  boost: 1.14, // the push off, as a factor on the speed that led into it
+  least: 5.6, // m/s needed to start one
+  time: 0.85, // s on level ground
+  end: 4.0, // m/s left when it is over
+  eye: 0.86, // m, height of the eyes
+  drop: 0.21, // s to get down
+  rise: 0.26, // s to get up again
+  steer: 1.0, // rad/s the path bends towards the keys
+  slope: 11, // m/s2 gained straight down a cliff; ramps give their share of it
+  cooldown: 0.75, // s before the next one
+  late: 0.18, // s that crouch may come after the end of a sprint, or before the feet touch the ground
 };
 
 /* ---------------------------------------------------------------- footsteps --
@@ -2166,7 +2193,7 @@ const Settings = {
     ambient: 0.6,
     crosshair: '#7dff9b',
     dynamicCrosshair: true,
-    viewBob: true,
+    viewBob: !globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches,
     holdAds: true,
     damageNumbers: false,
     showFps: false,
@@ -3029,6 +3056,21 @@ const SOUND_BANK = {
       return Dsp.finish(o, 0.6);
     },
   ],
+  slide: [
+    3,
+    () => {
+      // Boots and trousers over grit: a thump, then a scrape that slows down with the body.
+      const o = Dsp.buffer(0.95);
+      Dsp.sweep(o, 0, 110, 50, 0.04, 0.8, 0.08);
+      const grit = Dsp.buffer(0.95);
+      for (let t = 0.02; t < 0.8; t += 0.012 + Math.random() * 0.02)
+        Dsp.noise(grit, t, (0.25 + Math.random() * 0.75) * (1 - t / 0.85), 0.002, 0.014);
+      Dsp.mix(o, Dsp.level(Dsp.filter(grit, 'bp', 1500, 0.5), 0.55));
+      const cloth = Dsp.closingFilter(Dsp.scrape(Dsp.buffer(0.95), 0.01, 1, 0.86), 2600, 420, 0.35);
+      Dsp.mix(o, Dsp.level(cloth, 0.7));
+      return Dsp.finish(o, 0.5);
+    },
+  ],
   cloth: [3, () => Dsp.finish(Dsp.filter(Dsp.scrape(Dsp.buffer(0.2), 0, 1, 0.18), 'bp', 1900, 0.4), 0.14)],
 
   /* grenade */
@@ -3244,6 +3286,25 @@ const SOUND_BANK = {
       Dsp.modal(o, 0.055, [
         [1660, 0.4, 0.08],
         [2490, 0.25, 0.08],
+      ]);
+      return Dsp.finish(o, 0.5);
+    },
+  ],
+  headmark: [
+    1,
+    () => {
+      // A fatal headshot: the thump of a kill under one clear, high strike.
+      const o = Dsp.buffer(0.55);
+      Dsp.sweep(o, 0, 260, 80, 0.03, 0.85, 0.07);
+      Dsp.noise(o, 0, 0.5, 0.0001, 0.004);
+      Dsp.modal(o, 0, [
+        [3150, 0.55, 0.12],
+        [4720, 0.32, 0.09],
+        [6300, 0.16, 0.05],
+      ]);
+      Dsp.modal(o, 0.07, [
+        [2100, 0.3, 0.12],
+        [4200, 0.2, 0.1],
       ]);
       return Dsp.finish(o, 0.5);
     },
@@ -20840,6 +20901,7 @@ const animState = () => ({
   time: 0, // seconds, for breathing
   crouch: 0,
   sprint: 0,
+  slide: 0, // 1 all the way down in a slide
   air: 0, // 1 off the ground
   rise: 0, // vertical speed
   impact: 0,
@@ -20890,9 +20952,10 @@ function solvePose(s, P) {
     oneHanded = def.kind === 'pistol' || def.kind === 'melee' || def.kind === 'grenade',
     { crouch, air, land } = s,
     grounded = 1 - air,
-    run = clamp01(s.speed / MOVE.run) * grounded,
+    glide = smooth01(s.slide),
+    run = clamp01(s.speed / MOVE.run) * grounded * (1 - glide), // no strides in a slide
     sprint = s.sprint * run,
-    idle = (1 - smoothstep(0.05, 0.9, s.speed)) * grounded,
+    idle = (1 - smoothstep(0.05, 0.9, s.speed)) * grounded * (1 - glide),
     kneel = crouch * idle,
     breath = Math.sin(s.time * 1.7);
 
@@ -20904,27 +20967,30 @@ function solvePose(s, P) {
     swingR = Math.cos(s.phase); // +1 right leg forward, -1 left leg forward
 
   /* pelvis: lowest over the standing foot, highest between steps */
-  const hipYaw = s.bodyYaw + s.hips * run,
+  const hipYaw = s.bodyYaw + s.hips * run + clamp(s.moveAngle, -1.1, 1.1) * glide,
     cy = Math.cos(hipYaw),
     sy = Math.sin(hipYaw),
     bounce = -Math.cos(beat * 2) * 0.032 * run * (1 - 0.4 * crouch),
     sway = Math.cos(beat) * 0.02 * run + Math.sin(s.time * 0.55) * 0.008 * idle,
     drop = Math.min(0, s.ground[0], s.ground[1]) * 0.85;
-  const hipY =
+  const hipY = lerp(
     lerp(0.952, 0.6, crouch) -
-    0.055 * smoothstep(0.1, 3, s.speed) * grounded * (1 - 0.6 * crouch) -
-    0.022 * idle -
-    0.055 * kneel -
-    0.2 * land +
-    bounce +
-    drop +
-    air * 0.03;
+      0.055 * smoothstep(0.1, 3, s.speed) * grounded * (1 - 0.6 * crouch) -
+      0.022 * idle -
+      0.055 * kneel -
+      0.2 * land +
+      bounce +
+      drop +
+      air * 0.03,
+    0.205 + drop, // sliding on one hip
+    glide,
+  );
   const pelvis = P.p[BONE.pelvis].set(s.x + cy * sway, s.y + hipY, s.z - sy * sway);
   // Lean into the direction of travel, and forward over a crouch or a landing.
   const travel = s.bodyYaw + s.moveAngle,
-    lean = 0.09 * run + 0.17 * sprint,
+    lean = 0.09 * run + 0.17 * sprint - 0.3 * glide, // a sliding body leans back
     ahead = lean * Math.cos(s.moveAngle),
-    stoop = 0.22 * crouch * (1 - 0.35 * kneel) + 0.3 * land + 0.08 * air,
+    stoop = (0.22 * crouch * (1 - 0.35 * kneel) + 0.3 * land + 0.08 * air) * (1 - glide),
     leanX = -Math.sin(travel) * lean - Math.sin(s.yaw) * stoop,
     leanZ = -Math.cos(travel) * lean - Math.cos(s.yaw) * stoop;
   P.q[BONE.pelvis].setFromEuler(
@@ -21137,7 +21203,7 @@ function solvePose(s, P) {
   }
 
   /* legs: a foot on the ground moves back exactly as fast as the body moves on, so it never slides */
-  const rel = s.moveAngle - s.hips * run,
+  const rel = s.moveAngle - s.hips * run - clamp(s.moveAngle, -1.1, 1.1) * glide,
     dirX = -Math.sin(rel),
     dirZ = -Math.cos(rel),
     forward = Math.cos(rel),
@@ -21194,6 +21260,13 @@ function solvePose(s, P) {
       fy = lerp(fy, hipY - reach - LIMB.ankle, air);
       toe = lerp(toe, point, air);
     }
+    if (glide > 0) {
+      // Slide: the right leg stretched out in front with the heel down, the left one folded under the body.
+      ox = lerp(ox, (R ? 0.1 : 0.03) + dirX * (R ? 0.74 : 0.2), glide);
+      oz = lerp(oz, dirZ * (R ? 0.74 : 0.2), glide);
+      fy = lerp(fy, R ? 0.02 : -0.02, glide);
+      toe = lerp(toe, R ? 0.7 : -1.15, glide);
+    }
     // Pitching the foot moves the ankle: round the ball with the heel up, round the heel with the toes up.
     const c = Math.cos(toe),
       n = Math.sin(toe),
@@ -21209,7 +21282,10 @@ function solvePose(s, P) {
         s.z - sy * ox + cy * oz,
       )
       .addScaledVector(_s.fwd, slip);
-    _s.pole.copy(_s.fwd).addScaledVector(_s.right.set(cy, 0, -sy), k * lerp(0.16, R ? 0.3 : 0.45, crouch));
+    _s.pole
+      .copy(_s.fwd)
+      .addScaledVector(_s.right.set(cy, 0, -sy), k * lerp(lerp(0.16, R ? 0.3 : 0.45, crouch), R ? 0.1 : 1.6, glide));
+    _s.pole.y += glide * (R ? 1.2 : 0.25); // the knee of the stretched leg points up, the other one lies outside
     solveLimb(_s.hip, _s.foot, _s.pole, LIMB.thigh, LIMB.shin, _s.knee);
     P.p[thigh].copy(_s.hip);
     P.p[shin].copy(_s.knee);
@@ -26785,6 +26861,7 @@ class ViewModel {
     this.bobAmt = 0;
     this.sprint = 0;
     this.crouch = 0;
+    this.slide = 0;
     this.air = 0;
     this.lean = 0;
     this.rest = 0;
@@ -26938,11 +27015,11 @@ class ViewModel {
     const k = def.kick,
       r = () => Math.random() * 2 - 1,
       s = this.s;
-    s.back.kick(0.95 * k);
-    s.up.kick(0.1 * k);
-    s.pitch.kick(1.5 * k * (def.kind === 'pistol' ? 1.7 : 1));
-    s.yaw.kick(r() * 0.55 * k);
-    s.roll.kick(r() * 1.1 * k);
+    s.back.kick(1.2 * k);
+    s.up.kick(0.12 * k);
+    s.pitch.kick(1.8 * k * (def.kind === 'pistol' ? 1.6 : 1));
+    s.yaw.kick(r() * 0.75 * k);
+    s.roll.kick(r() * 1.4 * k);
     this.trigger = 1;
     this.flashT = this.pose.flash > 0 ? 0.045 : 0;
     this.flashSize = this.pose.flash * (0.85 + Math.random() * 0.4);
@@ -27041,7 +27118,7 @@ class ViewModel {
 
   /**
    * ctx: { id, team, suit, state, t, dur, empty, stage, item, power, launched, fuse, ads, sinceShot, mag, swing,
-   *        speed, sprint, crouch, onGround, moveX, yawRate, pitchRate, rest, hidden, aspect, quaternion, sunlit,
+   *        speed, sprint, slide, crouch, onGround, moveX, yawRate, pitchRate, rest, hidden, aspect, quaternion, sunlit,
    *        probe, bobbing }
    */
   update(dt, ctx) {
@@ -27091,10 +27168,11 @@ class ViewModel {
     this.air = damp(this.air, ctx.onGround ? 0 : 1, 7, dt);
     this.lean = damp(this.lean, ctx.moveX, 7, dt);
     this.crouch = damp(this.crouch, ctx.crouch, 9, dt);
+    this.slide = damp(this.slide, ctx.slide || 0, 16, dt);
     this.rest = damp(this.rest, ctx.rest && ctx.state === 'ready' ? 1 : 0, 6, dt);
     this.bob += dt * (ctx.speed > 0.3 && ctx.onGround ? 4.6 + ctx.speed * 1.05 : 2);
-    S.swayX.target = clamp(-ctx.yawRate * 0.012, -0.075, 0.075);
-    S.swayY.target = clamp(-ctx.pitchRate * 0.01, -0.06, 0.06);
+    S.swayX.target = clamp(-ctx.yawRate * 0.0145, -0.085, 0.085);
+    S.swayY.target = clamp(-ctx.pitchRate * 0.012, -0.068, 0.068);
     for (const s of Object.values(S)) s.step(dt);
   }
 
@@ -27130,7 +27208,7 @@ class ViewModel {
       free = 1 - ads * 0.82,
       sp = this.sprint * (1 - ads),
       w = this.bob,
-      amt = this.bobAmt * free * (1 + sp * 1.4),
+      amt = this.bobAmt * free * (1 + sp * 1.5),
       calm = (1 - this.bobAmt * 0.8) * free,
       x0 = P.x,
       y0 = P.y;
@@ -27138,13 +27216,13 @@ class ViewModel {
     P.x += Math.sin(this.time * 0.8) * 0.0008 * calm;
     e.x += Math.sin(this.time * 1.55 + 0.6) * 0.0022 * calm;
     e.z += noise1(this.time * 0.5, 3) * 0.006 * free;
-    // A figure of eight, one dip per footfall.
-    P.x += Math.sin(w) * 0.0062 * amt;
-    P.y += (Math.abs(Math.cos(w)) - 0.6) * -0.0072 * amt;
-    P.z += Math.cos(w * 2) * 0.0024 * amt;
-    e.z += Math.sin(w) * 0.02 * amt;
-    e.y += Math.sin(w) * 0.01 * amt;
-    e.x += Math.cos(w * 2 + 0.5) * 0.0085 * amt;
+    // A figure of eight, one dip per footfall. The muzzle trails a little behind the hands, as a heavy thing does.
+    P.x += Math.sin(w) * 0.0084 * amt;
+    P.y += (Math.abs(Math.cos(w)) - 0.6) * -0.0098 * amt;
+    P.z += Math.cos(w * 2) * 0.0032 * amt;
+    e.z += Math.sin(w) * 0.026 * amt;
+    e.y += Math.sin(w - 0.55) * 0.0135 * amt;
+    e.x += Math.cos(w * 2 - 0.35) * 0.0105 * amt;
     // Sprinting carries the weapon low and across the chest.
     if (kind === 'melee' || kind === 'grenade') {
       P.y -= 0.02 * sp;
@@ -27165,6 +27243,15 @@ class ViewModel {
       e.x -= 0.24 * sp;
       e.y += 0.62 * sp;
       e.z += 0.34 * sp;
+    }
+    // In a slide it is canted and drawn in close, still ready to fire.
+    const sl = this.slide * (1 - ads * 0.8);
+    if (sl > 0) {
+      P.x -= 0.016 * sl;
+      P.y -= 0.01 * sl;
+      P.z += 0.028 * sl;
+      e.x += 0.035 * sl;
+      e.z += 0.3 * sl;
     }
     // Weapon at the low ready while the round has not begun.
     if (this.def.isGun) {
@@ -28435,6 +28522,46 @@ class Effects {
     }
   }
 
+  /** Dust and grit that a sliding fighter throws up, in the colour of the ground. */
+  skid(c, dt) {
+    const { x, y, z } = c.pos;
+    if (Math.hypot(x - this.eye.x, z - this.eye.z) > 45) return;
+    const s = SURFACES[SURFACE_IDS[this.world.surface[c.floorBrush]]] || SURFACES.concrete,
+      v = c.speed2D,
+      ux = c.vel.x / Math.max(v, 1e-3),
+      uz = c.vel.z / Math.max(v, 1e-3);
+    SceneLight.at(x, y + 0.3, z, undefined, undefined, undefined, _light);
+    const color = [s.puff[0] * _light.r, s.puff[1] * _light.g, s.puff[2] * _light.b];
+    for (let i = this.n(v * dt * 13); i > 0; i--) {
+      // From the heels: ahead of the body and to both sides of it.
+      const side = vrand(-0.32, 0.32),
+        ahead = vrand(0.1, 0.8),
+        px = x + ux * ahead - uz * side,
+        pz = z + uz * ahead + ux * side,
+        out = side * vrand(2, 5);
+      this.particles.add(px, y + 0.05, pz, ux * v * 0.25 - uz * out, vrand(0.3, 1.1), uz * v * 0.25 + ux * out, {
+        size: [0.1, vrand(0.45, 0.85)],
+        life: vrand(0.45, 1.05),
+        color,
+        alpha: 0.5,
+        drag: 3.2,
+        spin: vrand(-1, 1),
+      });
+      if (Math.random() < 0.55)
+        this.particles.add(px, y + 0.03, pz, ux * v * 0.4 - uz * out, vrand(0.8, 2.4), uz * v * 0.4 + ux * out, {
+          cell: CELL.chip,
+          size: [vrand(0.008, 0.02), 0.01],
+          life: vrand(0.3, 0.7),
+          color,
+          alpha: 1,
+          drag: 0.6,
+          fall: 1,
+          spin: vrand(-14, 14),
+          floor: y + 0.01,
+        });
+    }
+  }
+
   /** Round meets soldier. Armor throws sparks and dust, flesh a small dark mist. */
   bodyHit(e) {
     const p = e.point,
@@ -29040,6 +29167,18 @@ class Combatant {
     this.airTime = 0;
     this.steps = rand() * 20; // strides taken; the fraction is the phase of the legs
     this.sprinting = false;
+    this.pace = 0; // m/s covered in the last tick; less than `vel` when something is in the way
+    this.rush = 0; // 0 at a run, 1 at a full sprint
+    this.sliding = false;
+    this.slideT = 0; // progress of the slide, 0..1
+    this.slideFrom = 0; // speed at its start
+    this.slideWish = 0; // seconds that a press on crouch is still remembered
+    this.slideWait = 0; // seconds until the next slide is possible
+    this.ranAgo = 9; // seconds since the last sprint
+    this.low = 0; // how far down in the slide the body is
+    this.crouchHeld = false;
+    this.floorN = this.floorN || new THREE.Vector3(); // which way the ground slopes
+    this.floorN.set(0, 1, 0);
     this.legSlow = 0;
     this.stim = 0;
     this.suppress = 0;
@@ -29061,7 +29200,9 @@ class Combatant {
   }
   /** Height of the eyes above the feet. */
   get eyeHeight() {
-    return lerp(MOVE.standEye, MOVE.crouchEye, this.crouchT);
+    return (
+      lerp(MOVE.standEye, MOVE.crouchEye, smooth01(this.crouchT)) - (MOVE.crouchEye - SLIDE.eye) * smooth01(this.low)
+    );
   }
   /** Everything an attacker has to get through: health plus the temporary extra. */
   get vitality() {
@@ -29111,7 +29252,7 @@ class Combatant {
   animate() {
     const a = this.anim,
       w = this.weapon,
-      speed = this.speed2D,
+      speed = this.pace,
       rate = (v, target, r) => v + (target - v) * (1 - Math.exp(-r * TICK));
     a.lastPhase = a.phase;
     a.lastBodyYaw = a.bodyYaw; // the renderer blends between ticks
@@ -29134,6 +29275,7 @@ class Combatant {
     a.shuffle += a.turn * 15 * TICK;
     a.crouch = this.crouchT;
     a.sprint = rate(a.sprint, this.sprinting ? 1 : 0, 9);
+    a.slide = this.low;
     // Jump and landing: the faster the fall, the deeper the knees give.
     if (this.onGround && !a.grounded) a.impact = clamp01((-a.fall - 1.6) / 8);
     a.grounded = this.onGround;
@@ -29500,7 +29642,7 @@ class Ballistics {
           victim,
           b.owner,
           {
-            raw: rawDamage(def, hit.zone, b.dist, b.energy),
+            raw: rawDamage(def, hit.zone, b.dist, b.energy) * b.owner.edge.damage,
             wear: def.wear,
             zone: hit.zone,
             kind: b.pellet ? 'pellet' : 'bullet',
@@ -30031,6 +30173,7 @@ class WeaponController {
     this.punch = { x: 0, y: 0 };
     this.lastPunch = { x: 0, y: 0 }; // one tick earlier, for smooth drawing between ticks
     this.kick = { x: 0, y: 0 };
+    this.glide = { x: 0, y: 0 }; // speed at which the view returns after a burst
     this.sway = { x: 0, y: 0 };
     this.reset();
   }
@@ -30071,7 +30214,7 @@ class WeaponController {
     this.fuse = 0; // seconds left on a grenade in the hand; 0 while the pin is in
     this.launched = false;
     this.item = null; // consumable being used
-    for (const v of [this.punch, this.lastPunch, this.kick, this.sway]) v.x = v.y = 0;
+    for (const v of [this.punch, this.lastPunch, this.kick, this.glide, this.sway]) v.x = v.y = 0;
     this.breath = 1;
     this.steady = 0;
     this.held = { fire: false, ads: false, reload: false };
@@ -30388,14 +30531,18 @@ class WeaponController {
     this.punch.y += this.kick.y * flow;
     this.kick.x *= 1 - flow;
     this.kick.y *= 1 - flow;
-    // ...holds through a burst, and falls away once the trigger is released.
+    // ...holds through a burst, and swings back once the trigger is released. Like the arms that catch the gun, the
+    // way back starts gently, gathers pace and eases into place without overshooting (a critically damped spring).
     if (this.sinceShot > Math.min(def.interval || 0.1, 0.16) + 0.04) {
-      const k = Math.exp(-TICK / (def.recover || 0.15));
-      this.punch.x *= k;
-      this.punch.y *= k;
-      if (Math.abs(this.punch.x) + Math.abs(this.punch.y) < 1e-5) this.punch.x = this.punch.y = 0;
+      const w = 1.65 / (def.recover || 0.15);
+      for (const axis of ['x', 'y']) {
+        this.glide[axis] -= (w * w * this.punch[axis] + 2 * w * this.glide[axis]) * TICK;
+        this.punch[axis] += this.glide[axis] * TICK;
+        if (Math.abs(this.punch[axis]) < 2e-5 && Math.abs(this.glide[axis]) < 1e-3)
+          this.punch[axis] = this.glide[axis] = 0;
+      }
       this.shots = Math.max(0, this.shots - TICK * (def.pattern ? Math.max(9, this.shots * 5) : 9));
-    }
+    } else this.glide.x = this.glide.y = 0;
     this.bloom = Math.max(
       0,
       this.bloom - (def.spread?.recover || 5) * TICK * (this.sinceShot > (def.interval || 0) ? 1 : 0.25),
@@ -30446,7 +30593,7 @@ class WeaponController {
     const i = Math.floor(this.shots) % def.pattern.length,
       step = def.pattern[i],
       k = DEG * lerp(1, 0.8, this.adsT) * lerp(1, 0.84, c.crouchT),
-      jitter = 0.08;
+      jitter = 0.14; // no two bursts climb alike
     this.kick.x += (step[0] + randGauss() * jitter * Math.abs(step[1])) * k;
     this.kick.y += step[1] * k;
     // Consequences: wider spread, body animation, lost spawn protection, a blip on the radar.
@@ -30728,8 +30875,8 @@ const Stims = {
  * §20  MOVEMENT
  * ----------------------------------------------------------------------------
  * Ground movement in the Quake/Source tradition: friction, then acceleration
- * towards the wish direction, then a sweep of the player hull that slides along
- * walls and steps up kerbs and stairs.
+ * towards the wish direction, then a sweep of the player hull that glances off
+ * walls and steps up kerbs and stairs. A crouch during a sprint becomes a slide.
  * ========================================================================== */
 
 const Movement = {
@@ -30740,7 +30887,7 @@ const Movement = {
   maxSpeed(c, cmd) {
     const w = c.weapon,
       def = w.def;
-    let v = lerp(c.sprinting ? MOVE.sprint : MOVE.run, MOVE.crouch, c.crouchT);
+    let v = lerp(lerp(MOVE.run, MOVE.sprint * c.edge.sprint, smooth01(c.rush)), MOVE.crouch, c.crouchT);
     v *= def.scope && w.scoped ? def.scopedMove : def.move; // a sniper rifle weighs you down
     v *= Armor.speedFactor(c.armor); // so does a heavy suit, at every pace
     if (!def.scope) v *= lerp(1, MOVE.adsFactor, w.adsT);
@@ -30755,6 +30902,7 @@ const Movement = {
     c.prev.copy(c.pos);
     c.prevYaw = c.yaw;
     c.prevPitch = c.pitch;
+    c.prevEye = c.eyeHeight;
     c.yaw = cmd.yaw;
     c.pitch = clamp(cmd.pitch, -1.53, 1.53);
     // Timed effects run down.
@@ -30777,13 +30925,15 @@ const Movement = {
     const w = c.weapon,
       wants =
         cmd.sprint &&
+        !c.sliding &&
         f > 0.5 &&
         c.crouchT < 0.3 &&
         !cmd.fire &&
         !cmd.ads &&
         (w.state === 'ready' || w.state === 'equip' || w.state === 'use') &&
         c.legSlow <= 0;
-    c.sprinting = wants && (c.onGround || c.sprinting) && c.speed2D > 1.5;
+    c.sprinting = wants && (c.onGround || c.sprinting) && c.pace > 1.5;
+    c.rush = approach(c.rush, c.sprinting ? 1 : 0, TICK / (c.sprinting ? MOVE.rushTime : MOVE.easeTime));
     // Keys to a direction in the world.
     const s = Math.sin(c.yaw),
       k = Math.cos(c.yaw),
@@ -30796,7 +30946,8 @@ const Movement = {
       dz = wl > 1e-4 ? wz / wl : 0;
 
     // On the ground: friction first, then acceleration; in the air only a little steering.
-    if (c.onGround) {
+    if (this.slide(c, cmd, dx, dz)) c.vel.y = 0;
+    else if (c.onGround) {
       const speed = c.speed2D;
       if (speed > 1e-4) {
         const drop = Math.max(speed, MOVE.stopSpeed) * MOVE.friction * TICK,
@@ -30819,7 +30970,71 @@ const Movement = {
     }
     c.jumpHeld = cmd.jump;
     this.move(c, world);
+    c.pace = Math.hypot(c.pos.x - c.prev.x, c.pos.z - c.prev.z) / TICK; // against a wall the feet stand still
     this.footsteps(c, world);
+  },
+
+  /**
+   * The tactical slide. Crouch during a sprint, or a moment after it, and the body drops and rides out its momentum:
+   * fast at first, then slower and slower. The path bends only a little towards the keys, a ramp carries it further
+   * down and stops it sooner on the way up, and a jump breaks it off. Whoever still holds crouch at the end stays
+   * down; whoever holds sprint gets up running. Returns whether the slide rules over the speed of this tick.
+   */
+  slide(c, cmd, dx, dz) {
+    const press = cmd.crouch && !c.crouchHeld,
+      speed = c.speed2D;
+    c.crouchHeld = cmd.crouch;
+    c.slideWish = press ? SLIDE.late : Math.max(0, c.slideWish - TICK);
+    c.slideWait = Math.max(0, c.slideWait - TICK);
+    c.ranAgo = c.sprinting ? 0 : c.ranAgo + TICK;
+    c.low = approach(c.low, c.sliding ? 1 : 0, TICK / (c.sliding ? SLIDE.drop : SLIDE.rise));
+    if (!c.sliding) {
+      const ready = c.edge.slide && c.slideWish > 0 && !c.slideWait && c.ranAgo <= SLIDE.late;
+      if (!ready || !c.onGround || speed < SLIDE.least) return false;
+      c.sliding = true;
+      c.sprinting = false;
+      c.slideT = c.slideWish = 0;
+      c.slideFrom = speed * SLIDE.boost;
+      c.vel.x *= SLIDE.boost;
+      c.vel.z *= SLIDE.boost;
+      bus.emit('slide', { c });
+      return true;
+    }
+    // Over an edge: stay low for a moment, in case it was only a kerb.
+    if (!c.onGround) {
+      if (c.airTime > 0.22) this.endSlide(c);
+      return false;
+    }
+    let ux = c.vel.x / Math.max(speed, 1e-4),
+      uz = c.vel.z / Math.max(speed, 1e-4);
+    const down = c.floorN.x * ux + c.floorN.z * uz, // sine of the slope, positive on the way down
+      from = c.slideT,
+      fade = t => Math.pow(t, 1.6);
+    c.slideT = Math.min(1, from + (TICK / SLIDE.time) * clamp(1 - 1.7 * down, 0.4, 1.9));
+    let v = speed - (c.slideFrom - SLIDE.end) * (fade(c.slideT) - fade(from)) + down * SLIDE.slope * TICK;
+    if (dx || dz) {
+      const along = ux * dx + uz * dz,
+        turn = clamp(Math.atan2(ux * dz - uz * dx, along), -SLIDE.steer * TICK, SLIDE.steer * TICK);
+      if (along < -0.3)
+        v -= 14 * TICK; // digging the heels in
+      else [ux, uz] = [ux * Math.cos(turn) - uz * Math.sin(turn), ux * Math.sin(turn) + uz * Math.cos(turn)];
+    }
+    const jump = cmd.jump && !c.jumpHeld;
+    if (c.slideT >= 1 || v < SLIDE.end * 0.85 || jump) {
+      this.endSlide(c);
+      // A jump out of a slide keeps the pace of a sprint, not the push on top of it.
+      if (jump) v = Math.min(v, this.maxSpeed({ __proto__: c, rush: 1, crouchT: 0 }, cmd));
+    }
+    c.vel.x = ux * Math.max(0, v);
+    c.vel.z = uz * Math.max(0, v);
+    return c.sliding;
+  },
+  /** Back on the feet, and no second slide for a moment. */
+  endSlide(c) {
+    c.sliding = false;
+    c.slideWish = 0;
+    c.slideWait = SLIDE.cooldown;
+    bus.emit('slideEnd', { c });
   },
 
   /** Quake-style acceleration towards a wished direction, never past the wished speed. */
@@ -30833,11 +31048,11 @@ const Movement = {
 
   /** Change height only where the hull fits. In the air the legs tuck up or reach down, so crouch-jumps gain height. */
   crouch(c, cmd, world) {
-    const target = cmd.crouch ? 1 : 0;
+    const target = cmd.crouch || c.sliding ? 1 : 0;
     if (target === c.crouchT) return;
     const old = c.crouchT,
       before = c.height;
-    c.crouchT = approach(old, target, TICK / MOVE.crouchTime);
+    c.crouchT = approach(old, target, TICK / (c.sliding ? SLIDE.drop : c.low > 0 ? SLIDE.rise : MOVE.crouchTime));
     const grow = c.height - before,
       p = c.pos,
       hh = before / 2,
@@ -30854,8 +31069,8 @@ const Movement = {
     else if (!room(1)) c.crouchT = old;
   },
 
-  /** Sweep-and-slide; returns true if anything was hit. */
-  slide(c, world, r, hh) {
+  /** Move the hull and glance off whatever it meets; returns true if anything was hit. */
+  sweep(c, world, r, hh) {
     let left = TICK,
       blocked = false;
     const n =
@@ -30943,7 +31158,7 @@ const Movement = {
       }
   },
 
-  /** Slide along walls; when blocked on foot, try again one step higher and keep the better result. */
+  /** Glance off walls; when blocked on foot, try again one step higher and keep the better result. */
   move(c, world) {
     const r = MOVE.radius,
       hh = c.height / 2,
@@ -30958,7 +31173,7 @@ const Movement = {
       vz = v.z,
       t = this.t2;
     c.touchedFloor = false;
-    const hit = this.slide(c, world, r, hh);
+    const hit = this.sweep(c, world, r, hh);
     if (hit && (was || c.touchedFloor) && (vx || vz)) {
       // Blocked: try the same move from one step higher and keep whichever went further.
       const ax = p.x,
@@ -30973,7 +31188,7 @@ const Movement = {
         const up = t.y - hh - sy;
         p.set(sx, sy + up, sz);
         v.set(vx, 0, vz);
-        this.slide(c, world, r, hh);
+        this.sweep(c, world, r, hh);
         world.trace(p.x, p.y + hh, p.z, p.x, p.y + hh - up - 0.01, p.z, r, hh, B_MOVE, t);
         p.set(t.x, t.y - hh, t.z);
         const gain = (p.x - sx) ** 2 + (p.z - sz) ** 2;
@@ -31003,6 +31218,7 @@ const Movement = {
         ground = true;
         p.y = t.y - hh;
         c.floorBrush = t.brush;
+        c.floorN.set(t.nx, t.ny, t.nz);
       } else if (!t.allSolid && t.f < 1) {
         // Leaning against something steep, like the foot of a rock, whose edge catches the hull first. The feet may
         // still be on the floor: ask again with a narrow hull, or nobody could push off or jump from there.
@@ -31075,8 +31291,8 @@ const Movement = {
    * so what you hear is the foot you see.
    */
   footsteps(c, world) {
-    if (!c.onGround) return;
-    const v = c.speed2D,
+    if (!c.onGround || c.sliding) return;
+    const v = c.pace,
       before = Math.floor(c.steps);
     if (v > 0.3) c.steps += (v * TICK) / Legs.stride(v);
     if (Math.floor(c.steps) === before || v < 0.8) return;
@@ -35126,10 +35342,12 @@ class Hud {
   onHit(e) {
     const me = this.me;
     if (e.attacker === me && e.victim !== me) {
-      const m = $('hitmark');
-      this.markT = 0;
-      m.setAttribute('class', e.killed ? 'kill' : e.headshot ? 'head' : '');
-      this.markKill = e.killed;
+      // A kill stays readable for a moment, whatever the next pellet or the next enemy brings.
+      if (e.killed || !this.markKill || this.markT > 0.4) {
+        this.markT = 0;
+        this.markKill = e.killed;
+        $('hitmark').setAttribute('class', `${e.killed ? 'kill' : ''}${e.headshot ? ' head' : ''}`);
+      }
       if (e.shot !== this.lastShot) {
         this.lastShot = e.shot;
         if (WEAPONS[e.weapon]?.isGun) this.stats.hits++;
@@ -35279,14 +35497,22 @@ class Hud {
   addArc(p, damage) {
     const near = this.arcs.find(a => Math.hypot(a.x - p.x, a.z - p.z) < 1.5);
     if (near) {
-      near.t = 0;
-      near.x = p.x;
-      near.z = p.z;
+      Object.assign(near, { t: 0, x: p.x, z: p.z });
       return;
+    }
+    // A crescent, thick in the middle and pointed at both ends, wider the harder the hit.
+    const half = clamp(15 + damage * 0.18, 16, 34) * DEG,
+      at = (r, a) => `${(170 + Math.sin(a) * r).toFixed(1)} ${(170 - Math.cos(a) * r).toFixed(1)}`,
+      outer = [],
+      inner = [];
+    for (let i = -8; i <= 8; i++) {
+      const a = (i / 8) * half;
+      outer.push(at(156, a));
+      inner.unshift(at(156 - 15 * Math.cos(((i / 8) * PI) / 2), a));
     }
     const n = el('div', {
       class: 'arc',
-      html: `<svg viewBox="0 0 340 340" width="100%" height="100%"><path d="M${170 - 58 - damage * 0.2} 27A154 154 0 0 1 ${170 + 58 + damage * 0.2} 27"/></svg>`,
+      html: `<svg viewBox="0 0 340 340" width="100%" height="100%"><path d="M${outer.join('L')}L${inner.join('L')}ZM170 1l9 9h-18z"/></svg>`,
     });
     $('arcs').append(n);
     this.arcs.push({ n, x: p.x, z: p.z, t: 0 });
@@ -35496,24 +35722,22 @@ class Hud {
   /** Turn and fade the damage arcs and the hit marker. */
   updateArcs(dt, me, heading) {
     this.markT += dt;
-    const mark = $('hitmark');
-    setStyle(mark, 'opacity', clamp01(1 - (this.markT - (this.markKill ? 0.16 : 0.06)) / 0.22).toFixed(2));
-    setStyle(
-      mark,
-      'transform',
-      `scale(${((this.markKill ? 1.25 : 1) + Math.max(0, 0.25 - this.markT * 2.5)).toFixed(2)})`,
-    );
+    // The marker snaps in from outside, stands still for a moment and fades; a kill does all of it bigger and longer.
+    const mark = $('hitmark'),
+      [size, hold, fade] = this.markKill ? [1.3, 0.3, 0.3] : [1, 0.09, 0.16];
+    setStyle(mark, 'opacity', clamp01(1 - (this.markT - hold) / fade).toFixed(2));
+    setStyle(mark, 'transform', `scale(${(size * (1 + 0.4 * Math.exp(-this.markT * 32))).toFixed(2)})`);
     for (let i = this.arcs.length - 1; i >= 0; i--) {
       const a = this.arcs[i];
       a.t += dt;
-      if (a.t > 1.7) {
+      if (a.t > 1.9) {
         a.n.remove();
         this.arcs.splice(i, 1);
         continue;
       }
       const yaw = yawTowards(a.x - me.pos.x, a.z - me.pos.z);
-      a.n.style.transform = `rotate(${-angleDelta(heading, yaw)}rad)`;
-      a.n.style.opacity = clamp01(1.7 - a.t) * 0.95;
+      a.n.style.transform = `rotate(${-angleDelta(heading, yaw)}rad) scale(${(1 + 0.12 * Math.exp(-a.t * 16)).toFixed(3)})`;
+      a.n.style.opacity = (a.t < 0.9 ? 1 - 0.25 * smoothstep(0.1, 0.35, a.t) : 0.75 * clamp01(1.9 - a.t)).toFixed(2);
     }
   }
   /** Show queued banners one after another. */
@@ -36502,7 +36726,7 @@ const CONTROLS = [
   ['Left click', 'Fire'],
   ['Right click', 'Aim, or step the 2x / 4x scope'],
   ['Shift', 'Sprint; hold breath when scoped'],
-  ['Ctrl or C', 'Crouch'],
+  ['Ctrl or C', 'Crouch; during a sprint: slide'],
   ['Space', 'Jump'],
   ['R', 'Reload'],
   ['1 2 3', 'Long gun (1 again: your second one), pistol, knife'],
@@ -36888,8 +37112,10 @@ class TouchControls {
       return;
     }
     if (id === 'ads') this.adsOn = !this.adsOn;
-    else if (id === 'crouch') this.crouchOn = !this.crouchOn;
-    else this.held.add(id);
+    else if (id === 'crouch') {
+      // During a sprint one tap is a slide, which ends by itself.
+      if (!this.input.player?.sprinting) this.crouchOn = !this.crouchOn;
+    } else this.held.add(id);
     if (id === 'fire') this.fireAim = { x: e.clientX, y: e.clientY };
     if (id === 'swap' || id === 'reload') this.adsOn = false;
     this.taps.add(id);
@@ -37001,7 +37227,7 @@ class TouchControls {
     c.fire ||= has('fire');
     c.jump ||= has('jump');
     c.reload ||= has('reload');
-    c.crouch ||= this.crouchOn;
+    c.crouch ||= this.crouchOn || this.taps.has('crouch');
     c.ads = player?.weapon.def.scope ? this.taps.has('ads') : this.adsOn; // scopes step 2x, 4x, off
     if (this.taps.has('nade')) c.slot = 4;
     if (this.item) c.item = this.item;
@@ -37387,6 +37613,9 @@ class GameView {
     this.indoor = 0;
     this.bobT = 0;
     this.bobA = 0;
+    this.rush = 0; // 1 at a full sprint, a little more in a slide
+    this.tilt = 0; // lean of the head in a slide, -1 to the right, 1 to the left
+    this.leanTo = 1;
     this.dip = new Spring(120, 15);
     this.stepUp = 0;
     this.lastY = null;
@@ -37780,13 +38009,19 @@ class GameView {
       this.stepUp = damp(this.stepUp, 0, 13, dt);
       y += this.stepUp;
       // Steps, landing dip and shake move the head; aiming calms them.
-      const run = c.onGround ? clamp01(c.speed2D / MOVE.run) : 0,
-        bob = Settings.get('viewBob') ? 1 : 0;
-      this.bobA = damp(this.bobA, run * bob * (1 - w.adsT * 0.8), 8, dt);
-      this.bobT += dt * (4.6 + c.speed2D * 1.25);
+      const run = c.onGround && !c.sliding ? clamp01(c.pace / MOVE.run) : 0,
+        motion = Settings.get('viewBob') ? 1 : 0;
+      this.bobA = damp(this.bobA, run * motion * (1 - w.adsT * 0.8), 8, dt);
+      this.bobT += dt * (4.6 + c.pace * 1.2);
       this.dip.step(dt);
-      const by = (Math.abs(Math.cos(this.bobT)) - 0.6) * -0.028 * this.bobA * (c.sprinting ? 1.5 : 1),
-        bx = Math.sin(this.bobT) * 0.014 * this.bobA;
+      // Speed: 1 at a full sprint, a little more in a slide. It widens the view and deepens the steps.
+      this.rush = damp(this.rush, c.sliding ? 1.2 : smooth01(c.rush), 11, dt);
+      // In a slide the head leans over, towards the side the player steers to, or to the left.
+      if (!c.sliding) this.leanTo = c.cmd.right > 0 ? -1 : 1;
+      this.tilt = damp(this.tilt, c.sliding ? this.leanTo * motion : 0, c.sliding ? 11 : 8, dt);
+      if (c.sliding) this.effects.shake(dt * 1.9 * motion); // the ground rumbles past
+      const by = (Math.abs(Math.cos(this.bobT)) - 0.6) * -0.028 * this.bobA * (1 + 0.55 * this.rush),
+        bx = Math.sin(this.bobT) * 0.014 * this.bobA * (1 + 0.35 * this.rush);
       this.effects.shakeOffset(this.off);
       // Mouse input is used the moment it arrives, not one tick later.
       const yaw = look ? look.yaw : c.prevYaw + angleDelta(c.prevYaw, c.yaw) * alpha,
@@ -37795,19 +38030,21 @@ class GameView {
         // Recoil is blended between ticks like everything else, so a burst lifts the view in one smooth motion.
         kickX = lerp(w.lastPunch.x, w.punch.x, alpha),
         kickY = lerp(w.lastPunch.y, w.punch.y, alpha);
-      cam.position.set(x + Math.cos(yaw) * bx, y + c.eyeHeight + by + this.dip.x * 0.11, z - Math.sin(yaw) * bx);
+      const eye = lerp(c.prevEye ?? c.eyeHeight, c.eyeHeight, alpha);
+      cam.position.set(x + Math.cos(yaw) * bx, y + eye + by + this.dip.x * 0.11, z - Math.sin(yaw) * bx);
       cam.rotation.set(
         clamp(pitch + kickY + w.sway.y * full + this.off.x + this.dip.x * 0.02, -1.56, 1.56),
         yaw - kickX - w.sway.x * full + this.off.y,
         this.off.z +
-          Math.sin(this.bobT) * 0.0022 * this.bobA -
+          Math.sin(this.bobT) * 0.0022 * this.bobA * (1 + this.rush) +
+          this.tilt * 0.085 -
           (this.lean = damp(this.lean || 0, c.cmd.right || 0, 7, dt)) * 0.01,
         'YXZ',
       );
       this.scoped = w.scoped;
       this.zoom = w.zoom;
-      const sprint = c.sprinting ? 0.94 : 1;
-      this.fovNow = this.scoped ? this.fovFor(this.zoom) : damp(this.fovNow, this.fovFor(this.zoom * sprint), 16, dt);
+      const wide = 1 - 0.115 * this.rush * motion; // about eight degrees more at a sprint
+      this.fovNow = this.scoped ? this.fovFor(this.zoom) : damp(this.fovNow, this.fovFor(this.zoom * wide), 16, dt);
     } else if (this.watching?.alive) this.follow(this.watching, alpha, dt);
     else if (this.death) {
       // Death: fall back from the body and turn towards whoever did it.
@@ -37957,6 +38194,7 @@ class GameView {
       s.update(alpha, dt, this, s.c === c && first ? (p.shadows === 'off' ? 'hidden' : 'shadow') : 'full');
     this.placeFlags(dt);
     this.placeGrenades(alpha);
+    for (const f of m ? m.combatants : []) if (f.sliding && f.alive) fx.skid(f, dt);
     fx.update(dt, this.camera);
     SHARED.uTime.value = this.time % 3600;
     this.level.update(this.camera.position);
@@ -38030,8 +38268,9 @@ class GameView {
       sinceShot: w.sinceShot + lead,
       mag: w.mag,
       swing: w.swing,
-      speed: c.speed2D,
+      speed: c.sliding ? 0 : c.pace,
       sprint: c.sprinting ? 1 : 0,
+      slide: smooth01(c.low),
       crouch: c.crouchT,
       onGround: c.onGround,
       yawRate: clamp(yr, -12, 12),
@@ -38294,6 +38533,11 @@ class SoundCues {
           mine(e.c) ? { gain: clamp(e.speed / 14, 0.2, 0.8), reverb: 0.1 } : { at: feet(e.c), gain: 0.7, ref: 2.5 },
         );
     });
+    on('slide', e => {
+      const surface = e.c.floorBrush >= 0 ? this.under(e.c) : 'concrete',
+        rate = { metal: 1.25, wood: 1.1, snow: 0.72, grass: 0.78, dirt: 0.85, sand: 0.8 }[surface] || 1;
+      audio.play('slide', mine(e.c) ? { gain: 0.42, rate, reverb: 0.1 } : { at: feet(e.c), gain: 0.7, ref: 3, rate });
+    });
     on('jump', e => {
       if (mine(e.c)) audio.play('cloth', { gain: 0.4, reverb: 0 });
       else
@@ -38308,6 +38552,17 @@ class SoundCues {
       const at = e.point || chest(e.victim),
         pellet = e.kind === 'pellet',
         own = e.attacker === me && e.victim !== me;
+      // The tick for every hit, and a sound of its own for a kill and for a kill to the head. It never waits its turn:
+      // the pellet that kills is as a rule not the first one to arrive.
+      if (own && (e.killed || !pellet || this.every('pelletMark', 0.05)))
+        audio.play(e.killed ? (e.headshot ? 'headmark' : 'killmark') : 'hitmark', {
+          gain: e.killed ? 0.6 : 0.4,
+          rate: e.headshot && !e.killed ? 1.22 : 1,
+          bus: 'ui',
+          reverb: 0,
+          priority: 2,
+          vary: 0,
+        });
       if (pellet && !this.every('pelletHit', 0.05)) return;
       const hurt = mine(e.victim);
       if (e.blast && !own && !hurt) return; // the explosion covers it
@@ -38316,15 +38571,6 @@ class SoundCues {
       else if (e.suited)
         audio.play('plate', { ...(hurt ? {} : { at }), gain: 0.75, ref: own ? 5 : 2.5, priority: hurt ? 1 : 0 });
       else audio.play('flesh', { ...(hurt ? {} : { at }), gain: 0.8, ref: own ? 6 : 2.5, priority: hurt ? 1 : 0 });
-      if (own)
-        audio.play(e.killed ? 'killmark' : 'hitmark', {
-          gain: e.killed ? 0.55 : 0.38,
-          rate: e.headshot ? 1.22 : 1,
-          bus: 'ui',
-          reverb: 0,
-          priority: 2,
-          vary: 0,
-        });
     });
     on('armorBreak', e =>
       audio.play('armorBreak', mine(e.c) ? { gain: 0.9, priority: 2 } : { at: chest(e.c), gain: 0.8, ref: 4 }),
@@ -39180,7 +39426,11 @@ class Menus {
           'Field of view',
           Form.slider('Field of view', { min: 60, max: 110, step: 1, value: S.fov, format: v => `${v}°` }, set('fov')),
         ),
-        Form.field('Camera', Form.toggle('Head bob', S.viewBob, set('viewBob'))),
+        Form.field(
+          'Camera',
+          Form.toggle('Moves with the body', S.viewBob, set('viewBob')),
+          'Head bob, a wider view at a sprint and a lean in a slide. Switch it off if motion makes you uneasy.',
+        ),
         Form.field('', Form.toggle('Show frame rate', S.showFps, set('showFps'))),
         Form.field('Window', this.fullButton, 'In fullscreen the browser also lets the game keep Ctrl+W.'),
         el('h3', {}, 'Rounds'),
