@@ -96,18 +96,32 @@ kbd { display: inline-block; min-width: 26px; padding: 1px 7px; border: 1px soli
 
 #tl { position: absolute; left: var(--safe-l); top: var(--safe-t); }
 #radar { width: 190px; height: 190px; display: block; border-radius: 50%; }
+.mapped #tl, .noradar #radar, .noradar #place { display: none; }
+.noradar #status { top: calc(var(--safe-t) + 30px); }
+.mapped #status { visibility: hidden; }
+#bigmap { position: absolute; left: var(--safe-l); top: calc(var(--safe-t) + 78px); width: min(46vw, 840px, calc((100vh - 270px) * 1.5)); padding: 8px 8px 7px; background: rgba(18, 16, 12, .88); border-radius: 4px; }
+#mapCanvas { display: block; width: 100%; border-radius: 2px; }
+#bigmap ul { display: flex; flex-wrap: wrap; gap: 2px 18px; margin-top: 6px; font-size: 16px; line-height: 1.2; }
+#bigmap li { display: flex; align-items: center; gap: 7px; }
+#bigmap li i { width: 11px; height: 11px; border-radius: 50%; background: #62c3ff; }
+#bigmap .foe i { border-radius: 0; transform: rotate(45deg); background: #ff4a30; }
+#bigmap .close { margin-left: auto; color: var(--mute); }
 #place { margin-top: 6px; width: 190px; text-align: center; font-size: 17px; text-shadow: 0 1px 2px #000, 0 0 4px #000; }
 #fps { font-size: 14px; color: var(--mute); text-align: center; width: 190px; text-shadow: 0 1px 2px #000; }
 
-#score { position: absolute; left: 50%; top: var(--safe-t); transform: translateX(-50%); display: flex; align-items: stretch; gap: 3px; }
+#score { position: absolute; left: 50%; top: var(--safe-t); transform: translateX(-50%); display: grid; justify-items: center; gap: 3px; }
+#score .row { display: flex; align-items: stretch; gap: 3px; }
 #score .cell { min-width: 66px; padding: 3px 12px 5px; display: grid; align-content: center; justify-items: center; text-align: center; }
 #score .big { font-size: 36px; line-height: 1; font-weight: 700; }
 #score .lab { font-size: 14px; line-height: 1.15; color: var(--mute); }
 #score .t { box-shadow: inset 0 3px 0 var(--t); }
 #score .ct { box-shadow: inset 0 3px 0 var(--ct); }
 #score .mine .lab { color: var(--bone); }
-#score .time { min-width: 128px; }
-#score .low { color: var(--danger); }
+#score .time { min-width: 156px; padding: 1px 14px 5px; }
+#score .time .big { font-size: 50px; line-height: .94; }
+#score .low .big { color: var(--danger); }
+#score .last .big { animation: beat 1s infinite; }
+@keyframes beat { 0% { transform: scale(1.16); } 45%, 100% { transform: none; } }
 #score .icon { width: 20px; height: 20px; }
 #score .ladder { display: flex; gap: 12px; align-items: center; padding: 6px 12px; }
 #score .ladder img { height: 24px; width: auto; opacity: .34; }
@@ -269,11 +283,16 @@ kbd { display: inline-block; min-width: 26px; padding: 1px 7px; border: 1px soli
 .seg input:checked + span { background: var(--side); color: var(--ink); }
 .seg small { font-size: 14px; font-weight: 500; }
 .tall .seg span { align-content: center; gap: 4px; min-height: 52px; }
-.target { display: flex; gap: 8px; }
-.target .seg { flex: 1; }
-.target .seg span { padding: 0 2px; }
-input[type=number] { width: 84px; min-height: 44px; padding: 0 6px 0 12px; border: 1px solid var(--line); border-radius: 4px; background: rgba(20, 18, 14, .5); font: 600 20px/1 var(--cond); }
-input[type=number].custom { border-color: var(--side); box-shadow: inset 0 0 0 1px var(--side); }
+.stepper { display: flex; align-items: stretch; border: 1px solid var(--line); border-radius: 4px; overflow: hidden; background: rgba(20, 18, 14, .5); }
+.stepper button { flex: none; width: 58px; min-height: 48px; border: 0; background: rgba(239, 231, 214, .08); font: 600 30px/1 var(--cond); }
+.stepper button:hover { background: var(--side); color: var(--ink); }
+.stepper button[aria-disabled=true] { opacity: .35; background: transparent; color: inherit; cursor: default; }
+.stepper button:focus-visible { outline-offset: -3px; }
+.stepper > div { flex: 1; display: grid; align-content: center; justify-items: center; gap: 5px; }
+.stepper output { font: 700 23px/1 var(--cond); }
+.notches { display: flex; gap: 4px; }
+.notches i { width: 20px; height: 4px; background: rgba(239, 231, 214, .2); }
+.notches i.on { background: var(--side); }
 .seg input:focus-visible + span { outline: 3px solid var(--bone); outline-offset: -3px; }
 .range { display: flex; align-items: center; gap: 14px; min-height: 44px; }
 .range output { min-width: 50px; text-align: right; font: 600 20px/1 var(--cond); }
@@ -447,7 +466,15 @@ body:not(.watching) #touch .t-next, body:not(.watching) #touch .t-skip { display
   #place { font-size: 15px; }
   #score .cell { min-width: 48px; padding: 2px 8px 3px; }
   #score .big { font-size: 25px; }
+  #score .time { min-width: 96px; padding: 2px 8px 3px; }
+  #score .time .big { font-size: 33px; }
   #score .lab { font-size: 13px; }
+  #score .ladder { padding: 3px 8px; gap: 8px; }
+  #score .ladder img { height: 15px; }
+  #score .ladder img.now { height: 20px; }
+  #bigmap { top: calc(var(--safe-t) + 60px); width: min(52vw, calc((100vh - 170px) * 1.5)); padding: 5px; }
+  #bigmap ul { font-size: 14px; }
+  #bigmap .close { display: none; }
   #feed { font-size: 15px; }
   #feed img { height: 15px; }
   #hpNum, #magNum { font-size: 30px; min-width: 40px; }
@@ -535,7 +562,7 @@ body:not(.watching) #touch .t-next, body:not(.watching) #touch .t-skip { display
   #lobby .range input { height: 38px; }
   #deploy, #lobby .actions .btn:not(.go) { min-height: 50px; }
   #lobby .tall .seg span { min-height: 46px; }
-  #lobby input[type=number] { min-height: 38px; }
+  .stepper button { min-height: 44px; }
   #lobby h1 { font-size: clamp(48px, 10vh, 76px); }
   #lobby .field > .help { font-size: 14px; }
   .table td { padding: 3px 8px; }
@@ -601,13 +628,12 @@ body:not(.watching) #touch .t-next, body:not(.watching) #touch .t-skip { display
   #lobby .col { padding: 34vh 16px 16px; }
   #lobby h1 { font-size: 21vw; }
   #lobby .actions { flex-wrap: wrap; padding: 14px 0 12px; }
-  .target { flex-wrap: wrap; }
-  .target input { width: 100%; }
   #deploy { flex: 1 0 100%; }
   #lobby .actions .btn:not(.go) { flex: 1; min-height: 46px; }
   .table .opt { display: none; }
-  #score { transform: none; left: auto; right: var(--safe-r); }
-  #feed { top: calc(var(--safe-t) + 58px); }
+  #score { transform: none; left: auto; right: var(--safe-r); justify-items: end; }
+  #feed { top: calc(var(--safe-t) + 66px); }
+  #bigmap { width: calc(100vw - 32px); }
 }
 @media (max-width: 1020px) {
   #maps { position: static; width: auto; margin: 4px 0; }
@@ -617,7 +643,7 @@ body:not(.watching) #touch .t-next, body:not(.watching) #touch .t-skip { display
   .map { padding: 7px 9px 9px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after { transition-duration: .01ms !important; animation-duration: .01ms !important; }
+  *, *::before, *::after { transition-duration: .01ms !important; animation: none !important; }
 }
 </style>
 </head>
@@ -646,6 +672,7 @@ body:not(.watching) #touch .t-next, body:not(.watching) #touch .t-skip { display
   <svg id="hitmark" viewBox="0 0 44 44" aria-hidden="true"><path d="M10 10l7 7M34 10l-7 7M10 34l7-7M34 34l-7-7"/></svg>
   <div id="nade" hidden></div>
   <div id="tl"><canvas id="radar" width="380" height="380" aria-label="Radar"></canvas><div id="place"></div><div id="fps" class="num" hidden></div></div>
+  <div id="bigmap" hidden><canvas id="mapCanvas" width="600" height="390" aria-label="Map of the whole place"></canvas><ul><li><i></i>Your side</li><li class="foe"><i></i>Enemy seen or firing</li><li class="close"><kbd>T</kbd>closes</li></ul></div>
   <div id="score" class="num"></div>
   <ol id="feed" aria-label="Kill feed"></ol>
   <div id="banner" role="status"></div>
@@ -891,7 +918,13 @@ const startPreset = coins => ECONOMY.starts.find(s => s.coins === coins) || ECON
  *  end     pause between the last kill and the reset
  *  clock   time limit of an elimination round
  *  sweep   from here on both sides learn now and then where the others are */
-const ROUND = { first: 10, again: 5, end: 3.2, clock: 150, sweep: 50, sweepEvery: 7 };
+/* Rounds, in seconds. Every round of every mode runs on the same five-minute clock. `soon` is when the clock turns red;
+ * `rumor` and `sweep` are when, late in a round, bots and the player's radar get a hint where the last ones are. */
+const ROUND = { first: 10, again: 5, end: 3.2, clock: 300, soon: 30, rumor: 55, sweep: 90, sweepEvery: 7 };
+/* Score limits on offer: multiples of five from 10 to 50, and nothing else. */
+const SCORE = { min: 10, max: 50, step: 5 };
+/** The limit on offer that is closest to a number. */
+const scoreLimit = n => clamp(Math.round(n / SCORE.step) * SCORE.step, SCORE.min, SCORE.max);
 
 /* ---------------------------------------------------------------- hit zones --
  * Every zone belongs to one of three damage groups: one hit to the head, two to
@@ -1394,7 +1427,8 @@ const GAIT = {
 /* --------------------------------------------------------------- game modes --
  *  rounds    wiping out a side ends the round: coins, reset, buy phase, again
  *  respawn   seconds until a fallen fighter is back; 0 means next round
- *  targets   suggested limits for the lobby; any whole number from `least` works
+ *  limit     score that wins, unless the lobby says otherwise; always one of the SCORE steps
+ *  worth     what one success counts towards it, where that is not a single point
  *  guns      whether the Armory Shop sells firearms
  *  keepGuns  whether bought guns survive their owner; the suit and the stims never do */
 const MODES = {
@@ -1408,9 +1442,7 @@ const MODES = {
     keepGuns: false,
     respawn: 0,
     unit: ['kill', 'kills'],
-    targets: [15, 20, 23, 25, 30, 50],
-    target: 25,
-    least: 1,
+    limit: 25,
     blurb: 'Two teams, one life per round. Wipe the other side to win it. Kills add up across rounds.',
   },
   gungame: {
@@ -1423,9 +1455,7 @@ const MODES = {
     keepGuns: true,
     respawn: 3,
     unit: ['kill', 'kills'],
-    targets: [6, 15, 20, 23, 25, 30, 50],
-    target: 15,
-    least: GUN_GAME_LADDER.length,
+    limit: 15,
     blurb: 'Your kills hand you the next weapon: pistol, shotgun, MP5, AK-47, sniper. The last kill takes the knife.',
   },
   ctf: {
@@ -1439,10 +1469,9 @@ const MODES = {
     respawn: 7,
     flagReturn: 25,
     stalemate: 60, // both flags stolen for so long: both go home
-    unit: ['capture', 'captures'],
-    targets: [1, 3, 5, 7, 10, 15],
-    target: 3,
-    least: 1,
+    unit: ['point', 'points'],
+    worth: 5, // points for a flag brought home
+    limit: 15,
     blurb: 'Bring their flag home while yours is safe. Reinforcements arrive as long as someone on the team stands.',
   },
   survival: {
@@ -1456,18 +1485,15 @@ const MODES = {
     respawn: 4,
     lives: 3,
     unit: ['kill', 'kills'],
-    targets: [15, 20, 23, 25, 30, 50],
-    target: 25,
-    least: 1,
+    limit: 25,
     blurb: 'You alone against up to fifteen hunters, on three lives. Every wave arrives bigger and better equipped.',
   },
 };
 
-/* Limits of the lobby: how many bots a match can hold, and the highest win target that can be typed in. */
+/* How many bots a match can hold. */
 const MAX_BOTS = 15;
-const MAX_TARGET = 500;
 
-/** "25 kills", "1 capture": a target with its unit. */
+/** "25 kills", "1 point": a score with its unit. */
 const targetText = (mode, n) => `${n} ${MODES[mode].unit[n === 1 ? 0 : 1]}`;
 
 /* --------------------------------------------------------------- difficulty --
@@ -2054,10 +2080,11 @@ const Settings = {
     bots: 11,
     difficulty: 'regular',
     funds: 5000,
-    // The win target of each mode is remembered on its own: 25 kills say nothing about flags.
-    ...Object.fromEntries(Object.values(MODES).map(m => [`target_${m.id}`, m.target])),
+    // The score limit of each mode is remembered on its own: 25 kills say nothing about flags.
+    ...Object.fromEntries(Object.values(MODES).map(m => [`limit_${m.id}`, m.limit])),
     armorSystem: true,
     autoShop: true,
+    radar: 'corner', // 'corner': small one always on screen, T opens the whole map; 'key': nothing until T is pressed
     team: TEAM_CT,
     name: 'You',
   },
@@ -2082,17 +2109,11 @@ const Settings = {
     if (!MODES[this.data.mode]) this.data.mode = 'tdm';
     if (!DIFFICULTY[this.data.difficulty]) this.data.difficulty = 'regular';
     if (!MAPS[this.data.map]) this.data.map = this.defaults.map;
+    if (!['corner', 'key'].includes(this.data.radar)) this.data.radar = this.defaults.radar;
     if (!ECONOMY.starts.some(s => s.coins === this.data.funds)) this.data.funds = this.defaults.funds;
     this.data.bots = clamp(Math.round(this.data.bots) || this.defaults.bots, 1, MAX_BOTS);
-    for (const m of Object.values(MODES))
-      this.data[`target_${m.id}`] = this.cleanTarget(m.id, this.data[`target_${m.id}`]);
+    for (const { id } of Object.values(MODES)) this.data[`limit_${id}`] = scoreLimit(this.data[`limit_${id}`]);
     return this.data;
-  },
-
-  /** A win target somebody typed in, as a whole number the mode can work with. */
-  cleanTarget(mode, n) {
-    const m = MODES[mode];
-    return Number.isFinite(n) ? clamp(Math.round(n), m.least, MAX_TARGET) : m.target;
   },
 
   /** Change one option, store it and tell the listeners. */
@@ -4781,6 +4802,18 @@ class MapBuilder {
   /** Invisible collision, by default for people only. */
   clip(x0, y0, z0, x1, y1, z1, flags = B_MOVE | B_NADE, surface = 'concrete') {
     return this.block(x0, y0, z0, x1, y1, z1, { visible: false, flags, surface });
+  }
+
+  /**
+   * Last line of defence: a solid sheet far below everything that is meant to be stood on. `pit` is the height at which
+   * somebody has certainly fallen out of the map; Movement puts them back where they last stood (§20).
+   */
+  bedrock() {
+    const { x0, x1, z0, z1 } = this.bounds;
+    let low = 0;
+    for (const o of this.world.list) if (o.flags & B_MOVE && Number.isFinite(o.min[1])) low = Math.min(low, o.min[1]);
+    this.pit = this.world.pit = low - 1;
+    this.clip(x0 - 40, this.pit - 3, z0 - 40, x1 + 40, this.pit - 2, z1 + 40);
   }
 
   /** Register a brush given in local coordinates. */
@@ -7698,6 +7731,7 @@ function commandBunker(b) {
     floorTint: TINT.grey,
     dado: DADO,
     parapet: 1.0,
+    footing: true,
     notch: { e: [[0.75, 2.2]], w: [[-2.2, -0.75]] },
     floors: [
       { n: [gap(-1.7, 3.4, 2.7)], s: [gap(-1.7, 3.4, 2.7)], e: [], w: [] },
@@ -7791,7 +7825,7 @@ function commandBunker(b) {
     b.prop('ac', 8.8, top + 0.5, 3.2, 0.3);
     // Slab edge that juts out over the slits.
     b.block(-13.0, top - 0.42, 10.0, 13.0, top + 0.06, 10.55, { mat: 'concrete', tint: MOSS });
-    b.block(12.5, top - 0.42, 2.2, 13.05, top + 0.06, 10.0, { mat: 'concrete', tint: MOSS });
+    b.block(12.5, top - 0.42, 7.3, 13.05, top + 0.06, 10.0, { mat: 'concrete', tint: MOSS }); // clear of the stairs
     b.block(12.5, top - 0.42, -10.0, 13.05, top + 0.06, 0.75, { mat: 'concrete', tint: MOSS });
     b.pop();
   }
@@ -9623,9 +9657,9 @@ function portShip(b, paint, side) {
       l0 = dir === '+x' ? high : high - 2;
     flight(b, x0, -46.3, x1, -44.8, 0, D, dir, { mat: 'tread', tint: TINT.grey, open: true, rail });
     b.block(l0, D - 0.18, S, l0 + 2, D, -44.8, steel);
-    railing(b, l0, -44.88, l0 + 2, -44.88, D, rail);
-    if (dir === '+x') railing(b, l0 + 1.92, -44.88, l0 + 1.92, S, D, rail);
-    else railing(b, l0 + 0.08, -44.88, l0 + 0.08, S, D, rail);
+    railing(b, l0, -44.85, l0 + 2, -44.85, D, rail);
+    if (dir === '+x') railing(b, l0 + 1.92, -44.85, l0 + 1.92, S, D, rail);
+    else railing(b, l0 + 0.08, -44.85, l0 + 0.08, S, D, rail);
     for (const x of [l0 + 0.12, l0 + 1.88])
       b.block(x - 0.07, 0, -45.0, x + 0.07, D - 0.18, -44.86, { ...steel, skip: 'ny py' });
   }
@@ -9731,7 +9765,7 @@ function portShip(b, paint, side) {
   const up = D + H;
   flight(b, 2.6, n - 1.4, 7.4, n, D, up, '-x', { mat: 'tread', tint: TINT.grey, open: true, rails: 'l', rail });
   b.block(0, up - 0.16, n - 1.4, 2.6, up, n, { ...steel, skip: 'nx' });
-  railing(b, 0, n - 1.32, 2.6, n - 1.32, up, rail);
+  railing(b, 0, n - 1.35, 2.6, n - 1.35, up, rail);
   const guard = { style: 'plate', h: 1.0, mat: 'hull', tint: [1.0, 1.0, 0.98] };
   railing(b, 0, s - 0.1, x1, s - 0.1, up, guard);
   railing(b, x1 - 0.1, s - 0.1, x1 - 0.1, n + 0.1, up, guard);
@@ -10524,10 +10558,10 @@ function portBase(b, paint, side) {
     style: FACADE_STYLES.dock,
     seed: 400 + side,
     floors: [
-      { n: [gap(95.4, 1.8), pane(100)], w: [gap(19.6, 1.8), pane(13.6)], s: [gap(97.6, 1.7)], e: [] },
+      { n: [gap(95.4, 1.8), pane(100)], w: [gap(19.6, 1.8), pane(13.6)], s: [gap(95.2, 1.7)], e: [] },
       { n: [pane(93, 2.2), pane(99, 2.2)], w: [pane(13, 2.4), pane(19.4, 2.4)], s: [pane(94, 1.8)], e: [] },
     ],
-    flights: [{ f: 0, x0: 99.4, z0: 22.1, x1: 104.2, z1: 23.6, dir: '+x' }],
+    flights: [{ f: 0, x0: 97.5, z0: 22.1, x1: 102.6, z1: 23.7, dir: '+x' }],
     decorate: { sides: 'nws', doors: false },
     lamps: [
       [97, 17, 0, 0.9],
@@ -11101,6 +11135,7 @@ function buildMap(id) {
   const spec = MAPS[id],
     b = new MapBuilder(spec);
   spec.build(b);
+  b.bedrock();
   b.world.finalize();
   return b;
 }
@@ -11526,6 +11561,10 @@ const gap = (at, w = 1.6, head = 2.3, arch = 0) => ({ a: at, b: at + w, sill: 0,
 /** Window starting at `at`. */
 const pane = (at, w = 1.5, sill = 0.95, head = 2.2) => ({ a: at, b: at + w, sill, head, arch: 0 });
 
+/* Thickness in metres of the solid floor under every house, and of the slab between two storeys. */
+const FOUNDATION = 0.6,
+  CEILING = 0.24;
+
 /** Horizontal slab with rectangular holes [x0, z0, x1, z1] for stairwells. */
 function slab(b, x0, z0, x1, z1, y0, y1, holes = [], opt = {}) {
   const e = 1e-6,
@@ -11628,7 +11667,8 @@ function platform(
     }
     if (at < to) put(at, to);
   };
-  const e = 0.12;
+  // In line with the handrails of `flight`, so that nobody's shoulder catches where stairs meet a landing.
+  const e = rail.style === 'solid' ? 0.12 : 0.05;
   line('n', x0, x1, (p, q) => railing(b, p, z0 + e, q, z0 + e, y, rail));
   line('s', x0, x1, (p, q) => railing(b, p, z1 - e, q, z1 - e, y, rail));
   line('w', z0, z1, (p, q) => railing(b, x0 + e, p, x0 + e, q, y, rail));
@@ -11705,6 +11745,7 @@ function flight(b, x0, z0, x1, z1, low, high, dir, { rails = 'lr', rail = {}, sm
  *   parapet   height of the wall around the roof; 0 for none
  *   notch     { n: [[x0, x1], ...] } gaps in the parapet
  *   lamps     [x, z, storey, power] ceiling lights
+ *   footing   true where nothing else can be seen under the walls: gives the thresholds of the doors a surface
  */
 function house(
   b,
@@ -11734,6 +11775,7 @@ function house(
     decorate = {},
     railStyle = {},
     dado = null,
+    footing = false,
   },
 ) {
   const [mat, tint] = wall,
@@ -11751,16 +11793,23 @@ function house(
       frameTint: style?.trimTint,
     };
   const span = { n: [x0, x1], s: [x0, x1], w: [z0, z1], e: [z0, z1] };
+  // The ground floor is solid by itself: a house may stand over a hole cut into the terrain, like the bunker does.
+  b.block(x0, y - FOUNDATION, z0, x1, y, z1, {
+    visible: false,
+    surface: WORLD_MATERIALS[ground || 'concrete'].surface,
+  });
+  if (footing) b.trim(x0, y - 0.02, z0, x1, y, z1, { mat, tint, skip: 'px nx pz nz ny', lm: 1 });
   floors.forEach((sides, f) => {
     const y0 = y + f * h;
     room(b, x0, z0, x1, z1, y0, y0 + h, sides, look);
-    // Floor and ceiling. The ground floor only gets a finish on top of the street.
+    // Floor and ceiling. The ground floor only gets a finish on top of its foundation.
     if (f === 0) {
       if (ground)
         b.trim(x0 + t, y0, z0 + t, x1 - t, y0 + 0.008, z1 - t, { mat: ground, skip: 'px nx pz nz ny', lm: 1 });
     }
-    const holes = flights.filter(q => q.f === f).map(q => stairHole(q));
-    slab(b, x0 + t, z0 + t, x1 - t, z1 - t, y0 + h - 0.24, y0 + h, holes, {
+    const inside = [x0 + t, z0 + t, x1 - t, z1 - t],
+      holes = flights.filter(q => q.f === f).map(q => stairHole(q, h, inside));
+    slab(b, x0 + t, z0 + t, x1 - t, z1 - t, y0 + h - CEILING, y0 + h, holes, {
       mat: 'concrete',
       top: f === n - 1 ? 'concrete' : floor,
       topTint: f === n - 1 ? TINT.grey : floorTint,
@@ -11771,7 +11820,7 @@ function house(
       const { x0: a, z0: c, x1: d, z1: g, dir, ...rest } = q;
       b.stairs(a, c, d, g, y0, y0 + h, dir, { mat: 'concrete', tint: TINT.pale, ...rest, base: y0 });
       // Rail around the opening upstairs, except where you step off and where a wall already stands.
-      const [p, r, u, w] = stairHole(q),
+      const [p, r, u, w] = stairHole(q, h, inside),
         yr = y0 + h,
         near = (v, at) => Math.abs(v - at) < 0.3;
       if (dir !== '-z' && !near(r, z0 + t)) railing(b, p, r, u, r, yr, railStyle);
@@ -11833,15 +11882,24 @@ function house(
   }
 }
 
-/** Opening in the floor above a flight of stairs; it starts where the ceiling would get in the way. */
-function stairHole({ x0, z0, x1, z1, dir }) {
-  const k = 0.22,
+/**
+ * Opening in the floor above a flight of stairs that climbs `rise` metres. It starts where the ceiling would get in the
+ * way of somebody running up: the front edge of the hull decides how high the feet are, its back edge has to be clear.
+ * Strips of ceiling too narrow to stand on, between the opening and a wall of the room `inside`, are left out as well:
+ * they would only catch a head.
+ */
+function stairHole({ x0, z0, x1, z1, dir }, rise, inside) {
+  const run = dir[1] === 'x' ? x1 - x0 : z1 - z0,
+    free = rise - CEILING - MOVE.standHeight - 0.2, // how high the feet may be under a closed ceiling
+    k = clamp(free / rise - (2 * MOVE.radius) / run, 0, 0.22),
     dx = (x1 - x0) * k,
-    dz = (z1 - z0) * k;
-  if (dir === '+x') return [x0 + dx, z0, x1, z1];
-  if (dir === '-x') return [x0, z0, x1 - dx, z1];
-  if (dir === '+z') return [x0, z0 + dz, x1, z1];
-  return [x0, z0, x1, z1 - dz];
+    dz = (z1 - z0) * k,
+    snap = (v, wall) => (Math.abs(v - wall) < 0.4 ? wall : v),
+    [a, c, d, f] = [snap(x0, inside[0]), snap(z0, inside[1]), snap(x1, inside[2]), snap(z1, inside[3])];
+  if (dir === '+x') return [x0 + dx, c, x1, f];
+  if (dir === '-x') return [x0, c, x1 - dx, f];
+  if (dir === '+z') return [a, z0 + dz, d, z1];
+  return [a, z0, d, z1 - dz];
 }
 
 /** Closed building: one solid block with decorated walls on the sides named in `sides`. */
@@ -28835,6 +28893,8 @@ class Combatant {
     this.pos = new THREE.Vector3();
     this.prev = new THREE.Vector3();
     this.vel = new THREE.Vector3();
+    this.firm = [new THREE.Vector3(), new THREE.Vector3()]; // where they stood half a second ago, and just now
+    this.firmTime = 0;
     this.yaw = 0;
     this.pitch = 0;
     this.prevYaw = 0;
@@ -30666,6 +30726,37 @@ const Movement = {
     return blocked;
   },
 
+  /**
+   * Blocked by no more than a corner, the end of a rail or a door frame: step sideways round it, as anybody would,
+   * instead of standing there. Tries a few hands' breadths to either side and walks towards the first free way.
+   */
+  slip(c, world, vx, vz, r, hh) {
+    const speed = Math.hypot(vx, vz),
+      ux = vx / speed,
+      uz = vz / speed,
+      p = c.pos,
+      y = p.y + hh + 0.02,
+      t = this.t2;
+    for (const off of [0.07, 0.15, 0.24])
+      for (const side of [1, -1]) {
+        const x = p.x - uz * side * off,
+          z = p.z + ux * side * off;
+        world.trace(p.x, y, p.z, x, y, z, r, hh, B_MOVE, t);
+        if (t.f < 1 || t.startSolid) continue;
+        // Free ahead, on the level or up the next step?
+        let free = false;
+        for (const up of [0, MOVE.stepHeight * 0.8]) {
+          world.trace(x, y + up, z, x + ux * 0.34, y + up, z + uz * 0.34, r, hh, B_MOVE, t);
+          if (t.f >= 1 && !t.startSolid) free = true;
+        }
+        if (!free) continue;
+        const k = Math.min(1, (speed * 0.7 * TICK) / off);
+        p.x += (x - p.x) * k;
+        p.z += (z - p.z) * k;
+        return;
+      }
+  },
+
   /** Slide along walls; when blocked on foot, try again one step higher and keep the better result. */
   move(c, world) {
     const r = MOVE.radius,
@@ -30705,6 +30796,16 @@ const Movement = {
           v.set(avx, avy, avz);
         } else v.y = 0;
       }
+      const speed = Math.hypot(vx, vz);
+      if (was && speed > 0.8 && Math.hypot(p.x - sx, p.z - sz) < speed * TICK * 0.35) {
+        this.slip(c, world, vx, vz, r, hh);
+        // Keep the pace while slipping past, but never push into the obstacle harder than walking.
+        const keep = Math.min(speed, MOVE.crouch) / speed;
+        if (Math.hypot(v.x, v.z) < speed * keep) {
+          v.x = vx * keep;
+          v.z = vz * keep;
+        }
+      }
     }
     // Ground check, with snapping so stairs and ramps do not launch the player.
     const falling = v.y,
@@ -30735,10 +30836,25 @@ const Movement = {
     if (ground) v.y = 0;
     else if (was && c.airTime > 0.02 && v.y <= 0) c.airTime = 0;
     c.onGround = ground;
-    // Safety net: nobody falls out of the world.
-    if (p.y < -12) {
-      p.y = 0.2;
+    this.rescue(c, world);
+  },
+
+  /** Safety net: whoever drops below the map is put back where they last stood firmly. */
+  rescue(c, world) {
+    if (c.pos.y < world.pit) {
+      c.pos.copy(c.firm[0]);
+      c.prev.copy(c.pos);
+      c.vel.set(0, 0, 0);
+      bus.emit('rescued', { c });
+      return;
     }
+    // Remember a place every half second and keep two of them: the newest may be the very edge they fell over.
+    c.firmTime += TICK;
+    if (!c.onGround || c.firmTime < 0.5) return;
+    c.firmTime = 0;
+    const [older, newer] = c.firm;
+    older.copy(newer);
+    newer.copy(c.pos);
   },
 
   /** Rare: a hull that starts inside a brush is walked out along the cheapest axis. */
@@ -32797,7 +32913,8 @@ class BotBrain {
  *
  *   buy (frozen, armory open) -> live -> end (short pause) -> buy -> ... -> over
  *
- * Modes without rounds simply stay live after the first buy phase.
+ * A round lasts five minutes at most (ROUND.clock); each mode decides what running out of time means. The score is
+ * kept from round to round until somebody reaches the limit.
  * ========================================================================== */
 
 /**
@@ -32808,7 +32925,7 @@ class Match {
   /**
    * @param o { map, nav, mode, bots, difficulty, funds, target, armor, team, name, autoplay, buyTime }
    *   funds     starting coins, one of ECONOMY.starts
-   *   target    kills or captures that end the match
+   *   target    score limit: the kills or points that end the match, one of the SCORE steps
    *   autoplay  true puts a bot brain on the player too (tests, menu backdrop)
    *   buyTime   overrides the opening buy phase (tests)
    */
@@ -32819,7 +32936,7 @@ class Match {
     this.rules = MODES[o.mode];
     this.difficulty = DIFFICULTY[o.difficulty];
     this.economy = startPreset(o.funds);
-    this.target = Math.max(this.rules.least, Math.round(o.target || this.rules.target));
+    this.target = scoreLimit(o.target || this.rules.limit);
     this.armorOn = o.armor !== false;
     this.tick = 0;
     this.time = 0;
@@ -32925,8 +33042,11 @@ class Match {
     this.mode.live();
   }
 
-  /** A side was wiped out or the clock ran down: settle the coins and pause before the next round. */
-  endRound(winner, reason) {
+  /**
+   * A side was wiped out or the clock ran down: settle the coins and pause before the next round. `winner` is a team, or
+   * null for a draw.
+   */
+  endRound(winner, reason, timeout = false) {
     if (this.phase !== 'live') return;
     this.phase = 'end';
     this.phaseEnd = this.time + ROUND.end;
@@ -32940,7 +33060,7 @@ class Match {
         if (c.team === winner) this.pay(c, roundWin, 'Round won');
         else this.pay(c, comfort, 'Round lost');
     }
-    bus.emit('roundOver', { match: this, round: this.round, winner, reason });
+    bus.emit('roundOver', { match: this, round: this.round, winner, reason, timeout });
   }
 
   /** Seconds left in the present phase, or null while nothing is counting down. */
@@ -33027,6 +33147,7 @@ class Match {
     c.streak = streak;
     c.pos.set(s.x, s.y + 0.02, s.z);
     c.prev.copy(c.pos);
+    for (const v of c.firm) v.copy(c.pos);
     c.yaw = c.prevYaw = s.yaw;
     c.pitch = c.prevPitch = 0;
     c.cmd.yaw = s.yaw;
@@ -33535,12 +33656,18 @@ class GameMode {
   tick() {
     if (this.timeLeft() === 0) this.timeUp();
   }
-  /** Seconds left on the round clock, or null when there is none. */
+  /** Seconds left of the five minutes that every round lasts at most. */
   timeLeft() {
-    return null;
+    const m = this.match;
+    return m.phase === 'live' ? Math.max(0, ROUND.clock - (m.time - m.roundStart)) : ROUND.clock;
   }
-  /** The round clock ran out. */
-  timeUp() {}
+  /** The round clock ran out: the side with more fighters standing takes the round. */
+  timeUp() {
+    const m = this.match,
+      a = m.standing(TEAM_T),
+      b = m.standing(TEAM_CT);
+    m.endRound(a === b ? null : a > b ? TEAM_T : TEAM_CT, 'Time is up', true);
+  }
   /** Called after every death; modes override it. */
   onKill() {}
 
@@ -33551,10 +33678,10 @@ class GameMode {
     m.endRound(1 - victim.team, `${TEAMS[victim.team].name} eliminated`);
     return true;
   }
-  /** Score towards the win target; reaching it ends the match. Returns true if it did. */
-  addScore(team, n = 1) {
+  /** Score towards the limit; reaching it ends the match. Returns true if it did. */
+  addScore(team, n = this.rules.worth || 1) {
     const m = this.match;
-    m.score[team] += n;
+    m.score[team] = Math.min(m.target, m.score[team] + n);
     if (m.score[team] < m.target) return false;
     m.finish({ team }, `${TEAMS[team].name} reached ${targetText(this.rules.id, m.target)}`);
     return true;
@@ -33636,7 +33763,7 @@ class GameMode {
    */
   rumor(b) {
     const m = this.match;
-    if (!this.rules.rounds || (m.player.alive && m.time - m.roundStart < ROUND.sweep)) return -1;
+    if (!this.rules.rounds || (m.player.alive && m.time - m.roundStart < ROUND.rumor)) return -1;
     const foes = m.combatants.filter(c => c.alive && c !== m.player && b.c.isEnemy(c));
     if (!foes.length) return -1;
     const { x, y, z } = foes[Math.floor(rand() * foes.length)].pos;
@@ -33701,26 +33828,14 @@ class GameMode {
 /* ------------------------------------------------------- team deathmatch ---- */
 
 /**
- * Team Deathmatch: elimination rounds. Every kill counts towards the win target, and the round ends once a side has
+ * Team Deathmatch: elimination rounds. Every kill counts towards the score limit, and the round ends once a side has
  * nobody left. When the clock runs out the side with more fighters standing takes the round.
  */
 class TeamDeathmatch extends GameMode {
-  /** Seconds left in this round. */
-  timeLeft() {
-    const m = this.match;
-    return m.phase === 'live' ? Math.max(0, ROUND.clock - (m.time - m.roundStart)) : ROUND.clock;
-  }
   /** Count the kill, then see whether it was the last one. */
   onKill(victim, killer) {
     if (killer && this.addScore(killer.team)) return;
     this.checkWipe(victim);
-  }
-  /** Nobody finished the job in time. */
-  timeUp() {
-    const m = this.match,
-      a = m.standing(TEAM_T),
-      b = m.standing(TEAM_CT);
-    m.endRound(a === b ? null : a > b ? TEAM_T : TEAM_CT, 'Time is up');
   }
 }
 
@@ -33797,6 +33912,15 @@ class GunGame extends GameMode {
       kills: this.toGo(killer),
     });
   }
+  /** Five minutes are over: everybody starts afresh somewhere else and carries on with the kills they have. */
+  timeUp() {
+    const top = this.match.ranking()[0];
+    this.match.endRound(
+      null,
+      top.rung ? `${top.name} leads with ${targetText('gungame', top.rung)}` : 'No kills yet',
+      true,
+    );
+  }
   /** About a third of the bots run rather than walk. */
   hurry(b) {
     return b.lane % 1 < 0.35;
@@ -33810,8 +33934,9 @@ class GunGame extends GameMode {
 /* ------------------------------------------------------- capture the flag ---- */
 
 /**
- * Capture the Flag: take theirs, bring it home, and it only counts while your own is safe. The fallen come back as
- * reinforcements, unless nobody of their team is left standing: that ends the round and resets the field.
+ * Capture the Flag: take theirs, bring it home, and it only counts while your own is safe. Every capture is worth five
+ * points. The fallen come back as reinforcements, unless nobody of their team is left standing: that ends the round
+ * and resets the field, and so does the clock.
  */
 class CaptureTheFlag extends GameMode {
   constructor(match) {
@@ -33826,12 +33951,19 @@ class CaptureTheFlag extends GameMode {
     }));
     this.nextRoles = 0;
     this.lockedAt = 0; // since when both flags have been stolen
+    this.taken = [0, 0]; // captures of each team in this round
   }
   /** Flags back on their stands, everyone back at their spawn. */
   startRound() {
     for (const f of this.flags) this.reset(f);
     this.nextRoles = 0;
+    this.taken = [0, 0];
     super.startRound();
+  }
+  /** Out of time: the round goes to whoever brought home more flags in it. */
+  timeUp() {
+    const [a, b] = this.taken;
+    this.match.endRound(a === b ? null : a > b ? TEAM_T : TEAM_CT, 'Time is up', true);
   }
 
   /** Move carried flags, return dropped ones after a while, and check who touches what. */
@@ -33895,6 +34027,7 @@ class CaptureTheFlag extends GameMode {
     m.pay(c, ECONOMY.flagCapture, 'Flag captured');
     for (const o of m.teamOf(c.team)) if (o !== c) m.pay(o, ECONOMY.flagCapture / 2, 'Team capture');
     this.reset(f);
+    this.taken[c.team]++;
     this.addScore(c.team);
     bus.emit('flagCaptured', { c, flag: f, score: [...m.score] });
   }
@@ -34099,7 +34232,8 @@ class CaptureTheFlag extends GameMode {
 
 /**
  * 1 vs All: the player alone against waves of hunters, on three lives. Each wave is one round: a buy phase, then the
- * hunt until none of them is left. The match is won at the kill target and lost with the last life.
+ * hunt until none of them is left or five minutes are over. The match is won at the score limit and lost with the last
+ * life.
  */
 class Survival extends GameMode {
   constructor(match) {
@@ -34183,6 +34317,12 @@ class Survival extends GameMode {
   /** The wave is cleared once nobody hunts any more. */
   tick() {
     if (this.left === 0) this.clearWave();
+    else super.tick();
+  }
+  /** Whoever is still hunting after five minutes gives up. There is no bonus for that, and the next wave is bigger. */
+  timeUp() {
+    bus.emit('waveTimeout', { wave: this.wave, left: this.left });
+    this.match.endRound(null, 'Time is up', true);
   }
   /** Pay for a cleared wave and pause before the next one. */
   clearWave() {
@@ -34497,6 +34637,7 @@ class Hud {
     $('status').__text = this.promptText = null;
     this.tagPool = [];
     for (const id of ['death', 'watch', 'fuse', 'throw', 'phase', 'nade']) $(id).hidden = true;
+    this.toggleMap(false);
     document.documentElement.style.setProperty('--side', TEAMS[me.team].color);
     this.buildScore();
     this.buildVitals();
@@ -34545,9 +34686,9 @@ class Hud {
         this.banner(
           'Go',
           {
-            tdm: `Wipe out the other side. First to ${goal}.`,
-            gungame: `Every kill counts towards the next weapon. First to ${goal}.`,
-            ctf: `Bring their flag to your base. First to ${goal}.`,
+            tdm: `Wipe out the other side. ${goal} win the match.`,
+            gungame: `Every kill counts towards the next weapon. ${goal} win the match.`,
+            ctf: `Bring their flag to your base for ${match.rules.worth} points. ${goal} win the match.`,
           }[name],
           2.6,
         );
@@ -34555,13 +34696,17 @@ class Hud {
     on('roundOver', e => {
       if (match.rules.id === 'survival') return;
       this.banner(
-        e.winner === null ? 'Round drawn' : `${TEAMS[e.winner].name} win round ${e.round}`,
+        !match.rules.teams
+          ? 'Time is up'
+          : e.winner === null
+            ? 'Round drawn'
+            : `${TEAMS[e.winner].name} win round ${e.round}`,
         e.winner === me.team ? `${e.reason}. ${pay(ECONOMY.roundWin)} for each of you.` : `${e.reason}.`,
         ROUND.end - 0.2,
       );
     });
     on('sweep', () => {
-      if (match.time - (this.sweepNote || -99) > 30) this.toast('Time is short: the radar shows who is left');
+      if (match.time - (this.sweepNote || -99) > 30) this.toast('Recon sweep: the radar shows who is left');
       this.sweepNote = match.time;
     });
     // Streaks.
@@ -34648,6 +34793,13 @@ class Hud {
       ),
     );
     on('waveCleared', e => this.banner(`Wave ${e.wave} cleared`, pay(ECONOMY.roundWin), ROUND.end - 0.2));
+    on('waveTimeout', e =>
+      this.banner(
+        'Time is up',
+        `${e.left} ${e.left === 1 ? 'hunter pulls' : 'hunters pull'} back. No bonus for this wave.`,
+        ROUND.end - 0.2,
+      ),
+    );
     on('lifeLost', e => {
       if (e.lives > 0) this.banner(e.lives === 1 ? 'Last life' : `${e.lives} lives left`, '', 2.4);
     });
@@ -34661,6 +34813,14 @@ class Hud {
     this.me = null;
     this.root.hidden = true;
     $('scope').hidden = true;
+    this.toggleMap(false);
+  }
+
+  /** T: open the radar up to the whole map, or close it again. */
+  toggleMap(on = $('bigmap').hidden) {
+    $('bigmap').hidden = !on;
+    this.root.classList.toggle('mapped', on);
+    this.root.classList.toggle('noradar', Settings.get('radar') === 'key');
   }
 
   /** Health with its overheal, and the suit with its durability. */
@@ -34714,7 +34874,7 @@ class Hud {
     this.slotsKey = '';
   }
 
-  /** Score plates in the layout of the current mode. */
+  /** Score plates in the layout of the current mode. The round clock is always in the middle. */
   buildScore() {
     const id = this.match.rules.id,
       me = this.me,
@@ -34724,21 +34884,25 @@ class Hud {
           { class: `cell plate ${cls}` },
           el('span', { class: 'big', id: `s-${key}` }),
           el('span', { class: 'lab', id: `l-${key}` }, label),
-        );
+        ),
+      row = (...cells) => el('div', { class: 'row' }, ...cells),
+      time = cell('time', 'time', '');
     if (id === 'gungame')
       $('score').replaceChildren(
-        cell('', 'mine', 'your kills'),
-        el('div', { class: 'cell plate ladder', id: 'ladder' }, ...GUN_GAME_LADDER.map(w => Pictures.img(w))),
-        cell('', 'lead', 'leader'),
+        row(cell('', 'mine', 'your kills'), time, cell('', 'lead', 'leader')),
+        el('div', { class: 'plate ladder', id: 'ladder' }, ...GUN_GAME_LADDER.map(w => Pictures.img(w))),
       );
     else if (id === 'survival')
-      $('score').replaceChildren(cell('', 'mine', 'kills'), cell('', 'wave', ''), cell('', 'lives', 'lives'));
+      $('score').replaceChildren(row(cell('', 'mine', 'kills'), time, cell('', 'lives', 'lives')));
     else
       $('score').replaceChildren(
-        cell(`t ${me.team === TEAM_T ? 'mine' : ''}`, 't', ''),
-        cell('time', 'time', ''),
-        cell(`ct ${me.team === TEAM_CT ? 'mine' : ''}`, 'ct', ''),
+        row(
+          cell(`t ${me.team === TEAM_T ? 'mine' : ''}`, 't', ''),
+          time,
+          cell(`ct ${me.team === TEAM_CT ? 'mine' : ''}`, 'ct', ''),
+        ),
       );
+    this.clockNote = null;
   }
 
   /** Mil-dots and range ticks of the sniper reticle. */
@@ -34949,7 +35113,9 @@ class Hud {
     this.updateGrenades(m, me, heading);
     for (let i = this.tagUsed; i < this.tagPool.length; i++) setShown(this.tagPool[i], false);
     this.updateNumbers(dt, view);
-    if (this.frame % 2 === 0) this.radar.draw(m, me, who, heading, alpha);
+    if (!$('bigmap').hidden) {
+      if (this.frame % 3 === 0) this.radar.drawMap($('mapCanvas'), m, me, who, heading, alpha);
+    } else if (this.frame % 2 === 0) this.radar.draw(m, me, who, heading, alpha);
     this.updateVitals(who);
     this.updatePhase(m, me);
     this.updateWatch(m, me, watched);
@@ -35409,9 +35575,35 @@ class Hud {
     return '';
   }
 
+  /** The round clock: five minutes running down, red for the last thirty seconds and beating for the last ten. */
+  updateClock(m) {
+    const buying = m.phase === 'buy',
+      left = Math.ceil(m.phaseLeft()),
+      face = $('s-time').parentNode;
+    if (!buying && !m.live) return; // between rounds the clock stands still
+    setText($('s-time'), buying ? left : clock(left));
+    setText(
+      $('l-time'),
+      buying
+        ? 'seconds to buy'
+        : m.rules.id === 'survival'
+          ? `wave ${m.mode.wave}, ${m.mode.left} left`
+          : `round ${m.round}, limit ${m.target}`,
+    );
+    setClass(face, 'low', m.live && left <= ROUND.soon);
+    setClass(face, 'last', m.live && left <= 10);
+    // Said once per round, when a minute and when half a minute are left.
+    const note = m.live && (left === 60 ? 'One minute left' : left === ROUND.soon ? `${left} seconds left` : null);
+    if (note && this.clockNote !== note + m.round) {
+      this.clockNote = note + m.round;
+      this.toast(note);
+    }
+  }
+
   /** Score, clock and the state of the mode. */
   updateScore(m, me) {
     const id = m.rules.id;
+    this.updateClock(m);
     if (id === 'gungame') {
       const top = m.ranking()[0];
       setText($('s-mine'), `${me.rung}/${m.target}`);
@@ -35428,23 +35620,11 @@ class Hud {
     if (id === 'survival') {
       const s = m.mode;
       setText($('s-mine'), `${m.score[me.team]}/${m.target}`);
-      setText($('s-wave'), m.live ? s.left : Math.ceil(m.phaseLeft() ?? 0));
-      setText(
-        $('l-wave'),
-        m.live ? `left in wave ${s.wave}` : m.phase === 'buy' ? `until wave ${s.wave}` : `wave ${s.wave}`,
-      );
       setText($('s-lives'), s.lives);
       return;
     }
-    const left = m.phaseLeft();
     setText($('s-t'), m.score[TEAM_T]);
     setText($('s-ct'), m.score[TEAM_CT]);
-    setText(
-      $('s-time'),
-      m.phase === 'buy' ? Math.ceil(left) : left === null || m.phase === 'over' ? `${m.target}` : clock(left),
-    );
-    setText($('l-time'), m.phase === 'buy' ? 'to buy' : left === null ? 'to win' : `round ${m.round}, to ${m.target}`);
-    setClass($('s-time'), 'low', m.live && left !== null && left < 20);
     for (const team of [TEAM_T, TEAM_CT]) {
       const l = $(team === TEAM_T ? 'l-t' : 'l-ct'),
         up = `${m.standing(team)} alive`,
@@ -35618,7 +35798,7 @@ class Hud {
           el(
             'p',
             {},
-            `${m.map.spec.name}. First to ${targetText(m.rules.id, m.target)}. ${m.difficulty.name} bots, rewards x${m.economy.factor}.`,
+            `${m.map.spec.name}. Score limit ${targetText(m.rules.id, m.target)}. ${m.difficulty.name} bots, rewards x${m.economy.factor}.`,
           ),
         ),
         ...this.table(m, this.me),
@@ -35632,10 +35812,9 @@ class Hud {
 /* Plans of the four maps at one cell per metre, drawn on the lobby cards and the loading screen (see MapPlan.decode).
  * Generated from the maps themselves; regenerate after changing one. */
 const PLANS = {
-  dust: '200x128:z1z1z1z1z1z1z11Y31l3F1z3k31^3F1O31C3F1c3F1W34B14L3F1w31O3F1H3F1O31C3F1O3B21B2N3F1W3D4L3F1P32f31O3F1H3F1O31C31T3B21B2l3D4M3E1P31B2H31B2X31O3F1M3C2M34z3z3E32B1B2J32M34N3B2T32M34z3z3E3B2M32M34M32e34z332z3R32M34s34z3i32s34s34z3i32s34s34M32z3z3K3F1C34s31s3C2^32y3F1C31s31z3Y32y31H31s31R3G4z3Q31D2m31s31R3G4z3Q31D2m31t3L1D3I41J43B231E4B2L421C3Q1D3F121J2H1Q3G4323I1^3C1I3B2I3L12C3I41J43B23F4B2L421C3Q132B3F121J2H1M3B2B1B4B2C4B23I1I3B2I3B1H3B1I312I3L1M41J4D3U41C3Q1D3F1L2H1M3B2B1G4C3I1I321I3B1H3B1H3B1J3L1M41H4B1D3V4C3Q1D3F1L2H1Q3G4C3I1J3B1H3B1H3B1H3B2J3L1V4B1D3K42J4C3Q1D3F1L2H1Q3G4C3I1J3B2H3B1H3B1H3B2F32C3L1V4B1D3J412I41C3Q1D3F1L2H1[3I1C32F3B2H3B1H3B1T3L1M41H4B2D3U41C3Q1D3F1L2H1M3B2L3I1C32P3C1Y31C3L1M41J4D3U41C3Q1D3F1L2H1[3I1C31q3L1C3242G41J4D3R42B412B3Q1D3F1J212H1B32X3I1u3L1D3I41J4D31T41C3Q1D3F1L2H1[3I1t31i3F1L3B2G3L1I32C3R2g31s31C3F1`3F1G32D3B2G3L1M3R2d32B31s31C3F1`3F1U3L1K3T2g31s31C3E1m32N3L1K3T2O3B21T31s34_31B2c3L1K3T2G32G32B1B2R34s34z3J3L132K3C21N2S32R34m32E34W31`32J32L132K3C21N2g34E32g32E34W3C1h3B2M31K3C2C1N2e34E32m34W3C1z3I3J2C1G2e34s34W3C1z3G3N21G2H32[34`341Q31W3C1T3B2h32B3V2H3B2Z31V31C34F1Q31W3B1J32J3232[32M3T2^3F1C31Q3F14B34F1Q31W3B1J32C32u321D2B1G2B12^3F1C31Q3F14Z31z3d3F2B1J2g31t3H1E2D3F2E3V1D3E1D4M1F3C1D4W1D3B4C12H41D4M1u3H1Q3C4V1D3E1D4M1F3C1D4W1B32342C12H4H3J1u3H1Q3B42V1D3E1D5M1F3C1D5W1D3N42G3J1u3H1B31J32C3C4V1D3E1D5M1E32C1D5W1D3N4F3B2J1u3H1B3H1G3C4V12C3E1D5M1F3C1D5W1D3N4F3B2J1u3H1D3F1G3C4V1D3E1D5O1D3C1D5W1D3N4F3L1]3E4S3H1D3F1G3C4V1D3V1B4D3_1D3N4F3L1S3E4D31D4S3H1E3F1F3C4V1D3V1B4D3_1D3N4B3B2B3L1S3D41D31D4S3H1E3F1F3C4V1D3X1D3_1D3N4B3B2B3B4J1S3D41D31D4S3H1E3F1F3C4V1D3X1D3_1D3H1B4D1F3B4J1S3D41D31D4M3212C3H1M32C3C4V1D3V1B2D3_1D3N4H3J1C31B2M3D41D31D4S3H13212I32C3C4V1D3V1B2D3_1D3N4H3J1S3D41D3E4S3H1M32C3B42V12C3V1F3_1D3N42G3J1S3E4O3D2I3H1Q3C4V1D3V1F3_12C3L424B2F3J1I3D2h3H1B3E2D3D2E3V1D3V1F3_1D3N4C1C4L1[32W31V32P3C2B1^4B1C4K3E5H3C4C3232H3I4T31W32B32W31E3232T3B2I3C2B1^4B1C4K3E5P32H3I4T31W32Z31h3C2B1^4B1C4K3E5w31Y32X31W3C2P3B2^3B1]323B2j31X3B2X31Y32p3B4K31c3E1M32H31X32Y34G32W32N31Z3B4W32P32D3F1M32H34s34G32G3B21^3B2X3B4G32O32Q32C3F1V34s34G32G32B1B2d32H32H3B1z3P34s34R3B2d32H3C2C3B23B1w3B2Q34s34z3P3B13B2C3C2H32e3B2Q34s34z3P3B1H32H32p32G34s34V3F1C32Q32O32G3B4X3B2h32G34s34H32M3F1D32P32W3B4Z31N32W32G34Y32X31H32M3E1c31K3B4p32Y31X3B2X31j3B232]3B1^3B2P3C2W31X32Y31w3E5K3C4B1^4B1C2h31Z32W31T3I4H32P3E5K3C4B1^4B1C2I3C2T3C2D31W32B32W31T3I4H3232C3C4H3E5K3C4B1^4B1C2P32V31W32[3L1C4C1N4D3_1F3V1D3V1E3D2D3E2B3H1h3D2I3J1F3B242L4C32_1F3V1D3V1C4Q3H1I3D2O3E4S3J1G32N4D3_1F3V1C32V1C4C32J32B3H1S3E4D31D4S3J1H3N4D3_1D3B2V1D3V1C4B3B2J32B3H1S3D41D31D4M3B21C3J1H3N4D3_1D3B2V1D3V1C4N32B3H1C3212M3D41D31D4S3J1B4F3D1B4H1D3_1D3X1D3V1C4G3232G3H1S3D41D31D4S3J1B4B3B2B3N4D3_1D3X1D3V1C4F3E2C32B3H1S3D41D31D4S3L1B3B2B3N4D3_1D3B4V1D3V1C4F3B212D32B3H1S3D41D3E4S3L1F3N4D3_1D3B4V1D3V1C4G3D2C32B3H1S3E4]3L1F3N4D3W1D5C1D3O1D5E1D3V1C4H3B2G3H1u3J1B2F3N4D3W1D5C1F3M1D5E1C32V1C4N32B3H1u3J1B2F3N4D3W1D5C12E3M1D5E1D3V1C4C3C2H32B3H1u3J1G32N4D3W1D5C1F3M1D5E1D3V12B4J3B2B32B3H1u3J1H3H42C12432B3W1D4C1F3M1D4E1D3V1C4K32E3H1u3M1D41H42C1B4D3W1D4C1F3M1D4E1D3V1E3F2D3E2H1t31g3J2B1F2z3d31[3F1Q31C3F1^32B1G2B1D212N3C2d32C32J3B1W31Q3F1D3F1Q31C3F1^3T2M32[3232J32J3B1W31Q3F1D31V31Z3B2H3V2B32h3B2T3C1W31Q31a34[32H3G21N2z3G3C1W34s34e3G2C1J2z3I3C1W34m32E34e3N2C1C2K31M3B2h3C1W34E32g32E34g3N21C2K323L12J32`31W34E32m34R32S3N21C2K323L1z3J34s34R3B2B12G32G3T2K3L1c3B21_34s31T31B2O3T2K3L1N32m3E1C31s31g3T2K3L1U3F1`3F1C31s31B32d3R2M3L1H3C23C2F3F1`3F1C31s31g3R2M3L1U3F1i31t3I1[3H1L2F1D3Q1C31T41D3J41I4D3L1u3I1X32B3H121J2F1D3Q1B321B42R4D3J41G4242C3L1q31C3I1[3H1L2F1D3Q1C31U4D3J41M4L1C31Y3C1P32C3I1L3B2M3H1L2F1D3Q1C31U4D3B2H41M4L1T3B1H3B1H3B2F32C3I1[3H1L2F1D3Q1C31I421J4D3B1V4L1C32F3B2H3B1H3B1H3B2J3I1C3G4Q3H1L2F1D3Q1C3J42K4D3B1V4L1J3B2H3B1H3B1H3B1J3I1C3G4Q3H1L2F1D3Q1C3V4D3B1H41M4L1J3B1H3B1H3B1I312I3I1C3G4B1B2M3H1L2F1D3Q1C31U4D3J41M4L1I321I3B1H3B1I3B2I3I13B2C4B2B4B1B2M3H1J212F1B323Q1C312L4B2F43B23J41I4C32L1I3B2I3C1^3I1323G4Q3H1J212F1D3Q1C312L4B2E413B23J41I4D3L1t31m3D21z3Q3G4R31s31m3D21z3Q3G4R31s31H31y32z3Y31s31C3F1y32^3C2s31s34C3F1z3z3K32M34s34s32z3i34s34s32z3i34s34M32z3R32z334e32M34M32M3B2z3z3E34M32T3B2N34M32J3B2B12z3z3E34M3C2M3F1O31X3B21H3B21P3E1M3D4l3B21B2T31C31O3F1H3F1O31f32P3F1L3D4W3F1N3B21B2O3F1C31O3F1H3F1O31w3F1L34B14W3F1c3F1C31O3F1^31z3k3F1l31Y3z1z1z1z1z1z1z11',
-  port: '210x128:l1z3z3J3z1^1L3B2z3h32M3z1^1z3z3J3z1^1z3z3J3z1^1O32L1B2B32C32L12F321H412F32L12C32B3B2L12O3z1^1O32L1B2B32C32L12D3D12F12D1D32L12C32B3B2L12O3z1^1O32L1B2B32C32L12D3142J4241D32L12C32B3B2L12O3z1^1O32M12F32L12D31N41D32L12F32M12O3z1^1G32G32M12F32L12D31N41D32L12F32M12G32G3z1^1G32G32M12F32L12D3P4D32L12F32M12G32G3z1^1O32M12F3M12D3P4D32M1F32M12O3z1^1O32M12F3M12D31N41D32M1F32M12O3z1^1O32L1B2F3N2D31N41D3N2F3B2L12O3z1^1O32L1B2F321J212D312L421D321J212F3B2L12O3z1^1C32H32B32L1B2F3N2X3N2F3B2L12B32H32C3z1^1z3z3J3z1^1K3B2z3j3B2K3z1^1K3B2z3j3B2K3z1^1b3B2w3B2b3z1^1P2B3V2B3i2B3V2B3P2l1u3B23F4V3F43B2Z3B23F4V3F43B2z3z3z3z3z3K3I2X3212J3212m3212J3212X3I2d3L1E31O3I2z3z3J3I2O31E3L1B3L1D3G1C32z3z3i32C3G1D3L1R3F1D32T32J3B1b3F1J3F1b3B1J32T32D3F1h31X32K3D1U32I3F1J3F1I32U3D1K32X31j32N32X3F1S32I3F1J3F1I32S3F1X32N32v32F3B1R3D1I323B2w3B232I3D1R3B1F32z3C3C1L3B1T31z3Y31T3B1L3C1^32V3C1L3C1z3z3H3C1L3C1V32F32O31B2B1B3C1L3C1J3B2L32z3O32L3B2J3C1L3C1B3B1B21O32K3L1B2B1B3C1L3C1J3B2K3B2R3B21_31B2Q3C2K3B2J3C1L3C1B3B1B2L1P3L1B2B1B3C1L3C1K32b32_32b32K3C1L3C1B3B1B2L1P31Q3C1B32z3L3B2D3B2z3L32B3C1Q31c3C1g3212J3212m3212J3212g3C1u3C1]3B2X4m3X4B2]3C1u3C1[32D1Z4e3Z4D12[3C1u3C1g3T4e3T4g3C1u3O13X13B4B3L13M1C31B2D1B21C3M13L1B3B43X13O1u3O13X13B4B3L13M1C3B2F4B2C3M13L1B3B43X13O1^3E4R3O13X13B4B3L13M1C3D4B1D4C3M13L1B3B43X13O1R3E4F31D4R3O13X13B43M1B3L1C3D4B1D4C3L1B3M13B43X13O1R3D41F31D4R3O13X13B43M1B3L1C3D4B2D4C3L1B3M13B43X13O1R3D41F31D4J3231E3O13X1c3J4c3X13O1E3132J3D41F31D4R3C1z3B2L3J4L3B2z3C1R3D41F31D4R3C1z3N3J4z3N3C1R3D41F3E4R3C1G3L1C3M1E3M1B323M13J43M132B3M1E3M1C3L1G3C1R3E4^3C4G3L1323M1B3B23M1B323M13J43M132B3M13B2B3M1323L1G3C4q32C3C4G3L1C3M1E3M13B23M13J43M13B23M1E3M1C3L1G3C4C32m32C3121z3N3J4Z32m3121C32m32z3z3s32z3C3B2C32U32J3J1g3J1J32U32C3B2z3X32U32J3M12B1Z3B12M1J32U32z3t32J3L1B2B1Z3B1B2L1J32z3z3z3z3z3z3z3z3z3z3M32L32z3z3T32H3B1N2G3B2]32L32]3B2G3N2B1H32z3O32H3B1N2F3C2]32L32]3C2F3N2B1H32z3z3T32L32z3z3F32O3B2z3z3P32P32m32z3z3s32W32T32C3C13L1D3L1G3M1B2C3L1T3L1C3B2M1G3L1D3L13C1C32T32[3C13L12C3L1C3B2B3M1B2C3L1T3L1C3B2M1B3B2C3L1C32L13C1u3C1r32u32r3C1u3C1z3z3g3C1u3C1z3z3g3C1u3C1L3L1H3L1E3L1_3L1E3L1H3L1L3C1m3F1B3C1L3L13F43L1E3L1D3B2R3B2D3L1E3L13F43L1L3C1B3F1e3F1B3C1G32D3L13F43L1E3L1C3C2R3C2C3L1E3L13F43L1D32G3C1B3F1e3F1B3C1E3B21W3M1D3M1_3M1D3M1W31B2E3C1B3F1m3C1`3M1D3M1_3M1D3M1`3C1u3C1z3z3g3C1u3C1K32z3z3N32K3C1u3C1L32O3B1z3d3B1O32L3C1u3C1z3I32Q3B2z3I3C1Z31M4L3C1z3H3B2z3]3C1L3M4B12L4L3C1R3o4X3o4R3C1L3L42B1M4L3C1R342J42b4X3b42J424R3C1L3M4B1M4L3C1R342J42b4X3b42J424R3C1L3M4B1M4L3C1R3D42Y41C41B41C41D4X3D41C41B41C41Y42D4R3C1L3M4B1M4L3C1R3D42Y41C41B41C41D4B3B2E3F1E3B2B3D41C41B41C41Y42D4R3C1L3M4B1M4L3C1R3_41C41B41C41D4C32E3F1E32C3D41C41B41C41_4R3C1L3M4B1M4L3C1R3_41C41B41C41D4C32D3H1D32C3D41C41B41C41_4R3C1L3M4B1M4L3C1R3_41C41B41C41D4H3H1H3D41C41B41C41_4R3C1L3M4B1M4L3C1R3_41C41B41C41D4H3H1H3D41C41B41C41_4R3C1L3M4B1M4L3C1R3_41C41B41C41D4H3H1H3D41C41B41C41_4R3C1L3M4D1B2G4B2b3o4I3F1I3o4b3B2G4B2F1B2H42b3o4K3B1K3o4b32H4B2C1p3D4F1e4K3B2K3e4F1D4z3f3D4F1M421U4J3D1J3U412M4F1D4z3M32W3I41e4D32E3D1E32D3e41I4W32o32W3N4C1^4J3D1J3^4C1N4W32o32W3N4C1M41C41B41C41D4K3B2K3D41C41B41C41M4C1N4W32Z3M1`3N4C1M41C41B41C41D4J3D1J3D41C41B41C41M4C1N4`3M1F3M1`3N4C1M41C41B41C41D4I3F1I3D41C41B41C41M4C1N4`3M1F3M1`3N4C1M41C41B41C41D4H3H1H3D41C41B41C41M4C1N4`3M1s3N4C1M41C41B41C41D4H3H1H3D41C41B41C41M4C1N4z3H3B1[3C4242M4B1I41C41B41C41D4H3H1H3D41C41B41C41I4B1M4242C4[3B1e3B1F3C1R3C42O41J41C41B41C41D4H3H1H3D41C41B41C41J41O42C4R3C1F3B1U32N3B1F3C1R3C42Z41C41B41C41D4I3F1I3D41C41B41C41Z42C4R3C1F3B1N32F32N3B1F3C1R3o4B32G3D1G32B3o4R3C1F3B1N32F32M3C1F3C1R3o4X3o4R3C1F3C1M32T3C1F3C1R3I42e4X3e42I4R3C1F3C1e31F3C1R3o4X3o4R3C1F31X3F4O3C1R3Z42K42g42K42Z4R3C1O3F4J3F4O3C1R3z4z4B4R3C1O3F4`3C1R3L421a4X3a412L4R3C1o3B2D3C1R3L421a4X3a412L4R3C1D3B2o3C1z3z3g3C1u3C1z3z3g3C1z3z3z3z3z3b32G3B2K32B32K3B2G32z3g3B2z3R3B2Z3B2z3R3B2s3C2L3L1D32J1B2C3C1J2P3J2C1C3B2J12D3L1L3C2z3a3L1D32J1B2C3C1G2B12P32B1G2C1C3B2J12D3L1z3p3L1D3M2C31J212P321J21C3M2D3L1z3z3]3B2Z3B2z3z3V3B2z3B32w3B2z3W32^3B2z3U3B2^32z3K32^3B2z3U3B2^32m3N1R32L1D321J2D32J12D3M1B3M1D32J12D3J212D3L12R3N1T3N1R32L1D3J212D32J12D3M1B3M1D32J12D321J2D3L12R3N1T3B2C1I2R3M2D3L2D3L2D3M1B3M1D3L2D3L2D3M2R3I2C1B2z3Q3B2z3U3B2z3q3D2J3B2N32P32a32P32N3B2K3C2z3z3z3z3W3',
-  forest:
-    '200x130:B3X7C3C7C3C7C3C7L3`7B3R7`3C6H3C6D7D3C7C3C7D3L7B6L7B37W3C73B6B7C63C7C3D7D3C63B6`3B6Y3C6D37C6F7F3D67B6G7F3B7C3C7D3C7K3C6K3737Z3761B63D6B37F37C3H6N36N361B6X3D6B373C6E37F3E61B63B6H37D37F37H3B6D3D6J37Z3G63C6C37F3C6B3G6I3B63D6M3D6X3D637B3C6E37F3C63E61B6G37D37F37G3D6C3C6K37Z3C67B6B37E37E3D6B3B6C2B6H3H6N3B6Z3B637C3C6E37F37D3B63D6G37D37F37G3D6m3C67D37E37F3E632B12J3D63B62D3C6g37K37F36F321C6G37D3B7E37G3D6m3B637D37E37F37B61B67B1L3C637B1D3D6I323N432J37F3B2C37E3C6D37B1J37E37E37z337D3B7D37F373D63B6C3C6J37B1D3C6L34B2H4B24L3B7E3B2C37E3D6D32K37E37E37M3B6l37D3B6D37F37B3B6361B6B3C6E32L36M3F4B1F4M37E32D3732C3C6Q37E37B63637L3C6K3C637S36G37C361B6C37F37E3D6B3C6a3N4M3B7I3B7F37Q37E3F67M3B6K3C637R3C6F37C3D6C37F37F3C6f3F4B2F4N3B7I37F3B7P37E3F67G3B6Q3C637Q3D6D3C6D3B6D37F37o3N4O3B7H3C7E3H7G3637E37C3B6B7F3C6P3C637R3C6D3C6E373D6B2C3C6J36I3B2W3N4P3C7D3B2B3B7K3C7C3D67B2C37F37E3D6F3B6I3B637Z3B6D3B63D67C3D6I3C6b3N4R3B7H3B7L37C3D637D3B7E37F3B6G3C63C6C3D6B7K3B6F3B6E37C361F67C3D672F3D6K37D2q37B27H3D7I372B3D637E37E37E3C6G3C63C6C3D637J3D6D3D6D37C3D63B63B7C3C6B7G3C67B2G32E1E7B37V3B6N3B7D127G37212B7G37G37E37E37E3C6K3C6323D637J3D6D3C6E3B2C3B6B7D3B7F3C7E3B2D12E32F1D3E7T361B6D3E737B632F17D372F1F37H37E37B3C672D3C6P3D6B37K3C6L3C232C3B7D3B7G3F72F12E7E12E3721C2G7K3D6B3B7E12C637G1C37H1G7G37F373C6212D3C6G36D3C6B3C6B37U3B2C32B12B3B63B7D3C7D3727B2C32F1B2C32B14F37F12E3C7J3B6C732F1C6C37D1B2B37G1E3B2G3B7E37C362C1M3C6B3D6C36C37Q3C6F3C12B3C63B7E3D72C1B2D37D13F2K7E12G3L7E32E1B3B63B6E37B2C32D1E37B12D3B7F37E32C1E36G3D6B3C6C3C63736O3C6F321B2B3C6B3C7B32C372C12L7C121H373B2C12B7[3F7D6D7C12I7B37C12D7G37G321E3C6E3D6H3D637C6N3C6H3B27F3D2B7E3712L37D1F3C21B2F3G7L3C2F7B3C27D6C37D1F363E7B12G3C27H32E3D6D3D6J3C637C6L3B2C6J3B7D37D1B2C7O3D7B1H72D1B2F3B7B3M71D2E32D13C6B37B2B1D7B3D6F32F32C12G37G3C6E3C6J3B6B37M3B2B1N3E732D12B3P7D34I37D121E72B12N37B12B3D72D12E7H3C7D6L72D1F3B7K3B2123B26N37N3C12Q3C72C12M36S34C1F37D1N7C12B7D37D1B2O3C6L37D1E3B7N3C1C2O37N3C12V3B1B7K3C6C3B2D3N7F34B1B2M371I3B23712D6C37C3B2T34C3C7P3D12P37N3212Z3L7D6H7M3G71C2S3F7B2D7D6T7F3E7C6R32B1R37E3H7k3C6a3H7B6J7L3D6S3G7D3D6Q3C2C3C6J37B37B3C7C32C3D7z3B3B2U3C6R3B2B3B6`3D6B2U3D6I37B3737M3B7N3B2B1B2i3C6R3B6z33B2C12S3C63D6E37B373C7L37O3D1M3C6D3D1Q3D6x3D1S32D12S36B3D6E37B37C3B7I3B7P32C1M3C6C31D41P3D6w31D41S3C1B2V3D6D3B6B37D3J7S3B12M3C6B31F41P36x31F41R3D2_3D637w3G41I36z3E31G4`3C6R3D67o3C6F3G41H3F62k32N31G4B3C6Z361B6Q3C637L32b3D6E31F41H3D61B6l3C6F36D31F41B361B6P3C62E3D6V3B6k323D6F31D41I3G6k361B6E3D6C31D41C3D6P36162F3B6V361B6m3B6H3D1N3C6k3D6E3D6D3D1E3B6Q3D6_3D6[32n3C6k3B6F3C6c3623C6]3B6z3P3D6E32Z3C2L3C6R36U3D6z3o3C6D32B1Z3B1K3D6P3D6C3B6O3D6z3_3B2T3B2B12Y312G3C6B3C6B3B6C3B2G3D6B361B6N3C6z3W3C6I3B2J3B6F32d361B6C36B361B2K3D6B3D6z3B3C2Y32H3D6Q32B361B6g3B63D6F3D6Q3C6D2W3C2[3C2312X32C1G3C6T3D6f361B63B6E2C3C6H3B6I32C12W3213C2L3B1C4e32D12B6B3B6R3D1B3B6K7E3J5E3G7D6C7B3B1D32I361B6G3B2C1C3C6`3C4D1C4j3C6361B6M3C632B12B7L3F7J5E7H3C6B3C7B12M3D6I3B2C3D6`3C4D1C4M32[3C63D6L361B6B3B27T3J5T37C2M3C6P3C6Q32M3C4D1C4S3D41O3D6B3D6L3D6361B6T3J5L36E3C6B72b36H31D4S3C41B21C4S3E4L3F6T3B6B3D6T3J5K3C6D361B6B7E3B6K37C6C7C6F7H3E4S3C41B21C4O32H4K361E6H3D7M3B6U3J5K3D6C3D637B3B63C6I373C6C361B6D37H3H42O3C41B21C4S3E4K3D6J37C3B7K37W3J5K3C6D3C6B3B731E6I373C6C3D6D37H3E4S3C412P3B2F3E4L3C6C32E37E37C3B6F37W3J5X37D636J37E323C6E37H3E4F3B2P3212B4l3B2C37D37C361B6E37W3J5X373B6L37E32J37a3B421B212B4N32U32K37D373F6B32B37H3G7H4B5F4B5H4G7I3C2M37P37Q32N3B421B21C4a37O3C73B73E6B3B2127G37F37Z1F37I3212K3B7P37b3C41B21C4N32O3D7P3B73D6B37B3B2127G37C32B371B4D5R41C32B37H37B1K37Q37S32N3C41B21C4^37C37P3C61B67B37F37G37F371X41F37I32E3D6B3B7Q37c3C41B21C4Q32K3B7B37D3B6I361E673B7F37G37F321N4B2H41F37I37E361B6C3D7B2L37P32Q3C41B21C4Q32L3C7E3C6F3B2F63B7H37G3732D321X41E327I37E3D6G3B12K3B7B37L32Q3C412V32M3B7D3D6F3213C6M37G3732C37B1B4B2T41E327I37F3B6H3B1M3E7K32y3B2G3C6E32B32P37G37E37B1S4B2C41F37I37O3B2R37z3H3B2B12I3B6X37G37E37B1X41F37I37P37R321z3H32B1I361B6W37G37F341X41F37I37P37R321z3I32K3C6W37G37G3M42L4F37I37P37Q3732z3O32F36X37G37G3M42L4F37I37P3B7L32C3732z332n37G37F371X414E37I37Q37P37I32z3g3B6G37F371X4B1E37I37Q37P37z3p361D62C3732D371C4B2S4B1D327I37Q3B7O37z3Y3B2E3C6E32F3D61B6C37F371T4B2B4B1E37I37R3B73B27J37z3X3B12E3D6B321C2E3F6C37F371X412E37I37G3B12I3B72B1I37z3W3B2B1F3D6B3B212G373D6B37F371H4B2N412E37I3B7F3B1K3B7B1B2F37z3Y32H3C6D32B36F373D6B37C32B371X41C32B37J37G3B2L3B72B7C2C7z3K3B2I3B12R3C63B6B373D6B37C32B371R4D5B41C32B37J37E3B62Q3B1B2G3B2z32D3B2G3B2B12L32E3F6B37G3H7Z1G7I37E3D6C32M3B1I3B2D32z3B2J3B2P36B367C6B37O3H4B5F4B5H4P37F3C6Q3C2H3B2b3I4B2R3B2K32O3C6373B7C3727B2S3J5W3C6F36S3B2D3C63B2R3B2I4D31B2E41B2B12F32e3D6D7B6B372B1T3J5T3D2C6`361B6J32F32B1B21E4B21D31G42B3B12F32Q32S3C6C3D63B712T3J5T3B23C6H36S32C3D6J32F32B1B32G41D31G42K32N32]3D6B37V3J5T32B37B6G3C6I3B6I3B2C6K32K32G41D31G41x3D6B3B7U3J5V37I3D6H3D6e31G41D31H4z3D3B67F3B6L3J5U37G36C3C6H3D6E3B6K32Q3H41D31H4^3D6I3B2P361B6B7C3D6C3C2E3J5F37M37G3C6I3B2B3D6D361B6]3H41D3B14B24B21U373B7D3D6J3C2H3C6C3D63D7D6B3C2B3D7J5D73212J3B7H3D6F3C2K3D6]31B24B24B1D3I4T3B7637D3D6D3C4D3B2G3D6D3C6D37D6B37B1B7D3J5C3C712G3C7J3C6G3B2D3C4F3B6E37W3I4O3E2C32I37C67B3B63B6D31C41M3C632D3D6E3C7B37F3J5D3B7B2D3C7J32Q31C41K3E7I32C3E2Z3E2L373C67361B6E31E41M36C32C3D6E3C6B7W32C3B7L32Q31E41I37D37M3E2l373C673D6D3I4T3D6E3C6Y373B7`3I4H37D37z3D3F7B3C6D3I4U3B6F3C6Y3B7b3I4H3B7C6z3T3I4_36z3D3I4I3D6e3B6i312D41G36N32q32V31D421K3C6d361B6i31C41G3C6z3U3C6E31C41E3B6C7C36b36B3D6_32J3C4H3C6z3U3C6F3C4E3616B372e36C3C6_32V3B6B3B21z3I31B2D3C6N3C637B2c37367b323C1C32T3B2B12z3E32B1B2D3C6M323B62B12b37C37S3B6M32B12S32G3B2z3E3B2J3B6M3732B1N3C7B6F7D6F7C3G7B2J361B6M3B2T3B2z3U3B23D6L3C7C2H3E7B361B6E3D6H37G32B13B7C3G6c3C2X321Z3B2W3C23D6P3B2F3B7G3D6E36126F3737F3B2C13D7F6F7y3B12X32B12[3B6X37G3E6E32D1E37B37G32C1E3C6C32D3B7q3B5D3212Z3B2E3B5o37G32D6F37D1C3B67B37H3212E376E72D37q3B5b3B2E3B5o37F323C6F363B212B3C67B37O37F3732C37l32D3B5i3B5D32X3C6N37E32J3D6E3C67B37M3B7G3C72B37[3B2I32I3B5F32Z32F3B5I32I3B2H3D6M37D32C3F7B3D6H37B37L37L3C7]3D2Q3B5i3B5Q3D2H3C6N37E3C7E3C7C6I37367K37D3F7_3B5W3B5i3B5W3B5E3B6N37D37D3C7C3B7K37B67J37C3B7E3C7]3B5O32G3B5i3B5W3B5U3E7C3B7B3C7B3B7K3E6F3B7C37I3B7T32F3B5O3C2E3B5i3B5E3C2O3B5F32U37F3C73C7B32F3E6F7D37K3B7S32F3B5W3B5i3B5W3B5F32T37I3B7B3B7J3C6J37C2I3B7Y3B5J3T5B3F5N3F5B3T5J3B5Z37I3B27C3I7C37J37371C2H37Y3B5J3T5B3F5N3F5B3T5J3B5Y37H3C21B7J37C37J37D3D2F37H32E32J3B5J3B5z3I3B5J3B5J32E32H37F3D2C37J37B367J37F3D237B37H32P3B5J3B5z3I3B5J3B5P32H37B373D2E37J37C67J3B7G3C21B37H32P3B5]32a32]3B5P32H3C71C2G37J37C67K37I3C27I32C3B6B3O5B3F5z3I3F5B3O5G32I37C2H37K37B63C6I3B7J327L3C6B3O5B3F5D32y32D3F5B3O5Q372J37K37C3D6I3B7I372H32C3C6u34C2D4C24z332H32B7H37L37C3D6J3B7F3B7O36v3L4z3C3C6F3B7F37M37C37B6L3G7V3D2n31J41S3E72C7Q3D2J32C6G3G7N3B7B37X3B2P3E2n312H421R37H37Q3E2J3C6[3C6B37X3212O32I32V32P31J41P32B7H37a3C6B3232U3D6B373B6Q32D3B1z3H31J41R37H37^3B6D3B2B12V3C6B3761B6G3C6I312B12z3G3L4Q37I37^3C6E3B12W367B37D6F361B6I3C62z3H314B2G41Q37I37]3C6b37B373C6F3D6I3B6z3J3L4Q37I37]3C6Y3B6F37B37K3C636N3B6e32G3C2g3C23B7G37^3C6E3B6Q3D63B637C37K3F6M3C6Q3B6F3C6F3B23C6C3D2e3D2B3C7B3B2B7_36E3C6F3C6H3E61B67C37K3F6M3C6P3D6E3C6F3B2D6t3C7B2P3B6C3B6P3B6F3C6H3C63D67B37B3J7F6N7B6B7N3D6E7C6I7C6H7C6C7g3C62E3C6G3C6C7C6W7C6D7I3C67B3C7H3C6R36163O7C67R36I3D63]7C67G3D6D3D6C3D7C6C3B6X3D6B3F7C67Q3C6R3C6q3C6^3D6H3D6E3C6H36`361B6F3D6G3',
+  dust: '200x128:z1z1z1z1z1z1z11Y31l3F1z3k31^3F1O31C3F1c3F1W34B14L3F1w31O3F1H3F1O31C3F1O3B21B2N3F1W3D4L3F1P32f31O3F1H3F1O31C31T3B21B2l3D4M3E1P31B2H31B2X31O3F1M3C2M34z3z3E32B1B2J32M34N3B2T32M34z3z3E3B2M32M34M32e34z332z3R32M34s34z3i32s34s34z3i32s34s34M32z3z3K3F1C34s31s3C2^32y3F1C31s31z3Y32y31H31s31R3G4z3Q3E2m31s31R3G4z3Q3E2m31t3L1D3I41J43B231E4B2L421C3Q1D3F121J2H1Q3G4323I1^3C1I3B2I3L12C3I41J43B23F4B2L421C3Q132B3F121J2H1M3B2B1B4B2C4B23I1I3B2I3B1H3B1I312I3L1M41J4D3U41C3Q1D3F1L2H1M3B2B1G4C3I1I321I3B1H3B1H3B1J3L1M41H4B1D3V4C3Q1D3F1L2H1Q3G4C3I1J3B1H3B1H3B1H3B2J3L1V4B1D3K42J4C3Q1D3F1L2H1Q3G4C3I1J3B2H3B1H3B1H3B2F32C3L1V4B1D3J412I41C3Q1D3F1L2H1[3I1C32F3B2H3B1H3B1T3L1M41H4B2D3U41C3Q1D3F1L2H1M3B2L3I1C32P3C1Y31C3L1M41J4D3U41C3Q1D3F1L2H1[3I1C31q3L1C3242G41J4D3R42B412B3Q1D3F1J212H1B32X3I1u3L1D3I41J4D31T41C3Q1D3F1L2H1[3I1t31i3F1L3B2G3L1I32C3R2g31s31C3F1`3F1G32D3B2G3L1M3R2d32B31s31C3F1`3F1U3L1K3T2g31s31C3E1m32N3L1K3T2O3B21T31s34_31B2c3L1K3T2G32G32B1B2R34s34z3J3L132K3C21N2S32R34m32E34W31`32J32L132K3C21N2g34E32g32E34W3C1h3B2M31K3C2C1N2e34E32m34W3C1z3I3J2C1G2e34s34W3C1z3G3N21G2H32[34`341Q31W3C1T3B2h32B3V2H3B2Z31V31C34F1Q31W3B1J32J3232[32M3T2^3F1C31Q3F14B34F1Q31W3B1J32C32u321D2B1G2B12^3F1C31Q3F14Z31z3d3F2B1J2g31t3H1E2D3F2E3V1D3E1D4M1F3C1D4W1D3B4C12H41D4M1u3H1Q3C4V1D3E1D4M1F3C1D4W1B32342C12H4H3J1u3H1Q3B42V1D3E1D5M1F3C1D5W1D3N42G3J1u3H1B31J32C3C4V1D3E1D5M1E32C1D5W1D3N4F3B2J1u3H1B3H1G3C4V12C3E1D5M1F3C1D5W1D3N4F3B2J1u3H1D3F1G3C4V1D3E1D5O1D3C1D5W1D3N4F3L1]3E4S3H1D3F1G3C4V1D3V1B4D3_1D3N4F3L1S3E4D31D4S3H1E3F1F3C4V1D3V1B4D3_1D3N4B3B2B3L1S3D41D31D4S3H1E3F1F3C4V1D3X1D3_1D3N4B3B2B3B4J1S3D41D31D4S3H1E3F1F3C4V1D3X1D3_1D3H1B4D1F3B4J1S3D41D31D4M3212C3H1M32C3C4V1D3V1B2D3_1D3N4H3J1C31B2M3D41D31D4S3H13212I32C3C4V1D3V1B2D3_1D3N4H3J1S3D41D3E4S3H1M32C3B42V12C3V1F3_1D3N42G3J1S3E4O3D2I3H1Q3C4V1D3V1F3_12C3L424B2F3J1I3D2h3H1B3E2D3D2E3V1D3V1F3_1D3N4C1C4L1[32W31V32P3C2B1^4B1C4K3E5H3C4C3232H3I4T31W32B32W31E3232T3B2I3C2B1^4B1C4K3E5P32H3I4T31W32Z31h3C2B1^4B1C4K3E5w31Y32X31W3C2P3B2^3B1]323B2j31X3B2X31Y32p3B4K31c3E1M32H31X32Y34G32W32N31Z3B4W32P32D3F1M32H34s34G32G3B21^3B2X3B4G32O32Q32C3F1V34s34G32G32B1B2d32H32H3B1z3P34s34R3B2d32H3C2C3B23B1w3B2Q34s34z3P3B13B2C3C2H32e3B2Q34s34z3P3B1H32H32p32G34s34V3F1C32Q32O32G3B4X3B2h32G34s34H32M3F1D32P32W3B4Z31N32W32G34Y32X31H32M3E1c31K3B4p32Y31X3B2X31j3B232]3B1^3B2P3C2W31X32Y31w3E5K3C4B1^4B1C2h31Z32W31T3I4H32P3E5K3C4B1^4B1C2I3C2T3C2D31W32B32W31T3I4H3232C3C4H3E5K3C4B1^4B1C2P32V31W32[3L1C4C1N4D3_1F3V1D3V1E3D2D3E2B3H1h3D2I3J1F3B242L4C32_1F3V1D3V1C4Q3H1I3D2O3E4S3J1G32N4D3_1F3V1C32V1C4C32J32B3H1S3E4D31D4S3J1H3N4D3_1D3B2V1D3V1C4B3B2J32B3H1S3D41D31D4M3B21C3J1H3N4D3_1D3B2V1D3V1C4N32B3H1C3212M3D41D31D4S3J1B4F3D1B4H1D3_1D3X1D3V1C4G3232G3H1S3D41D31D4S3J1B4B3B2B3N4D3_1D3X1D3V1C4F3E2C32B3H1S3D41D31D4S3L1B3B2B3N4D3_1D3B4V1D3V1C4F3B212D32B3H1S3D41D3E4S3L1F3N4D3_1D3B4V1D3V1C4G3D2C32B3H1S3E4]3L1F3N4D3W1D5C1D3O1D5E1D3V1C4H3B2G3H1u3J1B2F3N4D3W1D5C1F3M1D5E1C32V1C4N32B3H1u3J1B2F3N4D3W1D5C12E3M1D5E1D3V1C4C3C2H32B3H1u3J1G32N4D3W1D5C1F3M1D5E1D3V12B4J3B2B32B3H1u3J1H3H42C12432B3W1D4C1F3M1D4E1D3V1C4K32E3H1u3M1D41H42C1B4D3W1D4C1F3M1D4E1D3V1E3F2D3E2H1t31g3J2B1F2z3d31[3F1Q31C3F1^32B1G2B1D212N3C2d32C32J3B1W31Q3F1D3F1Q31C3F1^3T2M32[3232J32J3B1W31Q3F1D31V31Z3B2H3V2B32h3B2T3C1W31Q31a34[32H3G21N2z3G3C1W34s34e3G2C1J2z3I3C1W34m32E34e3N2C1C2K31M3B2h3C1W34E32g32E34g3N21C2K323L12J32`31W34E32m34R32S3N21C2K323L1z3J34s34R3B2B12G32G3T2K3L1c3B21_34s31T31B2O3T2K3L1N32m3E1C31s31g3T2K3L1U3F1`3F1C31s31B32d3R2M3L1H3C23C2F3F1`3F1C31s31g3R2M3L1U3F1i31t3I1[3H1L2F1D3Q1C31T41D3J41I4D3L1u3I1X32B3H121J2F1D3Q1B321B42R4D3J41G4242C3L1q31C3I1[3H1L2F1D3Q1C31U4D3J41M4L1C31Y3C1P32C3I1L3B2M3H1L2F1D3Q1C31U4D3B2H41M4L1T3B1H3B1H3B2F32C3I1[3H1L2F1D3Q1C31I421J4D3B1V4L1C32F3B2H3B1H3B1H3B2J3I1C3G4Q3H1L2F1D3Q1C3J42K4D3B1V4L1J3B2H3B1H3B1H3B1J3I1C3G4Q3H1L2F1D3Q1C3V4D3B1H41M4L1J3B1H3B1H3B1I312I3I1C3G4B1B2M3H1L2F1D3Q1C31U4D3J41M4L1I321I3B1H3B1I3B2I3I13B2C4B2B4B1B2M3H1J212F1B323Q1C312L4B2F43B23J41I4C32L1I3B2I3C1^3I1323G4Q3H1J212F1D3Q1C312L4B2E413B23J41I4D3L1t31m3E2z3Q3G4R31s31m3E2z3Q3G4R31s31H31y32z3Y31s31C3F1y32^3C2s31s34C3F1z3z3K32M34s34s32z3i34s34s32z3i34s34M32z3R32z334e32M34M32M3B2z3z3E34M32T3B2N34M32J3B2B12z3z3E34M3C2M3F1O31X3B21H3B21P3E1M3D4l3B21B2T31C31O3F1H3F1O31f32P3F1L3D4W3F1N3B21B2O3F1C31O3F1H3F1O31w3F1L34B14W3F1c3F1C31O3F1^31z3k3F1l31Y3z1z1z1z1z1z1z11',
+  port: '210x128:l1z3z3J3z1^1L3B2z3h32M3z1^1z3z3J3z1^1z3z3J3z1^1O32L1B2B32C32L12F321H412F32L12C32B3B2L12O3z1^1O32L1B2B32C32L12D3D12F12D1D32L12C32B3B2L12O3z1^1O32L1B2B32C32L12D3142J4241D32L12C32B3B2L12O3z1^1O32M12F32L12D31N41D32L12F32M12O3z1^1G32G32M12F32L12D31N41D32L12F32M12G32G3z1^1G32G32M12F32L12D3P4D32L12F32M12G32G3z1^1O32M12F3M12D3P4D32M1F32M12O3z1^1O32M12F3M12D31N41D32M1F32M12O3z1^1O32L1B2F3N2D31N41D3N2F3B2L12O3z1^1O32L1B2F321J212D312L421D321J212F3B2L12O3z1^1C32H32B32L1B2F3N2X3N2F3B2L12B32H32C3z1^1z3z3J3z1^1K3B2z3j3B2K3z1^1K3B2z3j3B2K3z1^1b3B2w3B2b3z1^1P2B3V2B3i2B3V2B3P2l1u3B23F4V3F43B2Z3B23F4V3F43B2z3z3z3z3z3K3I2X3212J3212m3212J3212X3I2d3L1E31O3I2z3z3J3I2O31E3L1B3L1D3G1C32z3z3i32C3G1D3L1R3F1D32T32J3B1b3F1J3F1b3B1J32T32D3F1h31X32K3D1U32I3F1J3F1I32U3D1K32X31j32N32X3F1S32I3F1J3F1I32S3F1X32N32v32F3B1R3D1I323B2w3B232I3D1R3B1F32z3C3C1L3B1T31z3Y31T3B1L3C1^32V3C1L3C1z3z3H3C1L3C1V32F32O31B2B1B3C1L3C1J3B2L32z3O32L3B2J3C1L3C1B3B1B21O32K3L1B2B1B3C1L3C1J3B2K3B2R3B21_31B2Q3C2K3B2J3C1L3C1B3B1B2L1P3L1B2B1B3C1L3C1K32b32_32b32K3C1L3C1B3B1B2L1P31Q3C1B32z3L3B2D3B2z3L32B3C1Q31c3C1g3212J3212m3212J3212g3C1u3C1]3B2X4m3X4B2]3C1u3C1[32D1Z4e3Z4D12[3C1u3C1g3T4e3T4g3C1u3O13X13B4B3L13M1C31B2D1B21C3M13L1B3B43X13O1u3O13X13B4B3L13M1C3B2F4B2C3M13L1B3B43X13O1^3E4R3O13X13B4B3L13M1C3D4B1D4C3M13L1B3B43X13O1R3E4F31D4R3O13X13B43M1B3L1C3D4B1D4C3L1B3M13B43X13O1R3D41F31D4R3O13X13B43M1B3L1C3D4B2D4C3L1B3M13B43X13O1R3D41F31D4J3231E3O13X1c3J4c3X13O1E3132J3D41F31D4R3C1z3B2L3J4L3B2z3C1R3D41F31D4R3C1z3N3J4z3N3C1R3D41F3E4R3C1G3L1C3M1E3M1B323M13J43M132B3M1E3M1C3L1G3C1R3E4^3C4G3L1323M1B3B23M1B323M13J43M132B3M13B2B3M1323L1G3C4q32C3C4G3L1C3M1E3M13B23M13J43M13B23M1E3M1C3L1G3C4C32m32C3121z3N3J4Z32m3121C32m32z3z3s32z3C3B2C32U32J3J1g3J1J32U32C3B2z3X32U32J3M12B1Z3B12M1J32U32z3t32J3L1B2B1Z3B1B2L1J32z3z3z3z3z3z3z3z3z3z3M32L32z3z3T32H3B1N2G3B2]32L32]3B2G3N2B1H32z3O32H3B1N2F3C2]32L32]3C2F3N2B1H32z3z3T32L32z3z3F32O3B2z3z3P32P32m32z3z3s32W32T32C3C13L1D3L1G3M1B2C3L1T3L1C3B2M1G3L1D3L13C1C32T32[3C13L12C3L1C3B2B3M1B2C3L1T3L1C3B2M1B3B2C3L1C32L13C1u3C1r32u32r3C1u3C1z3z3g3C1u3C1z3z3g3C1u3C1L3L1H3L1E3L1_3L1E3L1H3L1L3C1m3F1B3C1L3L13F43L1E3L1D3B2R3B2D3L1E3L13F43L1L3C1B3F1e3F1B3C1G32D3L13F43L1E3L1C3C2R3C2C3L1E3L13F43L1D32G3C1B3F1e3F1B3C1E3B21W3M1D3M1_3M1D3M1W31B2E3C1B3F1m3C1`3M1D3M1_3M1D3M1`3C1u3C1z3z3g3C1u3C1K32z3z3N32K3C1u3C1L32O3B1z3d3B1O32L3C1u3C1z3I32Q3B2z3I3C1Z31M4L3C1z3H3B2z3]3C1L3M4B12L4L3C1R3o4X3o4R3C1L3L42B1M4L3C1R342J42b4X3b42J424R3C1L3M4B1M4L3C1R342J42b4X3b42J424R3C1L3M4B1M4L3C1R3D42Y41C41B41C41D4X3D41C41B41C41Y42D4R3C1L3M4B1M4L3C1R3D42Y41C41B41C41D4B3B2E3F1E3B2B3D41C41B41C41Y42D4R3C1L3M4B1M4L3C1R3_41C41B41C41D4C32E3F1E32C3D41C41B41C41_4R3C1L3M4B1M4L3C1R3_41C41B41C41D4C32D3H1D32C3D41C41B41C41_4R3C1L3M4B1M4L3C1R3_41C41B41C41D4H3H1H3D41C41B41C41_4R3C1L3M4B1M4L3C1R3_41C41B41C41D4H3H1H3D41C41B41C41_4R3C1L3M4B1M4L3C1R3_41C41B41C41D4H3H1H3D41C41B41C41_4R3C1L3M4B14C1B2E4B2b3o4I3F1I3o4b3B2E4B2C14B14C1B2F42b3o4K3B1K3o4b32F4B2C141p3D4F1e4K3B2K3e4F1D4z3f3D4F1M421U4J3D1J3U412M4F1D4z3M32W3I41e4D32E3D1E32D3e41I4W32o32W3N4C1^4J3D1J3^4C1N4W32o32W3N4C1M41C41B41C41D4K3B2K3D41C41B41C41M4C1N4W32Z3M1`3N4C1M41C41B41C41D4J3D1J3D41C41B41C41M4C1N4`3M1F3M1`3N4C1M41C41B41C41D4I3F1I3D41C41B41C41M4C1N4`3M1F3M1`3N4C1M41C41B41C41D4H3H1H3D41C41B41C41M4C1N4`3M1s3N4C1M41C41B41C41D4H3H1H3D41C41B41C41M4C1N4z3H3B1[3C4242M4B1I41C41B41C41D4H3H1H3D41C41B41C41I4B1M4242C4[3B1e3B1F3C1R3C42O41J41C41B41C41D4H3H1H3D41C41B41C41J41O42C4R3C1F3B1U32N3B1F3C1R3C42Z41C41B41C41D4I3F1I3D41C41B41C41Z42C4R3C1F3B1N32F32N3B1F3C1R3o4B32G3D1G32B3o4R3C1F3B1N32F32M3C1F3C1R3o4X3o4R3C1F3C1M32T3C1F3C1R3I42e4X3e42I4R3C1F3C1e31F3C1R3o4X3o4R3C1F31X3F4O3C1R3Z42K42g42K42Z4R3C1O3F4J3F4O3C1R3z4z4B4R3C1O3F4`3C1R3L421a4X3a412L4R3C1o3B2D3C1R3L421a4X3a412L4R3C1D3B2o3C1z3z3g3C1u3C1z3z3g3C1z3z3z3z3z3b32G3B2K32B32K3B2G32z3g3B2z3R3B2Z3B2z3R3B2s3C2L3L1D32J1B2C3C1J2P3J2C1C3B2J12D3L1L3C2z3a3L1D32J1B2C3C1G2B12P32B1G2C1C3B2J12D3L1z3p3L1D3M2C31J212P321J21C3M2D3L1z3z3]3B2Z3B2z3z3V3B2z3B32w3B2z3W32^3B2z3U3B2^32z3K32^3B2z3U3B2^32m3N1R32L1D321J2D32J12D3M1B3M1D32J12D3J212D3L12R3N1T3N1R32L1D3J212D32J12D3M1B3M1D32J12D321J2D3L12R3N1T3B2C1I2R3M2D3L2D3L2D3M1B3M1D3L2D3L2D3M2R3I2C1B2z3Q3B2z3U3B2z3q3D2J3B2N32P32a32P32N3B2K3C2z3z3z3z3W3',
+  forest: '200x130:B3X7C3C7C3C7C3C7L3`7B3R7`3C6H3C6D7D3C7C3C7D3L7B6L7B37W3C73B6B7C63C7C3D7D3C63B6`3B6Y3C6D37C6F7F3D67B6G7F3B7C3C7D3C7K3C6K3737Z3761B63D6B37F37C3H6N36N361B6X3D6B373C6E37F3E61B63B6H37D37F37H3B6D3D6J37Z3G63C6C37F3C6B3G6I3B63D6M3D6X3D637B3C6E37F3C63E61B6G37D37F37G3D6C3C6K37Z3C67B6B37E37E3D6B3B6C2B6H3H6N3B6Z3B637C3C6E37F37D3B63D6G37D37F37G3D6m3C67D37E37F3E632B12J3D63B62D3C6g37K37F36F321C6G37D3B7E37G3D6m3B637D37E37F37B61B67B1L3C637B1D3D6I323N432J37F3B2C37E3C6D37B1J37E37E37z337D3B7D37F373D63B6C3C6J37B1D3C6L34B2H4B24L3B7E3B2C37E3D6D32K37E37E37M3B6l37D3B6D37F37B3B6361B6B3C6E32L36M3F4B1F4M37E32D3732C3C6Q37E37B63637L3C6K3C637S36G37C361B6C37F37E3D6B3C6a3N4M3B7I3B7F37Q37E3F67M3B6K3C637R3C6F37C3D6C37F37F3C6f3F4B2F4N3B7I37F3B7P37E3F67G3B6Q3C637Q3D6D3C6D3B6D37F37o3N4O3B7H3C7E3H7G3637E37C3B6B7F3C6P3C637R3C6D3C6E373D6B2C3C6J36I3B2W3N4P3C7D3B2B3B7K3C7C3D67B2C37F37E3D6F3B6I3B637Z3B6D3B63D67C3D6I3C6b3N4R3B7H3B7L37C3D637D3B7E37F3B6G3C63C6C3D6B7K3B6F3B6E37C361F67C3D672F3D6K37D2q37B27H3D7I372B3D637E37E37E3C6G3C63C6C3D637J3D6D3D6D37C3D63B63B7C3C6B7G3C67B2G32E1E7B37V3B6N3B7D127G37212B7G37G37E37E37E3C6K3C6323D637J3D6D3C6E3B2C3B6B7D3B7F3C7E3B2D12E32F1D3E7T361B6D3E737B632F17D372F1F37H37E37B3C672D3C6P3D6B37K3C6L3C232C3B7D3B7G3F72F12E7E12E3721C2G7K3D6B3B7E12C637G1C37H1G7G37F373C6212D3C6G36D3C6B3C6B37U3B2C32B12B3B63B7D3C7D3727B2C32F1B2C32B14F37F12E3C7J3B6C732F1C6C37D1B2B37G1E3B2G3B7E37C362C1M3C6B3D6C36C37Q3C6F3C12B3C63B7E3D72C1B2D37D13F2K7E12G3L7E32E1B3B63B6E37B2C32D1E37B12D3B7F37E32C1E36G3D6B3C6C3C63736O3C6F321B2B3C6B3C7B32C372C12L7C121H373B2C12B7[3F7D6D7C12I7B37C12D7G37G321E3C6E3D6H3D637C6N3C6H3B27F3D2B7E3712L37D1F3C21B2F3G7L3C2F7B3C27D6C37D1F363E7B12G3C27H32E3D6D3D6J3C637C6L3B2C6J3B7D37D1B2C7O3D7B1H72D1B2F3B7B3M71D2E32D13C6B37B2B1D7B3D6F32F32C12G37G3C6E3C6J3B6B37M3B2B1N3E732D12B3P7D34I37D121E72B12N37B12B3D72D12E7H3C7D6L72D1F3B7K3B2123B26N37N3C12Q3C72C12M36S34C1F37D1N7C12B7D37D1B2O3C6L37D1E3B7N3C1C2O37N3C12V3B1B7K3C6C3B2D3N7F34B1B2M371I3B23712D6C37C3B2T34C3C7P3D12P37N3212Z3L7D6H7M3G71C2S3F7B2D7D6T7F3E7C6R32B1R37E3H7k3C6a3H7B6J7L3D6S3G7D3D6Q3C2C3C6J37B37B3C7C32C3D7z3B3B2U3C6R3B2B3B6`3D6B2U3D6I37B3737M3B7N3B2B1B2i3C6R3B6z33B2C12S3C63D6E37B373C7L37O3D1M3C6D3D1Q3D6x3D1S32D12S36B3D6E37B37C3B7I3B7P32C1M3C6C31D41P3D6w31D41S3C1B2V3D6D3B6B37D3J7S3B12M3C6B31F41P36x31F41R3D2_3D637w3G41I36z3E31G4`3C6R3D67o3C6F3G41H3F62k32N31G4B3C6Z361B6Q3C637L32b3D6E31F41H3D61B6l3C6F36D31F41B361B6P3C62E3D6V3B6k323D6F31D41I3G6k361B6E3D6C31D41C3D6P36162F3B6V361B6m3B6H3D1N3C6k3D6E3D6D3D1E3B6Q3D6_3D6[32n3C6k3B6F3C6c3623C6]3B6z3P3D6E32Z3C2L3C6R36U3D6z3o3C6D32B1Z3B1K3D6P3D6C3B6O3D6z3_3B2T3B2B12Y312G3C6B3C6B3B6C3B2G3D6B361B6N3C6z3W3C6I3B2J3B6F32d361B6C36B361B2K3D6B3D6z3B3C2Y32H3D6Q32B361B6g3B63D6F3D6Q3C6D2W3C2[3C2312X32C1G3C6T3D6f361B63B6E2C3C6H3B6I32C12W3213C2L3B1C4e32D12B6B3B6R3D1B3B6K7E3J5E3G7D6C7B3B1D32I361B6G3B2C1C3C6`3C4D1C4j3C6361B6M3C632B12B7L3F7J5E7H3C6B3C7B12M3D6I3B2C3D6`3C4D1C4M32[3C63D6L361B6B3B27T3J5T37C2M3C6P3C6Q32M3C4D1C4S3D41O3D6B3D6L3D6361B6T3J5L36E3C6B72b36H31D4S3C41B21C4S3E4L3F6T3B6B3D6T3J5K3C6D361B6B7E3B6K37C6C7C6F7H3E4S3C41B21C4O32H4K361E6H3D7M3B6U3J5K3D6C3D637B3B63C6I373C6C361B6D37H3H42O3C41B21C4S3E4K3D6J37C3B7K37W3J5K3C6D3C6B3B731E6I373C6C3D6D37H3E4S3C412P3B2F3E4L3C6C32E37E37C3B6F37W3J5X37D636J37E323C6E37H3E4F3B2P3212B4l3B2C37D37C361B6E37W3J5X373B6L37E32J37a3B421B212B4N32U32K37D373F6B32B37H3G7H4B5F4B5H4G7I3C2M37P37Q32N3B421B21C4a37O3C73B73E6B3B2127G37F37Z1F37I3212K3B7P37b3C41B21C4N32O3D7P3B73D6B37B3B2127G37C32B371B4D5R41C32B37H37B1K37Q37S32N3C41B21C4^37C37P3C61B67B37F37G37F371X41F37I32E3D6B3B7Q37c3C41B21C4Q32K3B7B37D3B6I361E673B7F37G37F321N4B2H41F37I37E361B6C3D7B2L37P32Q3C41B21C4Q32L3C7E3C6F3B2F63B7H37G3732D321X41E327I37E3D6G3B12K3B7B37L32Q3C412V32M3B7D3D6F3213C6M37G3732C37B1B4B2T41E327I37F3B6H3B1M3E7K32y3B2G3C6E32B32P37G37E37B1S4B2C41F37I37O3B2R37z3H3B2B12I3B6X37G37E37B1X41F37I37P37R321z3H32B1I361B6W37G37F341X41F37I37P37R321z3I32K3C6W37G37G3M42L4F37I37P37Q3732z3O32F36X37G37G3M42L4F37I37P3B7L32C3732z332n37G37F371X414E37I37Q37P37I32z3g3B6G37F371X4B1E37I37Q37P37z3p361D62C3732D371C4B2S4B1D327I37Q3B7O37z3Y3B2E3C6E32F3D61B6C37F371T4B2B4B1E37I37R3B73B27J37z3X3B12E3D6B321C2E3F6C37F371X412E37I37G3B12I3B72B1I37z3W3B2B1F3D6B3B212G373D6B37F371H4B2N412E37I3B7F3B1K3B7B1B2F37z3Y32H3C6D32B36F373D6B37C32B371X41C32B37J37G3B2L3B72B7C2C7z3K3B2I3B12R3C63B6B373D6B37C32B371R4D5B41C32B37J37E3B62Q3B1B2G3B2z32D3B2G3B2B12L32E3F6B37G3H7Z1G7I37E3D6C32M3B1I3B2D32z3B2J3B2P36B367C6B37O3H4B5F4B5H4P37F3C6Q3C2H3B2b3I4B2R3B2K32O3C6373B7C3727B2S3J5W3C6F36S3B2D3C63B2R3B2I4D31B2E41B2B12F32e3D6D7B6B372B1T3J5T3D2C6`361B6J32F32B1B21E4B21D31G42B3B12F32Q32S3C6C3D63B712T3J5T3B23C6H36S32C3D6J32F32B1B32G41D31G42K32N32]3D6B37V3J5T32B37B6G3C6I3B6I3B2C6K32K32G41D31G41x3D6B3B7U3J5V37I3D6H3D6e31G41D31H4z3D3B67F3B6L3J5U37G36C3C6H3D6E3B6K32Q3H41D31H4^3D6I3B2P361B6B7C3D6C3C2E3J5F37M37G3C6I3B2B3D6D361B6]3H41D3B14B24B21U373B7D3D6J3C2H3C6C3D63D7D6B3C2B3D7J5D73212J3B7H3D6F3C2K3D6]31B24B24B1D3I4T3B7637D3D6D3C4D3B2G3D6D3C6D37D6B37B1B7D3J5C3C712G3C7J3C6G3B2D3C4F3B6E37W3I4O3E2C32I37C67B3B63B6D31C41M3C632D3D6E3C7B37F3J5D3B7B2D3C7J32Q31C41K3E7I32C3E2Z3E2L373C67361B6E31E41M36C32C3D6E3C6B7W32C3B7L32Q31E41I37D37M3E2l373C673D6D3I4T3D6E3C6Y373B7`3I4H37D37z3D3F7B3C6D3I4U3B6F3C6Y3B7b3I4H3B7C6z3T3I4_36z3D3I4I3D6e3B6i312D41G36N32q32V31D421K3C6d361B6i31C41G3C6z3U3C6E31C41E3B6C7C36b36B3D6_32J3C4H3C6z3U3C6F3C4E3616B372e36C3C6_32V3B6B3B21z3I31B2D3C6N3C637B2c37367b323C1C32T3B2B12z3E32B1B2D3C6M323B62B12b37C37S3B6M32B12S32G3B2z3E3B2J3B6M3732B1N3C7B6F7D6F7C3G7B2J361B6M3B2T3B2z3U3B23D6L3C7C2H3E7B361B6E3D6H37G32B13B7C3G6c3C2X321Z3B2W3C23D6P3B2F3B7G3D6E36126F3737F3B2C13D7F6F7y3B12X32B12[3B6X37G3E6E32D1E37B37G32C1E3C6C32D3B7q3B5D3212Z3B2E3B5o37G32D6F37D1C3B67B37H3212E376E72D37q3B5b3B2E3B5o37F323C6F363B212B3C67B37O37F3732C37l32D3B5i3B5D32X3C6N37E32J3D6E3C67B37M3B7G3C72B37[3B2I32I3B5F32Z32F3B5I32I3B2H3D6M37D32C3F7B3D6H37B37L37L3C7]3D2Q3B5i3B5Q3D2H3C6N37E3C7E3C7C6I37367K37D3F7_3B5W3B5i3B5W3B5E3B6N37D37D3C7C3B7K37B67J37C3B7E3C7]3B5O32G3B5i3B5W3B5U3E7C3B7B3C7B3B7K3E6F3B7C37I3B7T32F3B5O3C2E3B5i3B5E3C2O3B5F32U37F3C73C7B32F3E6F7D37K3B7S32F3B5W3B5i3B5W3B5F32T37I3B7B3B7J3C6J37C2I3B7Y3B5J3T5B3F5N3F5B3T5J3B5Z37I3B27C3I7C37J37371C2H37Y3B5J3T5B3F5N3F5B3T5J3B5Y37H3C21B7J37C37J37D3D2F37H32E32J3B5J3B5z3I3B5J3B5J32E32H37F3D2C37J37B367J37F3D237B37H32P3B5J3B5z3I3B5J3B5P32H37B373D2E37J37C67J3B7G3C21B37H32P3B5]32a32]3B5P32H3C71C2G37J37C67K37I3C27I32C3B6B3O5B3F5z3I3F5B3O5G32I37C2H37K37B63C6I3B7J327L3C6B3O5B3F5D32y32D3F5B3O5Q372J37K37C3D6I3B7I372H32C3C6u34C2D4C24z332H32B7H37L37C3D6J3B7F3B7O36v3L4z3C3C6F3B7F37M37C37B6L3G7V3D2n31J41S3E72C7Q3D2J32C6G3G7N3B7B37X3B2P3E2n312H421R37H37Q3E2J3C6[3C6B37X3212O32I32V32P31J41P32B7H37a3C6B3232U3D6B373B6Q32D3B1z3H31J41R37H37^3B6D3B2B12V3C6B3761B6G3C6I312B12z3G3L4Q37I37^3C6E3B12W367B37D6F361B6I3C62z3H314B2G41Q37I37]3C6b37B373C6F3D6I3B6z3J3L4Q37I37]3C6Y3B6F37B37K3C636N3B6e32G3C2g3C23B7G37^3C6E3B6Q3D63B637C37K3F6M3C6Q3B6F3C6F3B23C6C3D2e3D2B3C7B3B2B7_36E3C6F3C6H3E61B67C37K3F6M3C6P3D6E3C6F3B2D6t3C7B2P3B6C3B6P3B6F3C6H3C63D67B37B3J7F6N7B6B7N3D6E7C6I7C6H7C6C7g3C62E3C6G3C6C7C6W7C6D7I3C67B3C7H3C6R36163O7C67R36I3D63]7C67G3D6D3D6C3D7C6C3B6X3D6B3F7C67Q3C6R3C6q3C6^3D6H3D6E3C6H36`361B6F3D6G3',
   neon: '192x128:z1z1z1z1z1z1z1z1z1z1z1z1z1[1Q31V3i4a3i4V31R3C2M31D32H32H3i4a3i4H32H32D31M3C2B32J3B1C31D32Q3G42a4M3B2B3B2M3a42G4Q32D31C3B1J32M3B1C34Q3B2C1G42a4C1B2V3B2C1a42G4C1B2Q34C3B1^34J3B2E3B2C1i4C1B2V3B2C1i4C1B2E3B2J34X3B2H34I3B2K3i4I3C2H3C2I3i4K3B2I34H3B2N3B2H31p3C2y3C2p31H3B2X31p3C2y3C2p31c31z3z3k31R32O31z3z3k31O32R31z3z3k31c31z3z3k31c31z3z3k31Q3B2I32E31H32M32D32O32z3K32O32D32M32H31E32I3D2I32E34H32R32O32E3B1Y3D1Y3B1E32O32R32H34E32I3B2K32E34H32R32U3B1H3B2c3B2H3B1U32R32H34E32]34e3C2z3U3C2e34c34Q3B1u3C2H3C2u3B1Q34T32M31z3z3k31M32F32M31C3B2z3z3a3B2C31M32F31M31z3z3k31M31F31M31z3R3B2B3B2z3R31M31F31M31v3C2D34B1G4P3G4B14D3C2v31M31C3J4C1D41F32C3i4J3J4P3J4J3i4C32F31D4C1[41F32C3U42R4J3J4P3J4J3R42U4C32F31c41F32C3i4J3J4C31H31C3J4J3i4C32F31c41J3F4B1B4B1C4B1W4D1D2B3J4C31H31C3J4B3D2D1W4B1C4B1B4B1F4J31c41J3F4B1B4B1C4B1W4D1D2B3D4B1D4C31H31C3D4B1D4B3D2D1W4B1C4B1B4B1F4J31Q41Q4J3F4B1B4B1C4B1W4D1D2B3D4B1D4P3D4B1D4B3D2D1W4B1C4B1B4B1F4J3Q4B1D42L4J3F4B1B4B1C4B1F42P4D1D2B3D4B1X4B1D4B3D2D1P42F4B1C4B1B4B1F4J3L42D41R4J3F4B1B4B1C4B1F42L42C4J3D4B1X4B1D4J3C42L42F4B1C4B1B4B1F4J3R41P41J3e42C4F32C3D4B1X4B1D4C32F3C42e4J31P4B1P41D3B1D3^4B1I4F32C3D4B1D4P3D4B1D4C32F3I4B1^4D3B1D31P41Q41J3^4B1W4B1D4P3D4B1W4B1^4J31^42D41J3e42W4F3D2F3W42e4J31D42^41J3B4B1B4B1B4B1C4B1F42L42W4F3D2F3W42L42F4B1C4B1B4B1B4B1B4J31Q4N3C41B4H3B4B1B4B1B4B1C4B1W4J3J4P3J4J3W4B1C4B1B4B1B4B1B4H3B41C4]3C41B4B3B2D1B4B1B4B1B4B1C4B1W4J3J4P3J4J3W4B1C4B1B4B1B4B1B4D1B2B3B41C4O32L3C41B4B3B2D1B4B1B4B1B4B1C4B1W4N3C4E3B2H3B2E3C4N3W4B1C4B1B4B1B4B1B4D1B2B3B41C4L32B32L3C41B4B3B2D1B4B1B4B1B4B1C4B1W4D3C2G3C4V3C4G3C2D3W4B1C4B1B4B1B4B1B4D1B2B3B41C4L32O3C41B4B3B2D1i4N3C4V3C4N3i4D1B2B3B41C4X3B2C1B41B4H3g424N3C4V3C4N342g4H3B41B4C1B2T3B2C1B41B4H3i4J31K41J41K41J3i4H3B41B4C1B2X3F4Z3D4]3e4]3D4Z3F4[31F4Z3D4]3e4]3D4Z3F41Z31F4I3B2C14K3D4S3C4C1B23e43B2C1C4S3D4K34C1B2I3F41Z31C41z4z4k41C41R3B2G3C41o4C1P41X41P4C1o41C4G3B2S3C41z4I43B4B1C2C3B4C3C2B1B43z4I41C4]3C41z4I43B4B1C2C3B4C3C2B1B43z4I41C4]3C41z4I4K3B4K3z4I41C4]3C41B4Z3D4]3F4K3B4K3F4]3D4Z3B41C4]3C41B4Z3D4B3B2I3B1M3F4D3C4C2D4C2C4D3F4M3B1I3B2B3D4Z3B41C4Z323C41B4G3C2I3B1E3D4M3B1M3F4D341L414D3F4M3B1M3D4E3B1I3C2G3B41C432X323C41B4S3B1E3D4M3B1M31E4D3P4D3E41M3B1M3D4E3B1S3B41C432X32D3B1[3D4]3F4B3B2C4J3C4B2B3F4]3D4[3B1D32o32K3D4G32K3C2F3F4D3C4J3C4D3F4F3C2K32G3D4K32z31J32K3D4G32T3F4D3C4J3C4D3F4T32G3D4K32J31o31J32K34B14G32T3F4D3C4J3C4D3F4T32G34B14K32J31o31V34B14]3M4D3B2D3M4]34B14V31o31V34B14]3M4D3B2D3M4]34B14V31o31J32K34B14G32T3F4D3C4J3C4D3F4T32G34B14K32J31o31J32K3D4G32T3F4D3C4J3C4D3F4T32G3D4K32J31z32K3D4G32K3C2F3F4D3C4J3C4D3F4F3C2K32G3D4K32o32D3B1[3D4]3F4B3B2C4J3C4B2B3F4]3D4[3B1D32X323C41B4S3B1E3D4M3B1M31E4D3P4D3E41M3B1M3D4E3B1S3B41C432X323C41B4G3C2I3B1E3D4M3B1M3F4D341L414D3F4M3B1M3D4E3B1I3C2G3B41C432Z3C41B4Z3D4B3B2I3B1M3F4D3C4C2D4C2C4D3F4M3B1I3B2B3D4Z3B41C4]3C41B4Z3D4]3F4K3B4K3F4]3D4Z3B41C4]3C41z4I4K3B4K3z4I41C4]3C41z4I43B4B1C2C3B4C3C2B1B43z4I41C4]3C41z4I43B4B1C2C3B4C3C2B1B43z4I41C4S3B2G3C41o4C1P41X41P4C1o41C4G3B2R31C41z4z4k41C41Z31F4I3B2C14K3D4S3C4C1B23e43B2C1C4S3D4K34C1B2I3F41Z31F4Z3D4]3e4]3D4Z3F41[3F4Z3D4]3e4]3D4Z3F4X3B2C1B41B4H3i4J31K41J41K41J3i4H3B41B4C1B2T3B2C1B41B4H3g424N3C4V3C4N342g4H3B41B4C1B2X3C41B4B3B2D1i4N3C4V3C4N3i4D1B2B3B41C4O32L3C41B4B3B2D1B4B1B4B1B4B1C4B1W4D3C2G3C4V3C4G3C2D3W4B1C4B1B4B1B4B1B4D1B2B3B41C4L32B32L3C41B4B3B2D1B4B1B4B1B4B1C4B1W4N3C4E3B2H3B2E3C4N3W4B1C4B1B4B1B4B1B4D1B2B3B41C4L32O3C41B4B3B2D1B4B1B4B1B4B1C4B1W4J3J4P3J4J3W4B1C4B1B4B1B4B1B4D1B2B3B41C4]3C41B4H3B4B1B4B1B4B1C4B1W4J3J4P3J4J3W4B1C4B1B4B1B4B1B4H3B41C4N3Q41J3B4B1B4B1B4B1C4B1F42L42W4F3D2F3W42L42F4B1C4B1B4B1B4B1B4J31^42D41J3e42W4F3D2F3W42e4J31D42^41J3^4B1W4B1D4P3D4B1W4B1^4J31Q41P41D3B1D3^4B1I4F32C3D4B1D4P3D4B1D4C32F3I4B1^4D3B1D31P4B1P41J3e42C4F32C3D4B1X4B1D4C32F3C42e4J31P41R4J3F4B1B4B1C4B1F42L42C4J3D4B1X4B1D4J3C42L42F4B1C4B1B4B1F4J3R41D42L4J3F4B1B4B1C4B1F42P4D1D2B3D4B1X4B1D4B3D2D1P42F4B1C4B1B4B1F4J3L42D4B1Q4J3F4B1B4B1C4B1W4D1D2B3D4B1D4P3D4B1D4B3D2D1W4B1C4B1B4B1F4J3Q41Q41J3F4B1B4B1C4B1W4D1D2B3D4B1D4C31H31C3D4B1D4B3D2D1W4B1C4B1B4B1F4J31c41J3F4B1B4B1C4B1W4D1D2B3J4C31H31C3J4B3D2D1W4B1C4B1B4B1F4J31c41F32C3i4J3J4C31H31C3J4J3i4C32F31c41F32C3U42R4J3J4P3J4J3R42U4C32F31[4C1D41F32C3i4J3J4P3J4J3i4C32F31D4C1J4C31M31v3C2D34B1G4P3G4B14D3C2v31M31F31M31z3R3B2B3B2z3R31M31F31M31z3z3k31M31F32M31C3B2z3z3a3B2C31M32F32M31z3z3k31M32T34Q3B1u3C2H3C2u3B1Q34c34e3C2z3U3C2e34]32E34H32R32U3B1H3B2c3B2H3B1U32R32H34E32K3B2I32E34H32R32O32E3B1Y3D1Y3B1E32O32R32H34E32I3D2I32E31H32M32D32O32z3K32O32D32M32H31E32I3B2Q31z3z3k31c31z3z3k31c31z3z3k31R32O31z3z3k31O32R31z3z3k31c31p3C2y3C2p31X3B2H31p3C2y3C2p31H3B2N3B2H34I3B2K3i4I3C2H3C2I3i4K3B2I34H3B2X34J3B2E3B2C1i4C1B2V3B2C1i4C1B2E3B2J34^3B1C34Q3B2C1G42a4C1B2V3B2C1a42G4C1B2Q34C3B1M32J3B1C31D32Q3G42a4M3B2B3B2M3a42G4Q32D31C3B1J32B3C2M31D32H32H3i4a3i4H32H32D31M3C2R31V3i4a3i4V31Q3z1z1z1z1z1z1z1z1z1z1z1z1z1[1',
 };
 
@@ -35712,25 +35891,34 @@ const MapPlan = {
     }
   },
 
-  /** Paint a plan: open ground light, rooms and hollows darker, walls empty with a bright edge along them. */
-  paint({ w, h, kind }) {
+  /**
+   * Paint a plan. On paper, for the lobby: open ground light, rooms and hollows darker, walls empty with a bright edge
+   * along them. On the radar the other way round, so that walls stand out and coloured marks can be seen: dark ground,
+   * bright walls.
+   */
+  paint({ w, h, kind }, radar = false) {
     const canvas = el('canvas', { width: w, height: h }),
       g = canvas.getContext('2d'),
       image = g.createImageData(w, h),
-      shade = [0, 0, 0.3, 0.62, 0.42, 0.33, 0.4, 0.5],
+      //       void wall  cover ground room  low   tree  line
+      shade = radar ? [0, 0.86, 0.5, 0.22, 0.32, 0.13, 0.17, 0.27] : [0, 0, 0.3, 0.62, 0.42, 0.33, 0.4, 0.5],
       closed = (i, j) => i >= 0 && j >= 0 && i < w && j < h && kind[j * w + i] === this.WALL;
     for (let j = 0; j < h; j++)
       for (let i = 0; i < w; i++) {
         const k = kind[j * w + i],
           d = (j * w + i) * 4;
         if (k === this.VOID) continue;
-        if (k === this.WALL) {
+        const beside = closed(i + 1, j) || closed(i - 1, j) || closed(i, j + 1) || closed(i, j - 1);
+        if (k === this.WALL && !radar) {
           image.data.set([10, 9, 7, 150], d);
           continue;
         }
-        const edge = k > this.COVER && (closed(i + 1, j) || closed(i - 1, j) || closed(i, j + 1) || closed(i, j - 1)),
-          v = edge ? 0.95 : shade[k];
-        image.data.set([240 * v, 232 * v, 216 * v, edge ? 240 : 205], d);
+        // The inside of thick walls, rocks and containers is a little darker than their outline.
+        let v = shade[k];
+        if (radar) {
+          if (k === this.WALL && closed(i + 1, j) && closed(i - 1, j) && closed(i, j + 1) && closed(i, j - 1)) v = 0.58;
+        } else if (k > this.COVER && beside) v = 0.95;
+        image.data.set([240 * v, 232 * v, 216 * v, radar ? 235 : v > 0.9 ? 240 : 205], d);
       }
     g.putImageData(image, 0, 0);
     return canvas;
@@ -35795,7 +35983,13 @@ const MapPlan = {
 
 /* ------------------------------------------------------------------- radar -- */
 
-/** Round map in the corner: scanned once from the collision world, then rotated with the player every frame. */
+/* Colours on the radar: friends are always blue and enemies always red, whichever side the player is on. */
+const RADAR = { friend: '#62c3ff', enemy: '#ff4a30', me: '#f0e8d8', rim: 'rgba(0,0,0,.8)' };
+
+/**
+ * The radar, drawn from a scan of the collision world: a round one in the corner that turns with the player, and the
+ * whole map for the T key.
+ */
 class Radar {
   static SCALE = 3; // pixels per metre of the scan
 
@@ -35809,12 +36003,214 @@ class Radar {
   /** Scan another map. */
   setMap(map) {
     this.map = map;
-    this.image = MapPlan.paint(MapPlan.scan(map, Radar.SCALE));
+    this.image = MapPlan.paint(MapPlan.scan(map, Radar.SCALE), true);
+    // Where to write the names of places on the whole map, the largest first: small ones give way to them.
+    this.areas = map.areas
+      .map(a => ({
+        name: a.name,
+        x: (a.min[0] + a.max[0]) / 2,
+        z: (a.min[2] + a.max[2]) / 2,
+        size: (a.max[0] - a.min[0]) * (a.max[2] - a.min[2]),
+      }))
+      .sort((a, b) => b.size - a.size);
+  }
+
+  /** Is this enemy known to the player's side: seen by one of them, firing, or caught by a UAV? */
+  static known(match, me, c) {
+    return c.spotted > 0 || match.uavLeft(me) > 0;
   }
 
   /**
-   * `eye` is the fighter in the middle (the player, or the teammate being watched), `heading` the view yaw; the map
-   * turns so that forward is up.
+   * One fighter: a disc for friends, a diamond for enemies, with a wedge for the way they look and a ring around
+   * whoever is firing. `turn` is that way on the canvas, `size` the radius in pixels.
+   */
+  static mark(g, x, y, turn, size, color, { hostile = false, firing = false, faint = false } = {}) {
+    g.save();
+    g.translate(x, y);
+    g.rotate(turn);
+    g.globalAlpha = faint ? 0.55 : 1;
+    g.fillStyle = color;
+    g.strokeStyle = RADAR.rim;
+    g.lineWidth = size * 0.24;
+    g.beginPath();
+    g.moveTo(0, -size * 1.95);
+    g.lineTo(size * 0.8, -size * 0.7);
+    g.lineTo(-size * 0.8, -size * 0.7);
+    g.closePath();
+    g.fill();
+    g.beginPath();
+    if (hostile) {
+      const r = size * 1.16;
+      g.moveTo(0, -r);
+      g.lineTo(r, 0);
+      g.lineTo(0, r);
+      g.lineTo(-r, 0);
+      g.closePath();
+    } else g.arc(0, 0, size, 0, TAU);
+    g.stroke();
+    g.fill();
+    if (firing) {
+      g.beginPath();
+      g.arc(0, 0, size * 2.1, 0, TAU);
+      g.strokeStyle = color;
+      g.stroke();
+    }
+    g.restore();
+  }
+
+  /** Everybody the player may know about. `place` turns a world position into canvas pixels, or null when off the map. */
+  static people(g, match, me, eye, heading, size, place) {
+    for (const c of match.combatants) {
+      if (c === eye || !c.alive) continue;
+      const hostile = me.isEnemy(c);
+      if (hostile && !Radar.known(match, me, c)) continue;
+      const p = place(c.pos);
+      if (!p) continue;
+      Radar.mark(g, p[0], p[1], heading - c.yaw, size, hostile ? RADAR.enemy : RADAR.friend, {
+        hostile,
+        firing: match.time - c.lastShotTime < 0.5,
+        faint: Math.abs(c.pos.y - eye.pos.y) > 2.2, // on another floor
+      });
+    }
+  }
+
+  /** Flags and incoming shells. */
+  static objectives(g, match, me, k, place) {
+    if (match.mode.flags)
+      for (const f of match.mode.flags) {
+        // Where a stolen flag is going is only known while its thief can be seen.
+        if (f.carrier && f.team === me.team && !Radar.known(match, me, f.carrier)) continue;
+        const p = place(f.pos, true);
+        g.save();
+        g.translate(p[0], p[1]);
+        g.scale(k, k);
+        g.fillStyle = TEAMS[f.team].color;
+        g.strokeStyle = '#14120e';
+        g.lineWidth = 2.5;
+        g.beginPath();
+        g.moveTo(-6, 13);
+        g.lineTo(-6, -13);
+        g.lineTo(12, -7);
+        g.lineTo(-3, 0);
+        g.lineTo(-3, 13);
+        g.closePath();
+        g.stroke();
+        g.fill();
+        g.restore();
+      }
+    for (const s of match.ballistics.strikes) {
+      const p = place(s.at, true);
+      g.save();
+      g.translate(p[0], p[1]);
+      g.scale(k, k);
+      g.strokeStyle = RADAR.enemy;
+      g.lineWidth = 3;
+      g.beginPath();
+      g.arc(0, 0, 14, 0, TAU);
+      g.moveTo(-20, 0);
+      g.lineTo(20, 0);
+      g.moveTo(0, -20);
+      g.lineTo(0, 20);
+      g.stroke();
+      g.restore();
+    }
+  }
+
+  /** The player: an arrow with the field of view in front of it. */
+  static self(g, x, y, turn, k, reach) {
+    g.save();
+    g.translate(x, y);
+    g.rotate(turn);
+    const fan = Math.min(1.2, (Settings.get('fov') * DEG) / 2);
+    g.beginPath();
+    g.moveTo(0, 0);
+    g.arc(0, 0, reach, -PI / 2 - fan, -PI / 2 + fan);
+    g.closePath();
+    g.fillStyle = 'rgba(240,232,216,.10)';
+    g.fill();
+    g.scale(k, k);
+    g.beginPath();
+    g.moveTo(0, -13);
+    g.lineTo(9, 10);
+    g.lineTo(0, 5);
+    g.lineTo(-9, 10);
+    g.closePath();
+    g.fillStyle = RADAR.me;
+    g.strokeStyle = RADAR.rim;
+    g.lineWidth = 3;
+    g.stroke();
+    g.fill();
+    g.restore();
+  }
+
+  /**
+   * The whole map at once, with west on the left: walls, both buy zones, names of places, and everybody the player may
+   * know about. The canvas takes the size it has on the page.
+   */
+  drawMap(canvas, match, me, eye, heading, alpha) {
+    const B = this.map.bounds,
+      box = canvas.getBoundingClientRect(),
+      W = Math.round(box.width * Math.min(2, devicePixelRatio || 1)),
+      aspect = (B.z1 - B.z0) / (B.x1 - B.x0),
+      H = Math.round(W * aspect);
+    if (!W) return;
+    if (canvas.width !== W || canvas.height !== H) {
+      canvas.width = W;
+      canvas.height = H;
+    }
+    const g = canvas.getContext('2d'),
+      k = W / (B.x1 - B.x0),
+      dot = W / 190, // size of the marks
+      place = p => [(p.x - B.x0) * k, (p.z - B.z0) * k];
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    g.fillStyle = 'rgb(18,16,12)';
+    g.fillRect(0, 0, W, H);
+    g.drawImage(this.image, 0, 0, W, H);
+    if (match.rules.teams)
+      for (const z of this.map.buyZones) {
+        const [x, y] = place(z);
+        g.beginPath();
+        g.arc(x, y, z.r * k, 0, TAU);
+        g.globalAlpha = 0.28;
+        g.fillStyle = z.team === me.team ? RADAR.friend : RADAR.enemy;
+        g.fill();
+        g.globalAlpha = 1;
+      }
+    this.names(g, k, W, place);
+    Radar.objectives(g, match, me, dot * 0.2, place);
+    const at = _v5.lerpVectors(eye.prev, eye.pos, alpha),
+      [x, y] = place(at);
+    Radar.self(g, x, y, -heading, dot * 0.36, 24 * k);
+    Radar.people(g, match, me, eye, 0, dot * 1.3, place);
+  }
+
+  /** Names of the larger places on the whole map, where there is room for them. */
+  names(g, k, W, place) {
+    const px = Math.max(13 * Math.min(2, devicePixelRatio || 1), W / 58);
+    if (W < 460 * Math.min(2, devicePixelRatio || 1)) return;
+    g.font = `600 ${Math.round(px)}px 'Barlow Condensed', 'Arial Narrow', sans-serif`;
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.lineJoin = 'round';
+    g.lineWidth = px * 0.26;
+    g.strokeStyle = 'rgba(14,12,9,.82)';
+    g.fillStyle = 'rgba(240,232,216,.9)';
+    const taken = [];
+    for (const a of this.areas) {
+      const [x, y] = place(a),
+        w = g.measureText(a.name).width / 2 + 3,
+        h = px * 0.62,
+        cx = clamp(x, w + 2, W - w - 2);
+      if (taken.some(t => Math.abs(t[0] - cx) < t[2] + w && Math.abs(t[1] - y) < t[3] + h)) continue;
+      taken.push([cx, y, w, h]);
+      g.strokeText(a.name, cx, y);
+      g.fillText(a.name, cx, y);
+    }
+  }
+
+  /**
+   * The round one in the corner. `eye` is the fighter in the middle (the player, or the teammate being watched),
+   * `heading` the view yaw; the map turns so that forward is up.
    */
   draw(match, me, eye, heading, alpha) {
     const g = this.g,
@@ -35865,87 +36261,10 @@ class Radar {
       }
       return [R + x, R + y];
     };
-    const blip = (c, color) => {
-      const p = place(c.pos, false);
-      if (!p) return;
-      g.save();
-      g.translate(p[0], p[1]);
-      g.rotate(heading - c.yaw);
-      g.globalAlpha = Math.abs(c.pos.y - eye.pos.y) > 2.2 ? 0.55 : 1; // on another floor
-      g.beginPath();
-      g.moveTo(0, -17);
-      g.lineTo(7, -6);
-      g.lineTo(-7, -6);
-      g.closePath();
-      g.fillStyle = color;
-      g.fill(); // where they look
-      g.beginPath();
-      g.arc(0, 0, 9, 0, TAU);
-      g.fill();
-      g.lineWidth = 2;
-      g.strokeStyle = 'rgba(0,0,0,.8)';
-      g.stroke();
-      g.restore();
-    };
+    Radar.people(g, match, me, eye, heading, 9, place);
+    Radar.objectives(g, match, me, 1, place);
+    Radar.self(g, R, R, 0, 1, R);
     const uav = match.uavLeft(me) > 0;
-    for (const c of match.combatants) {
-      if (c === eye || !c.alive) continue;
-      if (me.isEnemy(c)) {
-        if (uav || c.spotted > 0) blip(c, '#ff5b3d');
-      } else blip(c, TEAMS[c.team].color);
-    }
-    if (match.mode.flags)
-      for (const f of match.mode.flags) {
-        // Where a stolen flag is going is only known while its thief can be seen.
-        if (f.carrier && f.team === me.team && !uav && !(f.carrier.spotted > 0)) continue;
-        const p = place(f.pos, true);
-        g.fillStyle = TEAMS[f.team].color;
-        g.strokeStyle = '#14120e';
-        g.lineWidth = 2.5;
-        g.beginPath();
-        g.moveTo(p[0] - 6, p[1] + 13);
-        g.lineTo(p[0] - 6, p[1] - 13);
-        g.lineTo(p[0] + 12, p[1] - 7);
-        g.lineTo(p[0] - 3, p[1]);
-        g.lineTo(p[0] - 3, p[1] + 13);
-        g.closePath();
-        g.stroke();
-        g.fill();
-      }
-    for (const s of match.ballistics.strikes) {
-      const p = place(s.at, true);
-      g.strokeStyle = '#ff5b3d';
-      g.lineWidth = 3;
-      g.beginPath();
-      g.arc(p[0], p[1], 14, 0, TAU);
-      g.moveTo(p[0] - 20, p[1]);
-      g.lineTo(p[0] + 20, p[1]);
-      g.moveTo(p[0], p[1] - 20);
-      g.lineTo(p[0], p[1] + 20);
-      g.stroke();
-    }
-    // The player: an arrow in the middle with the field of view.
-    g.save();
-    g.translate(R, R);
-    const fan = Math.min(1.2, (Settings.get('fov') * DEG) / 2);
-    g.beginPath();
-    g.moveTo(0, 0);
-    g.arc(0, 0, R, -PI / 2 - fan, -PI / 2 + fan);
-    g.closePath();
-    g.fillStyle = 'rgba(240,232,216,.09)';
-    g.fill();
-    g.beginPath();
-    g.moveTo(0, -13);
-    g.lineTo(9, 10);
-    g.lineTo(0, 5);
-    g.lineTo(-9, 10);
-    g.closePath();
-    g.fillStyle = '#f0e8d8';
-    g.strokeStyle = 'rgba(0,0,0,.8)';
-    g.lineWidth = 2;
-    g.stroke();
-    g.fill();
-    g.restore();
     g.beginPath();
     g.arc(R, R, R - 3, 0, TAU);
     g.lineWidth = 4;
@@ -35984,6 +36303,7 @@ const CONTROLS = [
   ['7 8 9 or F', 'Killstreaks: UAV, stim, airstrike'],
   ['Wheel or Q', 'Next weapon, last weapon'],
   ['B', 'Armory, while buying and at your buy zone'],
+  ['T', 'Open the whole map on the radar, and close it'],
   ['X', 'Take armor off or put it on'],
   ['Tab', 'Scoreboard'],
   ['Esc', 'Pause and settings'],
@@ -35991,7 +36311,7 @@ const CONTROLS = [
 
 /** Keyboard, mouse and touch, turned into one command per simulation tick. */
 class Input {
-  /** `on` holds callbacks: shop, rebuy, scoreboard, pause, unlocked, digit, armor, watch. */
+  /** `on` holds callbacks: shop, rebuy, radar, scoreboard, pause, unlocked, digit, armor, watch. */
   constructor(canvas, on) {
     this.canvas = canvas;
     this.on = on;
@@ -36175,6 +36495,7 @@ class Input {
     if (code === 'KeyF') c.streak = 'next';
     if (code === 'KeyQ') this.wantLast = true;
     if (code === 'KeyX') this.on.armor();
+    if (code === 'KeyT') this.on.radar();
   }
   /** Fire and aim buttons; the first click also captures the mouse. */
   mouseDown(e) {
@@ -36393,6 +36714,10 @@ class TouchControls {
       }
     if (inside($('score'))) {
       this.on.scoreboard($('board').hidden);
+      return true;
+    }
+    if (inside($('radar')) || inside($('bigmap'))) {
+      this.on.radar();
       return true;
     }
     return false;
@@ -37705,7 +38030,7 @@ class SoundCues {
     this.beat = 0;
     this.last = {};
     this.wasAds = false;
-    this.second = 0; // last second of the buy phase that was ticked off
+    this.second = 0; // last second of the buy phase or of the round that was ticked off
     this.heldLit = false; // lamp of the grenade in the player's hand
   }
 
@@ -37928,8 +38253,11 @@ class SoundCues {
     on('roundLive', () => audio.play('go', { gain: 0.8, bus: 'ui', reverb: 0, priority: 2, vary: 0 }));
     on('roundOver', e => {
       audio.hush = false; // whoever was skipping ahead should hear how it ended
-      if (e.winner === null) say('chimeDown', 'Nobody is left. The round is a draw.');
-      else say(e.winner === me.team ? 'chimeUp' : 'chimeDown', `${TEAMS[e.winner].name} win the round.`);
+      const late = e.timeout ? 'Time is up. ' : '';
+      if (!match.rules.teams || match.rules.id === 'survival') {
+        if (e.timeout) say('chimeDown', 'Time is up.');
+      } else if (e.winner === null) say('chimeDown', `${late || 'Nobody is left. '}The round is a draw.`);
+      else say(e.winner === me.team ? 'chimeUp' : 'chimeDown', `${late}${TEAMS[e.winner].name} win the round.`);
     });
     on('sweep', () => {
       if (this.every('sweep', 20)) say('sonar', 'Recon sweep. Check your radar.');
@@ -38042,11 +38370,14 @@ class SoundCues {
     const me = this.me;
     if (!me) return;
     this.fuses(me);
-    // The last three seconds before a round.
-    if (this.match.phase === 'buy') {
-      const left = Math.ceil(this.match.phaseLeft());
-      if (left !== this.second && left <= 3 && left > 0)
-        audio.play('tick', { gain: 0.8, bus: 'ui', reverb: 0, priority: 2, vary: 0 });
+    // The last three seconds before a round, and the last ten of its five minutes.
+    const { phase } = this.match;
+    if (phase === 'buy' || phase === 'live') {
+      const left = Math.ceil(this.match.phaseLeft()),
+        most = phase === 'buy' ? 3 : 10;
+      if (left !== this.second && left <= most && left > 0)
+        audio.play('tick', { gain: phase === 'buy' ? 0.8 : 0.5, bus: 'ui', reverb: 0, priority: 2, vary: 0 });
+      if (left !== this.second && phase === 'live' && left === 60) audio.announce('chimeAlert', 'One minute left.');
       this.second = left;
     }
     if (!me.alive) return;
@@ -38105,6 +38436,55 @@ const Form = {
         box.children[i].firstChild.checked = o === v;
       });
     };
+    return box;
+  },
+
+  /**
+   * Minus and plus around a value that only moves in fixed steps, with one notch for every value there is. Nothing can
+   * be typed in. The arrow keys work as well.
+   */
+  stepper(label, { min, max, step, value, format = v => v }, change) {
+    const out = el('output', { class: 'num', 'aria-live': 'polite' }),
+      notches = el(
+        'div',
+        { class: 'notches', 'aria-hidden': 'true' },
+        ...Array.from({ length: (max - min) / step + 1 }, () => el('i')),
+      ),
+      button = (sign, text, name) =>
+        el(
+          'button',
+          { type: 'button', 'aria-label': `${label}, ${name}`, onclick: () => go(value + sign * step) },
+          text,
+        ),
+      less = button(-1, '−', 'less'),
+      more = button(1, '+', 'more'),
+      box = el(
+        'div',
+        { class: 'stepper', role: 'group', 'aria-label': label },
+        less,
+        el('div', {}, out, notches),
+        more,
+      ),
+      show = () => {
+        out.textContent = format(value);
+        [...notches.children].forEach((n, i) => setClass(n, 'on', min + i * step <= value));
+        less.setAttribute('aria-disabled', value <= min);
+        more.setAttribute('aria-disabled', value >= max);
+      },
+      go = v => {
+        v = clamp(v, min, max);
+        if (v === value) return;
+        value = v;
+        show();
+        change(v);
+      };
+    box.addEventListener('keydown', e => {
+      const sign = { ArrowLeft: -1, ArrowDown: -1, ArrowRight: 1, ArrowUp: 1 }[e.code];
+      if (!sign) return;
+      e.preventDefault();
+      go(value + sign * step);
+    });
+    show();
     return box;
   },
 
@@ -38210,7 +38590,7 @@ class Menus {
 
   /* ------------------------------------------------------------- lobby ---- */
 
-  /** Mode, map, win target, coins, bots, skill, side, armor and graphics. */
+  /** Mode, map, score limit, coins, bots, skill, side, armor and graphics. */
   buildLobby() {
     const S = Settings.data;
     $('modes').replaceChildren(
@@ -38234,7 +38614,7 @@ class Menus {
       ),
     );
     this.buildMaps();
-    this.fTarget = Form.field('First to', el('div', { class: 'target' }));
+    this.fLimit = Form.field('Score limit', el('div', {}));
     this.fFunds = Form.field(
       'Starting coins',
       Form.segment(
@@ -38301,7 +38681,7 @@ class Menus {
     );
     this.fQuality = Form.field('Graphics', this.lobbyQuality, null);
     $('options').replaceChildren(
-      this.fTarget,
+      this.fLimit,
       this.fFunds,
       this.fBots,
       this.fSkill,
@@ -38347,44 +38727,15 @@ class Menus {
     }
   }
 
-  /** The win target: a few usual numbers, and a box for any other. */
-  buildTarget(mode) {
-    const m = MODES[mode],
-      key = `target_${mode}`,
-      value = Settings.get(key),
-      seg = Form.segment(
-        'Win target',
-        m.targets.map(n => [n, String(n)]),
-        value,
-        n => pick(n),
+  /** The score limit of a mode: from 10 to 50 in steps of five. */
+  buildLimit(mode) {
+    const key = `limit_${mode}`;
+    this.fLimit.children[1].replaceChildren(
+      Form.stepper('Score limit', { ...SCORE, value: Settings.get(key), format: n => targetText(mode, n) }, n =>
+        Settings.set(key, n),
       ),
-      input = el('input', {
-        type: 'number',
-        inputmode: 'numeric',
-        min: String(m.least),
-        max: String(MAX_TARGET),
-        step: '1',
-        'aria-label': `Win target in ${m.unit[1]}`,
-      }),
-      pick = n => {
-        Settings.set(key, Settings.cleanTarget(mode, n));
-        const now = Settings.get(key);
-        seg.select(now);
-        input.value = now;
-        input.classList.toggle('custom', !m.targets.includes(now));
-      };
-    input.addEventListener('change', () => pick(parseFloat(input.value)));
-    // Take over a number while it is being typed, as long as it makes sense already.
-    input.addEventListener('input', () => {
-      const n = parseFloat(input.value);
-      if (n === Settings.cleanTarget(mode, n)) {
-        Settings.set(key, n);
-        seg.select(n);
-      }
-    });
-    pick(value);
-    this.fTarget.children[1].replaceChildren(seg, input);
-    this.targetMode = mode;
+    );
+    this.limitMode = mode;
   }
 
   /** "11, 6 v 6": number of bots and the teams that makes. */
@@ -38405,14 +38756,15 @@ class Menus {
         if (!row.help.parentNode) row.append(row.help);
       };
     this.fSide.hidden = !m.teams || solo;
-    if (this.targetMode !== m.id) this.buildTarget(m.id);
+    if (this.limitMode !== m.id) this.buildLimit(m.id);
     help(
-      this.fTarget,
-      m.id === 'gungame'
-        ? 'Kills to win. They are shared out over the ladder, and the last one takes the Golden Knife.'
-        : m.id === 'ctf'
-          ? 'Flag captures to win. Type any number you like.'
-          : 'Kills to win. Type any number you like.',
+      this.fLimit,
+      {
+        tdm: 'Kills of your side that win the match. Rounds last up to five minutes.',
+        gungame: 'Kills to win. They are shared out over the ladder, and the last one takes the Golden Knife.',
+        ctf: `Points to win the match. A captured flag is worth ${m.worth}. Rounds last up to five minutes.`,
+        survival: 'Kills to win. Every wave has five minutes.',
+      }[m.id],
     );
     help(this.fFunds, startPreset(S.funds).note);
     help(this.fSkill, DIFFICULTY[S.difficulty].blurb);
@@ -38504,6 +38856,18 @@ class Menus {
         Form.field('Window', this.fullButton, 'In fullscreen the browser also lets the game keep Ctrl+W.'),
         el('h3', {}, 'Rounds'),
         Form.field('Armory', Form.toggle('Open it by itself when a round starts', S.autoShop, set('autoShop'))),
+        Form.field(
+          'Radar',
+          Form.segment(
+            'Radar',
+            [
+              ['corner', 'In the corner, T for the whole map'],
+              ['key', 'Only with T'],
+            ],
+            S.radar,
+            set('radar'),
+          ),
+        ),
         el('h3', {}, 'Aiming'),
         Form.field(
           'Mouse speed',
@@ -39039,6 +39403,11 @@ class Game {
       shop: () => this.toggleShop(),
       rebuy: () => this.rebuy(),
       watch: () => this.watchNext(),
+      radar: () => {
+        if (this.state !== 'playing') return;
+        this.hud.toggleMap();
+        audio.play('uiClick', { bus: 'ui', gain: 0.35, reverb: 0 });
+      },
       scoreboard: on => {
         if (this.state === 'playing') this.hud.scoreboard(on);
         else this.hud?.scoreboard(false);
@@ -39153,6 +39522,7 @@ class Game {
       if (['master', 'sfx', 'voice', 'ambient'].includes(key)) audio.applyVolumes();
       if (key === 'quality') this.applyQuality(value);
       if (key === 'showFps') $('fps').hidden = !value;
+      if (key === 'radar') this.hud.toggleMap(!$('bigmap').hidden);
     });
     $('fps').hidden = !Settings.get('showFps');
     bus.on('spawn', ({ c }) => {
@@ -39290,7 +39660,7 @@ class Game {
         bots: S.bots,
         difficulty: S.difficulty,
         funds: S.funds,
-        target: S[`target_${S.mode}`],
+        target: S[`limit_${S.mode}`],
         armor: S.armorSystem,
         team: S.team,
         name: S.name,
