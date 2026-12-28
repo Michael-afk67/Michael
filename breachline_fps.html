@@ -150,6 +150,8 @@ kbd { display: inline-block; min-width: 26px; padding: 1px 7px; border: 1px soli
 #vitals .row { display: flex; align-items: center; gap: 9px; }
 #hpNum { font-size: 44px; line-height: 1; font-weight: 700; min-width: 66px; }
 #vitals .row .icon { width: 20px; height: 20px; color: var(--mute); }
+#stance { margin-left: auto; }
+#vitals #stance .icon { display: block; width: 26px; height: 26px; margin: -3px -6px -3px 0; color: var(--bone); }
 #vitals .bar { height: 6px; background: rgba(239, 231, 214, .18); margin-top: 5px; }
 #vitals .bar i { display: block; height: 100%; background: var(--bone); transform-origin: left; }
 #vitals .low #hpNum { color: var(--danger); }
@@ -630,6 +632,7 @@ body:has(.screen:not([hidden])) #toast { bottom: 14px; } /* menus: out of the wa
 #touch .t-ads { --x: 94px; --y: 126px; }
 #touch .t-reload { --x: 94px; --y: 62px; }
 #touch .t-crouch { --x: 78px; --y: 190px; }
+#touch .t-lie { --x: 14px; --y: 216px; }
 #touch .t-nade { --x: 158px; --y: 94px; }
 #touch .t-shop { --x: 148px; --y: 162px; }
 #touch .t-swap { --x: 206px; --y: 34px; }
@@ -861,6 +864,7 @@ body:not(.watching) #touch .t-next, body:not(.watching) #touch .t-skip { display
   #touch .t-ads { --y: 172px; }
   #touch .t-reload { --y: 108px; }
   #touch .t-crouch { --x: 80px; --y: 238px; }
+  #touch .t-lie { --x: 150px; --y: 266px; }
   #touch .t-nade { --x: 156px; --y: 138px; }
   #touch .t-shop { --x: 14px; --y: 290px; }
   #touch .t-swap { --x: 156px; --y: 74px; }
@@ -1809,12 +1813,36 @@ const SLIDE = {
   late: 0.18, // s that crouch may come after the end of a sprint, or before the feet touch the ground
 };
 
+/* --------------------------------------------------------------- lying down --
+ * X: flat on the floor. Little of the body is left to see, and with the elbows on the ground the gun hardly moves. But it
+ * only crawls, and it takes a moment to get up again. Heights are above the ground. */
+const PRONE = {
+  height: 0.62, // m of the hull
+  eye: 0.42, // m; the magazine of a rifle just fits under it
+  head: 0.39, // m to the middle of the head, for whoever looks for it or aims at it
+  trunk: 0.19, // m to the middle of the body
+  speed: 1.3, // m/s at a crawl
+  down: 0.45, // s to get down
+  up: 0.5, // s to get back on the feet
+  late: 0.35, // s that a press is remembered, in a jump for example
+  step: 0.3, // m that somebody crawling still gets up
+  spread: 0.62, // share of the spread that is left compared with a crouch
+  kick: 0.6, // share of the recoil
+  sway: 0.3, // share of the drift of a scope
+  hide: 1.6, // how much longer others need to notice somebody on the floor
+  swing: 0.85, // rad that the view turns away before the body turns after it
+  turn: 2.2, // rad/s at which it does
+  length: 1.46, // m from the eyes to the toes
+  folded: 0.95, // m with the legs drawn up
+};
+
 /* ---------------------------------------------------------------- footsteps --
  * How far each gait carries to the player's ears. Bots do not hear footsteps, only gunfire (HEARING). */
 const GAIT = {
   sprint: { range: 46, loud: 1.0 },
   walk: { range: 28, loud: 0.6 },
   crouch: { range: 5.5, loud: 0.13 },
+  crawl: { range: 3.5, loud: 0.1 },
 };
 
 /* --------------------------------------------------------------- game modes --
@@ -24595,6 +24623,7 @@ const animState = () => ({
   shuffle: 0,
   time: 0, // seconds, for breathing
   crouch: 0,
+  prone: 0, // 1 flat on the floor
   sprint: 0,
   slide: 0, // 1 all the way down in a slide
   air: 0, // 1 off the ground
@@ -24618,6 +24647,7 @@ const animState = () => ({
   toss: 0, // progress of a throw
   use: 0, // progress of a stim
   daze: 0, // blinded by a flashbang: arm over the eyes
+  fold: 0, // lying down: legs drawn up, because there is no room behind
   own: 0, // 1 for the player's own body: the trunk stays upright while its owner looks down
   ground: [0, 0], // height of the floor under the right and left foot
   // Memory of `Combatant.animate` from one tick to the next.
@@ -24651,9 +24681,10 @@ function solvePose(s, P) {
     { crouch, air, land } = s,
     grounded = 1 - air,
     glide = smooth01(s.slide),
-    run = clamp01(s.speed / MOVE.run) * grounded * (1 - glide), // no strides in a slide
+    flat = smooth01(s.prone),
+    run = clamp01(s.speed / MOVE.run) * grounded * (1 - glide) * (1 - flat), // no strides in a slide or on the floor
     sprint = s.sprint * run,
-    idle = (1 - smoothstep(0.05, 0.9, s.speed)) * grounded * (1 - glide),
+    idle = (1 - smoothstep(0.05, 0.9, s.speed)) * grounded * (1 - glide) * (1 - flat),
     kneel = crouch * idle,
     daze = smooth01(s.daze) * (1 - glide),
     reel = daze * Math.sin(s.time * 2.1), // unsteady on their feet
@@ -24687,6 +24718,13 @@ function solvePose(s, P) {
     glide,
   );
   const pelvis = P.p[BONE.pelvis].set(s.x + cy * sway, s.y + hipY, s.z - sy * sway);
+  // On the floor the body lies behind the eyes, along the slope that is there, rolling from side to side as it crawls.
+  const off = angleDelta(s.bodyYaw, s.yaw),
+    slope = (s.ground[0] + s.ground[1]) / 2,
+    tilt = -Math.atan2(slope, PRONE.length),
+    creep = flat * clamp01(s.speed / PRONE.speed),
+    writhe = Math.sin(s.phase) * creep;
+  if (flat > 0) pelvis.lerp(_v1.set(s.x + sy * 0.6, s.y + 0.105 + slope * 0.42, s.z + cy * 0.6), flat);
   // Lean into the direction of travel, and forward over a crouch or a landing.
   const travel = s.bodyYaw + s.moveAngle,
     lean = 0.09 * run + 0.17 * sprint - (0.3 + 0.35 * s.own) * glide, // a sliding body leans back
@@ -24702,6 +24740,11 @@ function solvePose(s, P) {
       'YXZ',
     ),
   );
+  /** Turn a bone of the trunk towards how it lies on the floor: how far it is raised, where it points, how it rolls. */
+  const lay = (bone, raise, yaw, roll) => {
+    if (flat > 0) P.q[bone].slerp(_q1.setFromEuler(_e1.set(raise + tilt - PI / 2, yaw, roll, 'YXZ')), flat);
+  };
+  lay(BONE.pelvis, 0.05, hipYaw + 0.16 * writhe, 0.12 * writhe);
 
   /* the throwing arm: drawn back while the pin is out, then over the top */
   const wind = s.cook * (1 - smoothstep(0.02, 0.2, s.toss)),
@@ -24724,6 +24767,10 @@ function solvePose(s, P) {
   _s.up.set(leanX, 1, leanZ).normalize();
   _s.up.x += Math.sin(s.yaw) * back;
   _s.up.z += Math.cos(s.yaw) * back;
+  if (flat > 0) {
+    const way = s.bodyYaw + off * 0.3;
+    _s.up.normalize().lerp(_v1.set(-Math.sin(way), 0.2 + tilt, -Math.cos(way)), flat);
+  }
   _s.up.normalize();
   const spine = P.p[BONE.spine].copy(pelvis).addScaledVector(_s.up, 0.105);
   P.q[BONE.spine].setFromEuler(
@@ -24734,6 +24781,7 @@ function solvePose(s, P) {
       'YXZ',
     ),
   );
+  lay(BONE.spine, 0.16, s.bodyYaw + off * 0.4, -0.05 * writhe);
   const chest = P.p[BONE.chest].copy(spine).addScaledVector(_s.up, 0.155);
   P.q[BONE.chest].setFromEuler(
     _e1.set(
@@ -24743,6 +24791,7 @@ function solvePose(s, P) {
       'YXZ',
     ),
   );
+  lay(BONE.chest, 0.3 + bend * 0.12 + breath * 0.006, s.bodyYaw + off * 0.75, -0.13 * writhe);
 
   /* head looks exactly where the character aims */
   const neck = _v1.set(0, 0.28, 0.002).applyQuaternion(P.q[BONE.chest]).add(chest);
@@ -24757,6 +24806,15 @@ function solvePose(s, P) {
   );
   P.p[BONE.head].copy(neck).add(_v2.set(0, 0.075, -0.012).applyQuaternion(P.q[BONE.head]));
   P.eye.set(0, 0.105, -0.095).applyQuaternion(P.q[BONE.head]).add(P.p[BONE.head]);
+  if (flat > 0) {
+    // However the body is bent, the eyes stay over the place where the fighter is.
+    const dx = (s.x - P.eye.x) * flat,
+      dz = (s.z - P.eye.z) * flat;
+    for (const p of [pelvis, spine, chest, P.p[BONE.head], P.eye]) {
+      p.x += dx;
+      p.z += dz;
+    }
+  }
 
   /* weapon: held against the aim, carried low at a sprint, swinging with the steps */
   const low = Math.max(sprint, s.lowered),
@@ -24924,6 +24982,7 @@ function solvePose(s, P) {
         lerp(0.35, 1, pump) + (R ? wind : 0),
       )
       .applyQuaternion(chestQ);
+    if (flat > 0) _s.pole.lerp(_v1.set(k * Math.cos(s.yaw) * 0.85, -0.9, -k * Math.sin(s.yaw) * 0.85), flat); // elbows down
     solveLimb(_s.sh, H, _s.pole, LIMB.upperArm, LIMB.foreArm, _s.elbow);
     P.p[arm].copy(_s.sh);
     P.p[fore].copy(_s.elbow);
@@ -24999,13 +25058,14 @@ function solvePose(s, P) {
       fy = lerp(fy, leads ? 0.02 + 0.03 * s.own : -0.02, glide);
       toe = lerp(toe, leads ? 0.7 : -1.15, glide);
     }
+    toe = lerp(toe, -2.75, flat); // lying down the toes point back
     // Pitching the foot moves the ankle: round the ball with the heel up, round the heel with the toes up.
     const c = Math.cos(toe),
       n = Math.sin(toe),
       ball = toe < 0 ? -0.14 : 0.045,
-      slip = (ball * (c - 1) - LIMB.ankle * n) * grounded,
-      hoist = (ball * n + LIMB.ankle * (c - 1)) * grounded;
-    const turn = hipYaw + lerp(R ? -0.12 : 0.05, lerp(R ? -0.3 : 0.12, R ? -0.1 : 0.1, crouch), idle);
+      slip = (ball * (c - 1) - LIMB.ankle * n) * grounded * (1 - flat),
+      hoist = (ball * n + LIMB.ankle * (c - 1)) * grounded * (1 - flat);
+    const turn = hipYaw + lerp(R ? -0.12 : 0.05, lerp(R ? -0.3 : 0.12, R ? -0.1 : 0.1, crouch), idle) + k * 0.5 * flat;
     _s.fwd.set(-Math.sin(turn), 0, -Math.cos(turn));
     _s.foot
       .set(
@@ -25021,6 +25081,17 @@ function solvePose(s, P) {
         k * lerp(lerp(0.16, R ? 0.3 : 0.45, crouch), leads ? 0.1 : 1.6, glide),
       );
     _s.pole.y += glide * (leads ? 1.2 : 0.25); // the knee of the stretched leg points up, the other one lies outside
+    if (flat > 0) {
+      // Stretched out behind and a little apart. At a crawl the knees are drawn up in turn, out to the side.
+      const draw = Math.max(s.fold, creep * (0.5 + 0.5 * Math.cos(s.phase + (R ? 0 : PI)))),
+        far = 0.83 - 0.38 * draw,
+        out = k * (0.15 + 0.12 * draw);
+      _s.foot.lerp(
+        _v1.set(pelvis.x + sy * far + cy * out, s.y + 0.08 + s.ground[R ? 0 : 1], pelvis.z + cy * far - sy * out),
+        flat,
+      );
+      _s.pole.lerp(_v1.set(k * cy - sy * 0.35, 0.12, -k * sy - cy * 0.35), flat);
+    }
     solveLimb(_s.hip, _s.foot, _s.pole, LIMB.thigh, LIMB.shin, _s.knee);
     P.p[thigh].copy(_s.hip);
     P.p[shin].copy(_s.knee);
@@ -32342,6 +32413,8 @@ class ViewModel {
     this.sprint = 0;
     this.crouch = 0;
     this.slide = 0;
+    this.prone = 0; // 1 flat on the floor
+    this.creep = 0; // 1 at a full crawl
     this.air = 0;
     this.lean = 0;
     this.rest = 0;
@@ -32591,7 +32664,7 @@ class ViewModel {
 
   /**
    * ctx: { id, team, suit, state, t, dur, empty, stage, item, power, launched, fuse, ads, sinceShot, mag, swing,
-   *        speed, sprint, slide, crouch, onGround, moveX, yawRate, pitchRate, rest, hidden, aspect, quaternion, sunlit,
+   *        speed, sprint, slide, crouch, prone, creep, onGround, moveX, yawRate, pitchRate, rest, hidden, aspect, quaternion, sunlit,
    *        probe, bobbing, sight, laser, aside, color, height }
    */
   update(dt, ctx) {
@@ -32715,6 +32788,8 @@ class ViewModel {
     this.lean = damp(this.lean, ctx.moveX, 7, dt);
     this.crouch = damp(this.crouch, ctx.crouch, 9, dt);
     this.slide = damp(this.slide, ctx.slide || 0, 16, dt);
+    this.prone = ctx.prone || 0;
+    this.creep = ctx.creep || 0;
     this.rest = damp(this.rest, ctx.rest && ctx.state === 'ready' && this.looking < 0 ? 1 : 0, 6, dt);
     this.bob += dt * (ctx.speed > 0.3 && ctx.onGround ? 4.6 + ctx.speed * 1.05 : 2);
     S.swayX.target = clamp(-ctx.yawRate * 0.0145, -0.085, 0.085);
@@ -32800,6 +32875,16 @@ class ViewModel {
       P.z += 0.028 * sl;
       e.x += 0.035 * sl;
       e.z += 0.3 * sl;
+    }
+    // Getting down or up takes the hands off the aim for a moment; at a crawl the gun goes from elbow to elbow.
+    if (this.prone > 0) {
+      const way = Math.sin(this.prone * PI) * free,
+        drag = Math.sin(w * 0.6) * this.creep * free;
+      P.y -= 0.055 * way + 0.012 * this.creep * free;
+      e.x -= 0.2 * way;
+      e.z += 0.22 * way + 0.075 * drag + 0.04 * this.prone * free;
+      P.x += 0.014 * drag;
+      e.y += 0.05 * drag;
     }
     // Weapon at the low ready while the round has not begun.
     if (this.def.isGun) {
@@ -35319,6 +35404,7 @@ const makeCommand = () => ({
   pitch: 0,
   jump: false,
   crouch: false,
+  lie: false, // down on the floor, and up again with the next press
   sprint: false,
   fire: false,
   ads: false,
@@ -35389,6 +35475,14 @@ class Combatant {
     this.effects = Object.fromEntries(CONSUMABLE_IDS.map(id => [id, 0])); // seconds each one still works
     this.vel.set(0, 0, 0);
     this.crouchT = 0;
+    this.prone = false; // lying down, or on the way there
+    this.proneT = 0; // 0 on the feet, 1 flat on the floor
+    this.lieHeld = false;
+    this.lieWish = 0; // seconds that a press is still remembered
+    this.lieTime = 0; // when they lay down last
+    this.lieTurn = 0; // where the legs went, as an angle to the view
+    this.fold = 0; // 1 with the legs drawn up all the way, for lack of room behind
+    this.cramped = 0; // seconds that something overhead has kept them from getting up
     this.onGround = true;
     this.jumpHeld = false;
     this.airTime = 0;
@@ -35426,15 +35520,19 @@ class Combatant {
     this.carrying = null; // flag being carried
   }
 
-  /** Height of the collision hull, between standing and crouched. */
+  /** Height of the collision hull: standing, crouched, lying, or on the way from one to the other. */
   get height() {
-    return lerp(MOVE.standHeight, MOVE.crouchHeight, this.crouchT);
+    return lerp(lerp(MOVE.standHeight, MOVE.crouchHeight, this.crouchT), PRONE.height, this.proneT);
   }
   /** Height of the eyes above the feet. */
   get eyeHeight() {
-    return (
-      lerp(MOVE.standEye, MOVE.crouchEye, smooth01(this.crouchT)) - (MOVE.crouchEye - SLIDE.eye) * smooth01(this.low)
-    );
+    const up =
+      lerp(MOVE.standEye, MOVE.crouchEye, smooth01(this.crouchT)) - (MOVE.crouchEye - SLIDE.eye) * smooth01(this.low);
+    return lerp(up, PRONE.eye, smooth01(this.proneT));
+  }
+  /** World height of a part of the body that others look for: how far up it is on the feet, and on the floor. */
+  level(upright, lying) {
+    return this.pos.y + lerp(upright, lying, this.proneT);
   }
   /** Everything an attacker has to get through: health plus the temporary extra. */
   get vitality() {
@@ -35473,13 +35571,26 @@ class Combatant {
       a.z = this.pos.z;
       a.yaw = this.yaw;
       a.pitch = this.pitch;
-      a.ground[0] = a.ground[1] = 0;
+      // Somebody lying down is long enough for a slope to matter: ask for the floor under the feet.
+      a.ground[0] = a.ground[1] = this.proneT > 0.5 ? this.floorAtFeet() : 0;
       solvePose(a, this.pose);
       // Shots count wherever a bot is seen, plates included. The player's own outline is nobody's business: a heavy suit
       // must not make them easier to hit.
       this.pose.placeCapsules(this.isBot && Armor.worn(this.armor) ? this.armor.suit : 0);
     }
     return this.pose.capsules;
+  }
+
+  /** Lying down: how much higher or lower than under the eyes the floor is where the feet are. */
+  floorAtFeet() {
+    const { pos: p, anim: a } = this,
+      y = this.match?.map.world.floorBelow(
+        p.x + Math.sin(a.bodyYaw) * PRONE.length,
+        p.y + 0.5,
+        p.z + Math.cos(a.bodyYaw) * PRONE.length,
+        1,
+      );
+    return y == null ? 0 : clamp(y - p.y, -0.45, 0.45);
   }
 
   /** Advance the values that drive the third-person animation. */
@@ -35503,11 +35614,13 @@ class Combatant {
     a.phase = this.steps * PI; // two steps to a full cycle
     // Standing, the feet stay planted until the torso has turned far enough, then step round after it.
     const off = angleDelta(a.bodyYaw, this.yaw);
-    a.turning = speed > 0.4 || Math.abs(off) > 0.9 || (a.turning && Math.abs(off) > 0.12);
-    if (a.turning) a.bodyYaw += off * (1 - Math.exp(-(speed > 0.4 ? 12 : 7) * TICK));
+    if (this.prone) this.turnOnFloor(a, off, speed);
+    else a.turning = speed > 0.4 || Math.abs(off) > 0.9 || (a.turning && Math.abs(off) > 0.12);
+    if (a.turning && !this.prone) a.bodyYaw += off * (1 - Math.exp(-(speed > 0.4 ? 12 : 7) * TICK));
     a.turn = rate(a.turn, a.turning && speed <= 0.4 ? 1 : 0, 14);
     a.shuffle += a.turn * 15 * TICK;
     a.crouch = this.crouchT;
+    a.prone = this.proneT;
     a.sprint = rate(a.sprint, this.sprinting ? 1 : 0, 9);
     a.slide = this.low;
     // Jump and landing: the faster the fall, the deeper the knees give.
@@ -35540,6 +35653,26 @@ class Combatant {
     }
     a.toss = w.state === 'throw' ? w.t / w.dur : 0;
     a.cook = w.state === 'charge' ? rate(a.cook, 1, 9) : a.toss > 0 && a.toss < 0.3 ? a.cook : 0;
+  }
+
+  /**
+   * On the floor the trunk turns with the view, and the legs only come round when it has turned far enough, or while
+   * crawling. Getting down, the body goes to where there is room for it.
+   */
+  turnOnFloor(a, off, speed) {
+    a.turning = false;
+    if (this.match && this.match.tick % 8 === 0) {
+      const room = Movement.legRoom(this, this.match.map.world, a.bodyYaw);
+      this.fold = 1 - clamp01((room - PRONE.folded) / (PRONE.length - PRONE.folded));
+    }
+    a.fold += (this.fold - a.fold) * (1 - Math.exp(-6 * TICK));
+    if (this.proneT < 1) {
+      a.bodyYaw += angleDelta(a.bodyYaw, this.yaw + this.lieTurn) * (1 - Math.exp(-9 * TICK));
+      return;
+    }
+    const over = Math.max(0, Math.abs(off) - PRONE.swing);
+    a.bodyYaw += Math.sign(off) * Math.min(over, PRONE.turn * (1 + 2 * over) * TICK);
+    if (speed > 0.2) a.bodyYaw += off * (1 - Math.exp(-2.4 * TICK));
   }
 }
 
@@ -37264,7 +37397,12 @@ class WeaponController {
     this.steady =
       want && cmd.sprint && this.breath > 0 ? Math.min(1, this.steady + TICK * 5) : Math.max(0, this.steady - TICK * 3);
     this.breath = want && cmd.sprint ? Math.max(0, this.breath - TICK / 3.5) : Math.min(1, this.breath + TICK / 5);
-    const amp = want * 0.0052 * (1 - this.steady * 0.88) * (1 - 0.4 * c.crouchT) * (1 + c.suppress * 1.5);
+    const amp =
+      want *
+      0.0052 *
+      (1 - this.steady * 0.88) *
+      lerp(1 - 0.4 * c.crouchT, PRONE.sway, c.proneT) *
+      (1 + c.suppress * 1.5);
     this.sway.x = (Math.sin(this.time * 0.9) * 0.6 + noise1(this.time * 0.75, 1) * 0.8) * amp;
     this.sway.y = (Math.sin(this.time * 1.8 + 0.7) * 0.45 + noise1(this.time * 0.65, 2) * 0.8) * amp;
 
@@ -37299,8 +37437,11 @@ class WeaponController {
     const s = this.def.spread,
       c = this.owner;
     if (!s) return 0;
-    let v = lerp(s.hip, s.ads, smooth01(this.adsT)) * lerp(1, s.crouch, c.crouchT);
+    let v =
+      lerp(s.hip, s.ads, smooth01(this.adsT)) * lerp(lerp(1, s.crouch, c.crouchT), s.crouch * PRONE.spread, c.proneT);
     v += s.move * clamp01((c.speed2D - 0.6) / MOVE.run) * lerp(1, this.def.kind === 'smg' ? 0.55 : 0.75, this.adsT);
+    // Elbows that crawl, or a body on its way down or up, give the gun no rest.
+    if (c.proneT > 0) v += s.move * (c.proneT < 1 ? 0.6 : 0.35 * clamp01(c.speed2D / PRONE.speed));
     if (!c.onGround) v += s.air;
     return v + this.bloom;
   }
@@ -37340,10 +37481,10 @@ class WeaponController {
       const sure = def.scope && !this.scoped ? null : match.ballistics.sure(c, eye, yaw, pitch);
       match.ballistics.fire(c, def, eye, yaw, pitch, this.spread(), sure);
     }
-    // Next step of the spray pattern, softened by sights, crouch and stimulants.
+    // Next step of the spray pattern, softened by the sights, a crouch, or elbows on the floor.
     const i = Math.floor(this.shots) % def.pattern.length,
       step = def.pattern[i],
-      k = DEG * lerp(1, 0.8, this.adsT) * lerp(1, 0.84, c.crouchT),
+      k = DEG * lerp(1, 0.8, this.adsT) * lerp(lerp(1, 0.84, c.crouchT), PRONE.kick, c.proneT),
       jitter = 0.14; // no two bursts climb alike
     this.kick.x += (step[0] + randGauss() * jitter * Math.abs(step[1])) * k;
     this.kick.y += step[1] * k;
@@ -37649,7 +37790,8 @@ const Stims = {
  * ----------------------------------------------------------------------------
  * Ground movement in the Quake/Source tradition: friction, then acceleration
  * towards the wish direction, then a sweep of the player hull that glances off
- * walls and steps up kerbs and stairs. A crouch during a sprint becomes a slide.
+ * walls and steps up kerbs and stairs. A crouch during a sprint becomes a slide,
+ * and X lies down flat on the floor.
  * ========================================================================== */
 
 const Movement = {
@@ -37661,6 +37803,7 @@ const Movement = {
     const w = c.weapon,
       def = w.def;
     let v = lerp(lerp(MOVE.run, MOVE.sprint * c.edge.sprint, smooth01(c.rush)), MOVE.crouch, c.crouchT);
+    v = lerp(v, PRONE.speed, c.proneT);
     v *= def.scope && w.scoped ? def.scopedMove : def.move; // a sniper rifle weighs you down
     v *= Armor.speedFactor(c.armor); // so does a heavy suit, at every pace
     if (!def.scope) v *= lerp(1, MOVE.adsFactor, w.adsT);
@@ -37686,6 +37829,7 @@ const Movement = {
     Blinding.tick(c);
     c.spotted = Math.max(0, c.spotted - TICK);
     c.shield = Math.max(0, c.shield - TICK);
+    this.lie(c, cmd, world);
     this.crouch(c, cmd, world);
 
     // Diagonal input must not be faster than straight input.
@@ -37701,6 +37845,7 @@ const Movement = {
       wants =
         cmd.sprint &&
         !c.sliding &&
+        c.proneT < 0.1 &&
         f > 0.5 &&
         c.crouchT < 0.3 &&
         !cmd.fire &&
@@ -37732,7 +37877,7 @@ const Movement = {
       }
       this.accelerate(c, dx, dz, wish, MOVE.accelerate);
       c.vel.y = 0;
-      if (cmd.jump && !c.jumpHeld) {
+      if (cmd.jump && !c.jumpHeld && c.proneT < 0.35) {
         c.vel.y = MOVE.jumpSpeed * (c.legSlow > 0 ? 0.85 : 1);
         c.onGround = false;
         c.airTime = 0;
@@ -37744,6 +37889,7 @@ const Movement = {
       c.airTime += TICK;
     }
     c.jumpHeld = cmd.jump;
+    c.lieHeld = cmd.lie;
     this.move(c, world);
     c.pace = Math.hypot(c.pos.x - c.prev.x, c.pos.z - c.prev.z) / TICK; // against a wall the feet stand still
     this.footsteps(c, world);
@@ -37764,7 +37910,7 @@ const Movement = {
     c.ranAgo = c.sprinting ? 0 : c.ranAgo + TICK;
     c.low = approach(c.low, c.sliding ? 1 : 0, TICK / (c.sliding ? SLIDE.drop : SLIDE.rise));
     if (!c.sliding) {
-      const ready = c.edge.slide && c.slideWish > 0 && !c.slideWait && c.ranAgo <= SLIDE.late;
+      const ready = c.edge.slide && c.slideWish > 0 && !c.slideWait && c.ranAgo <= SLIDE.late && !c.proneT;
       if (!ready || !c.onGround || speed < SLIDE.least) return false;
       c.sliding = true;
       c.sprinting = false;
@@ -37821,13 +37967,73 @@ const Movement = {
     c.vel.z += dz * a;
   },
 
-  /** Change height only where the hull fits. In the air the legs tuck up or reach down, so crouch-jumps gain height. */
+  /**
+   * X: down on the floor, and up again with the next press. A jump or a crouch gets up as well. Pressed in the air, it
+   * counts as soon as the feet are on the ground; pressed in a slide, the body simply stays down.
+   */
+  lie(c, cmd, world) {
+    const press = cmd.lie && !c.lieHeld,
+      up = c.prone && (press || (cmd.jump && !c.jumpHeld) || (cmd.crouch && !c.crouchHeld));
+    c.lieWish = press && !up ? PRONE.late : Math.max(0, c.lieWish - TICK);
+    if (up) {
+      c.prone = false;
+      c.jumpHeld = cmd.jump; // this press is used up: it does not jump as well
+      bus.emit('lie', { c, down: false });
+    } else if (c.lieWish > 0 && c.onGround && !c.prone) {
+      if (c.sliding) this.endSlide(c);
+      c.prone = true;
+      c.lieWish = c.cramped = 0;
+      c.lieTime = c.match?.time ?? 0;
+      c.lieTurn = this.layOut(c, world);
+      bus.emit('lie', { c, down: true });
+    }
+  },
+  /** Where the legs go when somebody lies down: straight back, or to the side that has room if there is a wall. */
+  layOut(c, world) {
+    let best = 0,
+      most = -1;
+    for (const turn of [0, 0.3, -0.3, 0.6, -0.6, 0.85, -0.85]) {
+      const free = this.legRoom(c, world, c.yaw + turn);
+      if (free > most + 0.05) {
+        most = free;
+        best = turn;
+      }
+    }
+    return best;
+  },
+  /** Meters free behind the eyes for a body that lies in this direction. */
+  legRoom(c, world, yaw) {
+    const p = c.pos,
+      y = p.y + 0.34,
+      t = this.t2;
+    world.trace(
+      p.x,
+      y,
+      p.z,
+      p.x + Math.sin(yaw) * PRONE.length,
+      y,
+      p.z + Math.cos(yaw) * PRONE.length,
+      0.14,
+      0.14,
+      B_MOVE,
+      t,
+    );
+    return t.f * PRONE.length;
+  },
+
+  /**
+   * Change height only where the hull fits. In the air the legs tuck up or reach down, so crouch-jumps gain height.
+   * Whoever cannot get up from the floor because of something overhead crouches there, or stays down.
+   */
   crouch(c, cmd, world) {
-    const target = cmd.crouch || c.sliding ? 1 : 0;
-    if (target === c.crouchT) return;
+    const target = cmd.crouch || c.sliding ? 1 : 0,
+      flat = c.prone ? 1 : 0;
+    if (target === c.crouchT && flat === c.proneT) return;
     const old = c.crouchT,
+      lay = c.proneT,
       before = c.height;
     c.crouchT = approach(old, target, TICK / (c.sliding ? SLIDE.drop : c.low > 0 ? SLIDE.rise : MOVE.crouchTime));
+    c.proneT = approach(lay, flat, TICK / (c.prone ? PRONE.down : PRONE.up));
     const grow = c.height - before,
       p = c.pos,
       hh = before / 2,
@@ -37841,7 +38047,17 @@ const Movement = {
       return t.f >= 1 && !t.startSolid;
     };
     if (!c.onGround && room(-1)) p.y -= grow;
-    else if (!room(1)) c.crouchT = old;
+    else if (!room(1)) {
+      c.crouchT = old;
+      c.proneT = lay;
+      if (!lay || c.prone) return;
+      c.crouchT = approach(old, 1, TICK / MOVE.crouchTime);
+      c.cramped += TICK;
+      if (c.cramped < 0.4) return;
+      c.prone = true;
+      c.cramped = 0;
+      bus.emit('cramped', { c });
+    }
   },
 
   /** Move the hull and glance off whatever it meets; returns true if anything was hit. */
@@ -37912,6 +38128,7 @@ const Movement = {
       uz = vz / speed,
       p = c.pos,
       y = p.y + hh + 0.02,
+      step = this.stepUp(c) * 0.8,
       t = this.t2;
     for (const off of [0.07, 0.15, 0.24])
       for (const side of [1, -1]) {
@@ -37921,7 +38138,7 @@ const Movement = {
         if (t.f < 1 || t.startSolid) continue;
         // Free ahead, on the level or up the next step?
         let free = false;
-        for (const up of [0, MOVE.stepHeight * 0.8]) {
+        for (const up of [0, step]) {
           world.trace(x, y + up, z, x + ux * 0.34, y + up, z + uz * 0.34, r, hh, B_MOVE, t);
           if (t.f >= 1 && !t.startSolid) free = true;
         }
@@ -37933,10 +38150,16 @@ const Movement = {
       }
   },
 
+  /** Height of a step that this fighter gets up without a jump. */
+  stepUp(c) {
+    return lerp(MOVE.stepHeight, PRONE.step, c.proneT);
+  },
+
   /** Glance off walls; when blocked on foot, try again one step higher and keep the better result. */
   move(c, world) {
     const r = MOVE.radius,
       hh = c.height / 2,
+      step = this.stepUp(c),
       p = c.pos,
       v = c.vel,
       was = c.onGround,
@@ -37958,7 +38181,7 @@ const Movement = {
         avy = v.y,
         avz = v.z,
         flat = (ax - sx) ** 2 + (az - sz) ** 2;
-      world.trace(sx, sy + hh, sz, sx, sy + hh + MOVE.stepHeight, sz, r, hh, B_MOVE, t);
+      world.trace(sx, sy + hh, sz, sx, sy + hh + step, sz, r, hh, B_MOVE, t);
       if (!t.allSolid) {
         const up = t.y - hh - sy;
         p.set(sx, sy + up, sz);
@@ -37985,7 +38208,7 @@ const Movement = {
     }
     // Ground check, with snapping so stairs and ramps do not launch the player.
     const falling = v.y,
-      reach = was && v.y <= 0.01 ? MOVE.stepHeight * 0.9 : 0.03;
+      reach = was && v.y <= 0.01 ? step * 0.9 : 0.03;
     let ground = false;
     if (v.y <= 0.5) {
       world.trace(p.x, p.y + hh, p.z, p.x, p.y + hh - reach, p.z, r, hh, B_MOVE, t);
@@ -38071,7 +38294,7 @@ const Movement = {
       before = Math.floor(c.steps);
     if (v > 0.3) c.steps += (v * TICK) / Legs.stride(v);
     if (Math.floor(c.steps) === before || v < 0.8) return;
-    const name = c.sprinting ? 'sprint' : c.crouchT > 0.5 ? 'crouch' : 'walk',
+    const name = c.proneT > 0.5 ? 'crawl' : c.sprinting ? 'sprint' : c.crouchT > 0.5 ? 'crouch' : 'walk',
       gait = GAIT[name],
       pace = name === 'walk' ? clamp(v / MOVE.run, 0.35, 1.15) : 1, // easing off the stick is quieter too
       brush = world.solidAt(c.pos.x, c.pos.y - 0.06, c.pos.z);
@@ -39278,14 +39501,15 @@ class BotBrain {
         half = d.fov * 0.5 * DEG * (known?.visible ? 1.25 : 1);
       if (dist < sight && off < half) {
         const h = e.height;
-        head = world.clear(ex, ey, ez, e.pos.x, e.pos.y + h - 0.14, e.pos.z);
-        chest = world.clear(ex, ey, ez, e.pos.x, e.pos.y + h * 0.74, e.pos.z);
-        if (!chest) hips = world.clear(ex, ey, ez, e.pos.x, e.pos.y + h * 0.45, e.pos.z);
+        head = world.clear(ex, ey, ez, e.pos.x, e.level(h - 0.14, PRONE.head), e.pos.z);
+        chest = world.clear(ex, ey, ez, e.pos.x, e.level(h * 0.74, PRONE.trunk + 0.05), e.pos.z);
+        if (!chest) hips = world.clear(ex, ey, ez, e.pos.x, e.level(h * 0.45, PRONE.trunk - 0.05), e.pos.z);
       }
       if (head || chest || hips) {
         const k = known || this.contact(e),
           exposed = (head ? 0.35 : 0) + (chest ? 0.65 : hips ? 0.4 : 0),
-          time = d.spot * this.temper * this.effort(dist, off, exposed, clamp01(e.speed2D / 4)),
+          low = lerp(1, PRONE.hide, e.proneT),
+          time = d.spot * this.temper * low * this.effort(dist, off, exposed, clamp01(e.speed2D / 4)),
           fresh = now - k.last < 3 ? 0.4 : alert ? 0.65 : 1;
         k.notice = Math.min(1.3, k.notice + dt / (time * fresh));
         k.head = head;
@@ -40268,7 +40492,8 @@ class BotBrain {
       const t = k.c,
         p = k.visible ? t.pos : k.pos,
         h = t.height,
-        low = (this.aimHead && k.head) || (!k.chest && k.head) ? h - 0.13 : h * 0.62,
+        atHead = (this.aimHead && k.head) || (!k.chest && k.head),
+        low = atHead ? lerp(h - 0.13, PRONE.head, t.proneT) : lerp(h * 0.62, PRONE.trunk, t.proneT),
         fx = p.x - ex,
         fz = p.z - ez,
         ty = p.y + low - ey,
@@ -42575,6 +42800,9 @@ const percent = k => `${Math.round(k * 100)}%`;
 const ICONS = {
   vest: 'M7 3l2.1 2.3h5.8L17 3l2.6 1.7v4c-1.3.8-1.6 1.7-1.6 3V20a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1v-8.3c0-1.3-.3-2.2-1.6-3v-4z',
   health: 'M9 3h6v6h6v6h-6v6H9v-6H3V9h6z',
+  crouch:
+    'M12.6 2.6a2.5 2.5 0 1 1 0 5 2.5 2.5 0 0 1 0-5zM8.2 9.6h5.2l2.6 4.6 3.4 1V21h-2.5v-4l-4.1-1-1.9 5H7.9l1.7-5.4-2.5-1.2z',
+  prone: 'M4.2 9.6a2.6 2.6 0 1 1 0 5.2 2.6 2.6 0 0 1 0-5.2zM8.2 12.1l5.6.7 9 2.6v2.3H1.6v-2h6z',
   skull:
     'M12 2C6.9 2 3.3 5.5 3.3 10.1c0 2.9 1.4 5 3.5 6.3V20h2.4v-2h1.6v2h2.4v-2h1.6v2h2.4v-3.6c2.1-1.3 3.5-3.4 3.5-6.3C20.7 5.5 17.1 2 12 2zM8.5 9a2.1 2.1 0 1 1 0 4.2 2.1 2.1 0 0 1 0-4.2zm7 0a2.1 2.1 0 1 1 0 4.2 2.1 2.1 0 0 1 0-4.2z',
   wall: 'M10 2h4v20h-4zM1 10.8h7v2.4H1zM16 10.8h2.5V7.5L23 12l-4.5 4.5v-3.3H16z',
@@ -43024,6 +43252,9 @@ class Hud {
     on('waveTimeout', e =>
       this.banner('Time is up', `${e.left} ${e.left === 1 ? 'hunter pulls' : 'hunters pull'} back.`, ROUND.end - 0.2),
     );
+    on('cramped', e => {
+      if (e.c === me) this.toast('No room to get up here');
+    });
     on('lifeLost', e => {
       if (e.lives > 0) this.banner(e.lives === 1 ? 'Last life' : `${e.lives} lives left`, '', 2.4);
     });
@@ -43055,7 +43286,7 @@ class Hud {
       el('div', {
         class: 'hp plate',
         id: 'hpBox',
-        html: `<div class="row">${icon('health')}<span id="hpNum" class="num">100</span><span id="hpExtra" class="num"></span></div><div class="bar"><i id="hpBar"></i><i id="hpOver"></i></div>`,
+        html: `<div class="row">${icon('health')}<span id="hpNum" class="num">100</span><span id="hpExtra" class="num"></span><span id="stance"></span></div><div class="bar"><i id="hpBar"></i><i id="hpOver"></i></div>`,
       }),
       el('div', {
         class: 'suit plate',
@@ -43063,7 +43294,7 @@ class Hud {
         html: `<div id="suitName"></div><div class="row">${icon('vest')}<span id="suitNum" class="num"></span><span id="suitCut"></span></div><div class="bar"><i id="suitBar"></i></div>`,
       }),
     );
-    this.lastHp = this.lastExtra = this.suitKey = null;
+    this.lastHp = this.lastExtra = this.suitKey = this.stance = null;
   }
 
   /** The belt: three stims on keys 4 to 6, three killstreaks on 7 to 9 with a pip for every kill they need. */
@@ -43447,6 +43678,13 @@ class Hud {
       $('hpBar').style.width = `${(hp / full) * 100}%`;
       $('hpOver').style.width = `${(extra / full) * 100}%`;
       $('hurt').style.opacity = c === this.me && c.alive ? smoothstep(40, 5, hp) * 0.75 : 0;
+    }
+    // Off one's feet: a small figure says how far down.
+    const stance = !c.alive ? '' : c.prone ? 'prone' : c.crouchT > 0.5 && !c.sliding ? 'crouch' : '';
+    if (stance !== this.stance) {
+      this.stance = stance;
+      $('stance').innerHTML = stance && icon(stance);
+      $('stance').title = { prone: 'Lying down', crouch: 'Crouching' }[stance] || '';
     }
     const a = c.armor,
       spec = ARMOR_SUITS[a.suit],
@@ -44041,6 +44279,9 @@ class Hud {
       } else if (m.live && m.canBuy(me)) {
         key = 'B';
         text = 'Armory';
+      } else if (me.prone && m.time - me.lieTime < 3.5) {
+        key = 'X';
+        text = input.touch ? 'Tap Lie to get up' : 'Get up';
       }
     }
     if (this.promptText === key + text + next) return;
@@ -44632,6 +44873,7 @@ const CONTROLS = [
   ['Right click', 'Aim, or step the 2x / 4x scope'],
   ['Shift', 'Sprint; hold breath when scoped'],
   ['Ctrl or C', 'Crouch; during a sprint: slide'],
+  ['X', 'Lie down flat on the floor, and get up again'],
   ['Space', 'Jump'],
   ['R', 'Reload'],
   ['1 2 3', 'Long gun (1 again: your second one), pistol, knife'],
@@ -44642,7 +44884,7 @@ const CONTROLS = [
   ['Wheel or Q', 'Next weapon, last weapon'],
   ['B', 'Armory: buy and repair during a match, before each round and at your buy zone'],
   ['T', 'Open the whole map on the radar, and close it'],
-  ['X', 'Take armor off or put it on'],
+  ['K', 'Take armor off or put it on'],
   ['Z', 'Swing the magnifier behind the sight, and back to the side'],
   ['L', 'Laser on and off'],
   ['V', 'Look your weapon over'],
@@ -44837,7 +45079,7 @@ class Input {
     if (streak) c.streak = streak.id;
     if (code === 'KeyF') c.streak = 'next';
     if (code === 'KeyQ') this.wantLast = true;
-    if (code === 'KeyX') this.on.armor();
+    if (code === 'KeyK') this.on.armor();
     if (code === 'KeyT') this.on.radar();
     if (code === 'KeyZ') this.on.magnifier();
     if (code === 'KeyL') this.on.laser();
@@ -44911,6 +45153,7 @@ class Input {
     c.sprint = this.held('ShiftLeft', 'ShiftRight');
     c.crouch = this.held('ControlLeft', 'ControlRight', 'KeyC');
     c.jump = !block && this.latched('Space', this.held('Space'));
+    c.lie = !block && this.latched('KeyX', this.held('KeyX'));
     c.fire = !block && this.latched('M0', this.buttons.has(0));
     c.reload = !block && this.latched('KeyR', this.held('KeyR'));
     const right = this.latched('M2', this.buttons.has(2)),
@@ -44958,6 +45201,7 @@ class TouchControls {
     ['ads', 'Aim'],
     ['jump', 'Jump'],
     ['crouch', 'Crouch'],
+    ['lie', 'Lie'],
     ['reload', 'Reload'],
     ['nade', 'Frag'], // says what the next tap brings out
     ['swap', 'Swap'],
@@ -44982,6 +45226,7 @@ class TouchControls {
     this.taps = new Set(); // buttons pressed since the last tick
     this.streak = this.item = null;
     this.adsOn = this.crouchOn = false;
+    this.lying = false; // the player is on the floor
     this.buttons = {};
     this.knob = el('i');
     root.append(el('div', { class: 'pad' }, this.knob));
@@ -45046,7 +45291,10 @@ class TouchControls {
       setClass(
         this.buttons[id],
         'held',
-        this.held.has(id) || (id === 'ads' && this.adsOn) || (id === 'crouch' && this.crouchOn),
+        this.held.has(id) ||
+          (id === 'ads' && this.adsOn) ||
+          (id === 'crouch' && this.crouchOn) ||
+          (id === 'lie' && this.lying),
       );
   }
 
@@ -45139,6 +45387,10 @@ class TouchControls {
     if (!player?.alive && (this.adsOn || this.crouchOn)) this.release();
     setShown(this.buttons.lens, player?.weapon.sight === 'magnified');
     if (player) this.nameGrenade(player.weapon);
+    if (this.lying !== !!player?.prone) {
+      this.lying = !!player?.prone;
+      this.paint();
+    }
     if (this.move) {
       c.forward = -this.stick.y;
       c.right = this.stick.x;
@@ -45148,6 +45400,7 @@ class TouchControls {
     c.jump ||= has('jump');
     c.reload ||= has('reload');
     c.crouch ||= this.crouchOn || this.taps.has('crouch');
+    c.lie ||= has('lie');
     c.ads = player?.weapon.def.scope ? this.taps.has('ads') : this.adsOn; // scopes step 2x, 4x, off
     if (this.taps.has('nade')) c.slot = 4;
     if (this.item) c.item = this.item;
@@ -45801,6 +46054,10 @@ class GameView {
           this.dip.kick(-clamp(e.speed * 0.1, 0, 0.9));
         }
       }),
+      bus.on('lie', e => {
+        // The body meets the floor at the end of the way down.
+        if (e.c === this.subject && e.down) this.later(PRONE.down * 0.75, () => this.dip.kick(-0.55));
+      }),
       bus.on('mechanism', e => {
         if (e.sound === 'boltBack' && e.c === this.subject && WEAPONS[e.c.weapon.id].kind === 'sniper') this.ejectOwn();
       }),
@@ -45988,8 +46245,12 @@ class GameView {
       if (!c.sliding) this.leanTo = c.cmd.right > 0 ? -1 : 1;
       this.tilt = damp(this.tilt, c.sliding ? this.leanTo * motion : 0, c.sliding ? 11 : 8, dt);
       if (c.sliding) this.effects.shake(dt * 1.9 * motion); // the ground rumbles past
-      const by = (Math.abs(Math.cos(this.bobT)) - 0.6) * -0.028 * this.bobA * (1 + 0.55 * this.rush),
-        bx = Math.sin(this.bobT) * 0.014 * this.bobA * (1 + 0.35 * this.rush);
+      // At a crawl it is dragged from elbow to elbow.
+      this.creep = damp(this.creep || 0, c.proneT * clamp01(c.pace / PRONE.speed) * motion, 6, dt);
+      const drag = Math.sin(this.bobT * 0.55) * this.creep;
+      const by =
+          (Math.abs(Math.cos(this.bobT)) - 0.6) * -0.028 * this.bobA * (1 + 0.55 * this.rush) - Math.abs(drag) * 0.018,
+        bx = Math.sin(this.bobT) * 0.014 * this.bobA * (1 + 0.35 * this.rush) + drag * 0.03;
       this.effects.shakeOffset(this.off);
       // Mouse input is used the moment it arrives, not one tick later.
       const yaw = look ? look.yaw : c.prevYaw + angleDelta(c.prevYaw, c.yaw) * alpha,
@@ -46006,13 +46267,14 @@ class GameView {
         this.off.z +
           Math.sin(this.bobT) * 0.0022 * this.bobA * (1 + this.rush) +
           this.tilt * 0.085 -
+          drag * 0.022 -
           (this.lean = damp(this.lean || 0, c.cmd.right || 0, 7, dt)) * 0.01,
         'YXZ',
       );
       this.scoped = w.scoped;
       this.zoom = w.zoom;
       this.yaw = yaw;
-      this.glances = cam.rotation.x < -0.3 || c.low > 0.02; // low enough to see the own legs
+      this.glances = !c.proneT && (cam.rotation.x < -0.3 || c.low > 0.02); // low enough to see the own legs
       const wide = 1 - 0.115 * this.rush * motion; // about eight degrees more at a sprint
       this.fovNow = this.scoped ? this.fovFor(this.zoom) : damp(this.fovNow, this.fovFor(this.zoom * wide), 16, dt);
     } else if (this.watching?.alive) this.follow(this.watching, alpha, dt);
@@ -46247,6 +46509,8 @@ class GameView {
       sprint: c.sprinting ? 1 : 0,
       slide: smooth01(c.low),
       crouch: c.crouchT,
+      prone: c.proneT,
+      creep: this.creep || 0,
       onGround: c.onGround,
       yawRate: clamp(yr, -12, 12),
       pitchRate: clamp(pr, -12, 12),
@@ -46595,8 +46859,25 @@ class SoundCues {
     });
 
     /* bodies */
+    // On the floor there are no steps to hear, only cloth and gear that drag over it.
+    const drag = (c, gain, rate = 1) =>
+      audio.play('cloth', mine(c) ? { gain, rate, reverb: 0 } : { at: feet(c), gain, rate, ref: 1.5 });
+    on('lie', e => {
+      drag(e.c, 0.6, e.down ? 0.8 : 1);
+      if (e.down)
+        audio.play(
+          'land',
+          mine(e.c) ? { gain: 0.3, reverb: 0.1, delay: PRONE.down * 0.7 } : { at: feet(e.c), gain: 0.4, ref: 2 },
+        );
+    });
     on('step', e => {
       const s = SURFACES[e.surface].step;
+      if (e.gait === 'crawl') {
+        drag(e.c, 0.3, 0.75);
+        if (Armor.clanks(e.c.armor))
+          audio.play('gear', mine(e.c) ? { gain: 0.05, reverb: 0 } : { at: feet(e.c), gain: 0.1, ref: 1.5 });
+        return;
+      }
       if (mine(e.c)) {
         // One's own steps stay in the background, or they would cover everybody else's.
         audio.play(e.gait === 'walk' ? s : `${s}.${e.gait}`, { gain: 0.2 * e.loud, reverb: 0.1 });
