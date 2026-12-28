@@ -259,11 +259,6 @@ kbd { display: inline-block; min-width: 26px; padding: 1px 7px; border: 1px soli
 #death h2 { font: 700 34px/1.05 var(--cond); }
 #death p { color: var(--mute); margin-top: 3px; }
 #respawn { display: block; margin-top: 8px; font-size: 21px; }
-#nade { position: absolute; left: 50%; top: 50%; width: 0; height: 0; }
-#nade .icon { position: absolute; width: 34px; height: 34px; margin: -17px; color: var(--danger); filter: drop-shadow(0 0 2px #000); }
-#nade b { position: absolute; left: 20px; top: -11px; font-size: 20px; line-height: 1; color: #ff9d7f; white-space: nowrap; text-shadow: 0 1px 2px #000, 0 0 3px #000; }
-#nade.flash .icon, #nade.flash b { color: #fff; }
-#nade.flash b { font-size: 23px; font-weight: 700; }
 
 /* Telescopic sight */
 #scope { position: absolute; inset: 0; z-index: 9; pointer-events: none; overflow: hidden; --r: 43vmin; background: radial-gradient(circle at 50% 50%, transparent calc(var(--r) - 7vmin), rgba(0, 0, 0, .30) calc(var(--r) - 2vmin), rgba(0, 0, 0, .92) var(--r), #000 calc(var(--r) + .5vmin)); }
@@ -808,7 +803,6 @@ body:not(.watching) #touch .t-next, body:not(.watching) #touch .t-skip { display
   <div id="arcs"></div>
   <div id="cross"></div>
   <svg id="hitmark" viewBox="0 0 44 44" aria-hidden="true"><path class="rim" d="M8.3 8.3l8.4 8.4M35.7 8.3l-8.4 8.4M8.3 35.7l8.4-8.4M35.7 35.7l-8.4-8.4"/><path d="M9 9l7 7M35 9l-7 7M9 35l7-7M35 35l-7-7"/><g class="crown"><path class="rim" d="M22 1v8M22 35v8M1 22h8M35 22h8"/><path d="M22 2v6M22 36v6M2 22h6M36 22h6"/></g></svg>
-  <div id="nade" hidden></div>
   <div id="tl"><canvas id="radar" width="380" height="380" aria-label="Radar"></canvas><div id="place"></div><div id="fps" class="num" hidden></div></div>
   <div id="bigmap" hidden><canvas id="mapCanvas" width="600" height="390" aria-label="Map of the whole place"></canvas><ul><li><i></i>Your side</li><li class="foe"><i></i>Enemy seen or firing</li><li class="close"><kbd>T</kbd>closes</li></ul></div>
   <div id="score" class="num"></div>
@@ -1106,56 +1100,58 @@ const MAX_HP = 100;
 /* --------------------------------------------------------------- armor suits --
  * One suit covers the whole body evenly. `resist` is the share of every hit it
  * stops while it holds, `durability` how much raw damage it takes before it
- * falls apart, `slow` the speed it costs. */
+ * falls apart. `awp` is what one AWP round of a bot takes off the player who
+ * wears it, wherever it lands; 0 stands for a deadly hit, as without armor. */
+const SUIT_SLOW = 0.1; // share of the speed that a suit costs, the light ones as well as the heavy ones
 const ARMOR_SUITS = [
   null,
   {
     name: 'Street Kevlar Rig',
     price: 400,
     resist: 0.15,
-    durability: 100,
-    slow: 0,
-    note: 'Soft vest and beanie liner. Light enough to forget.',
+    durability: 50,
+    awp: 0,
+    note: 'Soft vest and beanie liner. Better than a shirt, but an AWP round goes straight through.',
   },
   {
     name: 'Patrol Tactical Vest',
     price: 850,
     resist: 0.3,
-    durability: 200,
-    slow: 0.01,
-    note: 'Duty vest, bump helmet and pads. The third body shot kills, not the second.',
+    durability: 100,
+    awp: 90,
+    note: 'Duty vest, bump helmet and pads. The lightest suit that lets you live through an AWP hit.',
   },
   {
     name: 'SWAT Ballistic Suit',
     price: 1450,
     resist: 0.45,
-    durability: 300,
-    slow: 0.03,
+    durability: 150,
+    awp: 80,
     note: 'Ballistic helmet, plates front and back, shoulder and shin guards.',
   },
   {
     name: 'Vanguard Ceramic Plate',
     price: 2200,
     resist: 0.6,
-    durability: 400,
-    slow: 0.05,
+    durability: 200,
+    awp: 70,
     note: 'Ceramic plates on every limb. Survives a rifle round to the head.',
   },
   {
     name: 'Titan Alloy Exosuit',
     price: 3200,
     resist: 0.75,
-    durability: 500,
-    slow: 0.07,
+    durability: 250,
+    awp: 60,
     note: 'Alloy shell on a powered frame. Shrugs off most of a magazine.',
   },
   {
     name: 'Juggernaut EOD Fortress',
     price: 4500,
     resist: 0.9,
-    durability: 600,
-    slow: 0.1,
-    note: 'Bomb-disposal armor from collar to boots. Only a sniper round ignores it.',
+    durability: 300,
+    awp: 50,
+    note: 'Bomb-disposal armor from collar to boots. It takes two AWP rounds to bring you down.',
   },
 ];
 
@@ -1524,7 +1520,7 @@ const WEAPONS = {
     ],
     recover: 0.26,
     kick: 1.3,
-    note: 'Bolt action with a 2.5x / 6x scope. One hit anywhere kills, whatever they wear.',
+    note: 'Bolt action with a 2.5x / 6x scope. One of your hits kills, wherever it lands and whatever they wear.',
   },
   frag: {
     id: 'frag',
@@ -1533,9 +1529,12 @@ const WEAPONS = {
     kind: 'grenade',
     slot: 4,
     price: 300,
-    damage: 260,
+    deadly: [5, 4.7, 4.3, 3.9, 3.5, 3.1, 2.7], // m within which nobody survives: without armor, and in each suit
+    damage: 90, // HP just outside of that...
+    rim: 25, // ...and at the edge of the blast
     radius: 9.5,
-    curve: 1.5,
+    core: 260, // in the very middle; it only matters to somebody behind cover
+    pierce: 0.5, // share of a suit's protection that fragments get around
     wear: 1,
     fuse: 5.0,
     cooks: true, // the fuse burns from the moment the pin is out, in the hand as well
@@ -1547,7 +1546,7 @@ const WEAPONS = {
     move: 1.0,
     loud: 110,
     carry: 3,
-    note: 'Hold to build throwing power. The five-second fuse burns from the moment the pin is out.',
+    note: 'Kills everybody close by, whatever they wear. The five-second fuse burns from the moment the pin is out.',
   },
   flash: {
     id: 'flash',
@@ -1619,10 +1618,12 @@ const FLASHBANG = {
   stun: 0.4, // share of the fade during which a bot is still out of action
   ears: 13, // m within which the bang deafens, even around a corner
   coat: 0.32, // share from which on the view turns completely white
+  lob: [0.35, 0.75], // power with which bots throw one: up into the sky, so that it bursts over the enemy
 };
 
 /* Burning petrol. It creeps over the floor from where the bottle broke, around corners and down steps but not through
- * walls, and hurts whoever stands in it: the thrower and the other side, like every explosive in this game. */
+ * walls. It does not ask who steps into it, friend or foe or whoever threw it, nor what they wear: 10 HP at once and on
+ * every beat in there, and their clothes burn on for a while when they are out. */
 const FIRE = {
   time: 7, // s
   spread: 0.7, // s until the flames have reached the edge
@@ -1631,11 +1632,12 @@ const FIRE = {
   reach: 5.2, // m from the middle that they get in a corridor
   step: 0.45, // m that they climb from one to the next
   drop: 1.1, // m that they run down
-  damage: 40, // per second
-  beat: 0.25, // s between two burns
+  inside: 10, // HP taken with the first step into it, and again on every beat
+  beat: 0.5, // s between two burns
+  after: 5, // HP taken on every beat once somebody is out of it...
+  clings: 6, // ...for this many beats: 30 HP in three seconds
   touch: 0.72, // m from a flame to the middle of a body that burns
   height: 1.0, // m above the ground that still burns the feet
-  wear: 1,
 };
 
 /* ------------------------------------------------------------------ movement */
@@ -1774,7 +1776,7 @@ const targetText = (mode, n) => `${n} ${MODES[mode].unit[n === 1 ? 0 : 1]}`;
  *  cover      chance to fight from behind something, and to break contact when hit
  *  peek       seconds it stays out of cover to shoot [min, max]
  *  breath     seconds a sniper steadies the scope before the shot
- *  snipers    share of a side that may carry an AWP: it kills through every suit, so there are never many of them
+ *  snipers    share of a side that may carry an AWP: it kills bots through every suit, so there are never many of them
  *  hear       share of a shot's range within which the bot notices it
  *  wary       share of the grenades at its feet that a bot notices
  *  fov, sight field of view in degrees and how far it can recognize somebody, meters
@@ -1811,7 +1813,8 @@ const DIFFICULTY = {
     wary: 0.4,
     fov: 92,
     sight: 60,
-    grenade: 0.16,
+    grenade: 0.6,
+    flash: 0.35,
     streaks: false,
     heal: 0.35,
     suit: 2,
@@ -1844,7 +1847,8 @@ const DIFFICULTY = {
     wary: 0.5,
     fov: 100,
     sight: 72,
-    grenade: 0.3,
+    grenade: 0.7,
+    flash: 0.5,
     streaks: false,
     heal: 0.5,
     suit: 3,
@@ -1877,7 +1881,8 @@ const DIFFICULTY = {
     wary: 0.62,
     fov: 107,
     sight: 85,
-    grenade: 0.45,
+    grenade: 0.8,
+    flash: 0.62,
     streaks: true,
     heal: 0.7,
     suit: 4,
@@ -1910,7 +1915,8 @@ const DIFFICULTY = {
     wary: 0.75,
     fov: 114,
     sight: 100,
-    grenade: 0.6,
+    grenade: 0.9,
+    flash: 0.75,
     streaks: true,
     heal: 0.85,
     suit: 5,
@@ -1947,22 +1953,26 @@ const SEARCH = {
   ],
 };
 
-/* The player's teammates: healthier than the enemies and at least as clever, but their bullets stray a little farther.
- * Left alone, three of them trade kills evenly with four enemies, so it is the player who decides who wins. */
+/* The player's teammates: healthier than the enemies and at least as clever, but they shoot a moment later, their
+ * bullets stray a little farther, and with an AWP they are no masters. Left alone, three of them just about hold their
+ * own against four enemies, so it is the player who decides who wins. */
 const ALLY = {
   health: 150, // hit points
   aim: 1.07, // error, wander and cone relative to the enemies'
+  sniper: 1.75, // the same once more on top, with an AWP
+  late: 0.1, // seconds added to the reaction time
+  spot: 1.15, // time to recognize somebody, relative to the enemies'
   wits: 0.8, // how far their habits move towards those of the best bots
 };
 
 /** The skill sheet of one fighter: the match difficulty, or the teammates' version of it. */
 function skillFor(difficulty, ally) {
-  if (!ally) return difficulty;
+  if (!ally) return { ...difficulty, sniper: 1 };
   const best = DIFFICULTY.veteran,
-    sheet = { ...difficulty };
+    sheet = { ...difficulty, sniper: ALLY.sniper, spot: difficulty.spot * ALLY.spot };
+  sheet.react = difficulty.react.map(t => t + ALLY.late);
   for (const key of ['error', 'floor', 'cone']) sheet[key] *= ALLY.aim;
-  for (const key of ['strafe', 'cover', 'hear', 'wary', 'heal', 'grenade'])
-    sheet[key] = lerp(sheet[key], best[key], ALLY.wits);
+  for (const key of ['strafe', 'cover', 'hear', 'wary', 'heal']) sheet[key] = lerp(sheet[key], best[key], ALLY.wits);
   return sheet;
 }
 
@@ -4357,10 +4367,10 @@ class AudioEngine {
   }
 
   /**
-   * A sound that goes on at one place until it is stopped, like a fire. `set(level)` changes how loud it is; walls
-   * between it and the ears are looked at anew every time. Null where there is no sound.
+   * A sound that goes on until it is stopped, like a fire. `set(level)` changes how loud it is, `move(place)` where it
+   * comes from; walls between it and the ears are looked at anew every time. Null where there is no sound.
    */
-  loop(name, at, { ref = 3, reverb = 0.2 } = {}) {
+  loop(name, at, { ref = 3, reverb = 0.2, rate = 1 } = {}) {
     const list = this.bank[name];
     if (!this.ctx || !list || this.ctx.state !== 'running') return null;
     const ctx = this.ctx,
@@ -4371,6 +4381,7 @@ class AudioEngine {
       send = ctx.createGain();
     src.buffer = list[0];
     src.loop = true;
+    src.playbackRate.value = rate;
     wall.type = 'lowpass';
     wall.frequency.value = 20000;
     gain.gain.value = 0;
@@ -4389,6 +4400,14 @@ class AudioEngine {
     send.connect(this.tunnel.input);
     src.start(ctx.currentTime, Math.random() * src.buffer.duration);
     return {
+      move: p => {
+        at = p;
+        if (pan.positionX) {
+          pan.positionX.setTargetAtTime(p.x, ctx.currentTime, 0.04);
+          pan.positionY.setTargetAtTime(p.y, ctx.currentTime, 0.04);
+          pan.positionZ.setTargetAtTime(p.z, ctx.currentTime, 0.04);
+        } else pan.setPosition(p.x, p.y, p.z);
+      },
       set: level => {
         const hidden = this.occluded?.(at.x, at.y, at.z);
         gain.gain.setTargetAtTime(this.hush ? 0 : level * (hidden ? 0.6 : 1), ctx.currentTime, 0.07);
@@ -35044,6 +35063,7 @@ class FireView {
 /** One beam and one dot, stretched and placed by uniforms. */
 class LaserBeam {
   static COLORS = { red: [1, 0.05, 0.03], green: [0.1, 1, 0.22] };
+  static REACH = 160; // metres, farther than any map is long
 
   constructor(scene) {
     const quad = new THREE.PlaneGeometry(2, 2),
@@ -35052,6 +35072,7 @@ class LaserBeam {
         to: { value: new THREE.Vector3() },
         ink: { value: new THREE.Color() },
         beam: { value: 1 },
+        glow: { value: 1 },
         time: SHARED.uTime,
       }),
       make = (vertexShader, fragmentShader) => {
@@ -35076,36 +35097,42 @@ class LaserBeam {
       /* glsl */ `uniform vec3 from, to; varying vec2 vP; varying float vD;
         void main(){ vec4 a = viewMatrix * vec4(from, 1.), b = viewMatrix * vec4(to, 1.); vec3 d = normalize(b.xyz - a.xyz + 1e-5), c = mix(a.xyz, b.xyz, position.y * .5 + .5);
           vec3 side = normalize(cross(d, c)); c += side * position.x * max(.0016, -c.z * .0009); vP = position.xy; vD = distance(a.xyz, c); gl_Position = projectionMatrix * vec4(c, 1.); }`,
-      /* glsl */ `uniform vec3 ink; uniform float beam, time; varying vec2 vP; varying float vD;
+      /* glsl */ `uniform vec3 ink; uniform float beam, glow, time; varying vec2 vP; varying float vD;
         float h(float n){ return fract(sin(n * 91.7) * 4375.5); }
         float dust(float x){ float i = floor(x), f = fract(x); return mix(h(i), h(i + 1.), f * f * (3. - 2. * f)); }
         void main(){ float mote = .45 + .8 * dust(vD * 7. - time * .7) * dust(vD * 2.3 + time * .4) + .25 * dust(vD * 31. + time * 1.3);
-          float a = (1. - vP.x * vP.x) * mix(1., .22, smoothstep(0., 9., vD)) * smoothstep(0., .02, vD) * mote * beam; gl_FragColor = vec4(ink * .75, 1.);
+          float a = (1. - vP.x * vP.x) * mix(1., .22, smoothstep(0., 9., vD)) * smoothstep(0., .02, vD) * mote * beam * glow; gl_FragColor = vec4(ink * .75, 1.);
           #include <tonemapping_fragment>
           #include <colorspace_fragment>
           gl_FragColor.rgb *= a; gl_FragColor.a = 0.; }`,
     );
-    // Dot: a small core in a soft glow. It never fills more than the open ring of the crosshair.
+    // Dot: a small core in a soft glow, equally small on screen at every zoom. It fits into the open ring of the
+    // crosshair, and since it only adds light, the target stays visible under it.
     this.dot = make(
       /* glsl */ `uniform vec3 to; varying vec2 vP;
-        void main(){ vec4 c = viewMatrix * vec4(to, 1.); c.xyz *= .995; vP = position.xy; c.xy += position.xy * max(.013, -c.z * .0052); gl_Position = projectionMatrix * c; }`,
-      /* glsl */ `uniform vec3 ink; uniform float time; varying vec2 vP;
-        void main(){ float r = length(vP), speck = .9 + .1 * sin(time * 61.) * sin(time * 47.), core = smoothstep(.36, .2, r) * speck, glow = pow(max(0., 1. - r), 2.6) * .4;
-          gl_FragColor = vec4(mix(ink, vec3(1.), core * .35) * 5., 1.);
+        void main(){ vec4 c = viewMatrix * vec4(to, 1.); c.xyz *= .995; vP = position.xy; c.xy += position.xy * max(.011, -c.z * .0112 / projectionMatrix[1][1]); gl_Position = projectionMatrix * c; }`,
+      /* glsl */ `uniform vec3 ink; uniform float glow, time; varying vec2 vP;
+        void main(){ float r = length(vP), speck = .9 + .1 * sin(time * 61.) * sin(time * 47.), core = smoothstep(.36, .2, r) * speck, halo = pow(max(0., 1. - r), 2.6) * .4;
+          gl_FragColor = vec4(mix(ink, vec3(1.), core * .08) * 3.4, 1.);
           #include <tonemapping_fragment>
           #include <colorspace_fragment>
-          gl_FragColor.rgb *= core + glow; gl_FragColor.a = 0.; }`,
+          gl_FragColor.rgb *= (core + halo) * glow; gl_FragColor.a = 0.; }`,
     );
   }
 
-  /** Show it from one point to another; `beam` is the strength of the ray, 0 leaves only the dot. */
-  show(from, to, color, beam) {
-    this.own.from.value.copy(from);
-    this.own.to.value.copy(to);
-    this.own.ink.value.setRGB(...LaserBeam.COLORS[color]);
-    this.own.beam.value = beam;
+  /**
+   * Show it from one point to another. `glow` is the strength of everything, `beam` that of the ray alone, and `dot`
+   * tells whether there is anything at the far end that it could light up.
+   */
+  show(from, to, color, { glow, beam, dot }) {
+    const { own } = this;
+    own.from.value.copy(from);
+    own.to.value.copy(to);
+    own.ink.value.setRGB(...LaserBeam.COLORS[color]);
+    own.glow.value = glow;
+    own.beam.value = beam;
     this.beam.visible = beam > 0;
-    this.dot.visible = true;
+    this.dot.visible = dot;
   }
   /** Switch it off. */
   hide() {
@@ -35225,6 +35252,9 @@ class Combatant {
     this.stim = 0;
     this.suppress = 0;
     this.burning = 0; // seconds that flames still cling to the clothes
+    this.embers = 0; // burns still to come once out of the fire
+    this.burnAt = 0; // earliest time of the next one
+    this.burnBy = null; // who threw the bottle
     Blinding.clear(this);
     this.streak = 0;
     this.damageLog = new Map();
@@ -35384,8 +35414,7 @@ const Armor = {
   },
   /** Movement speed kept while wearing the suit. */
   speedFactor(armor) {
-    const suit = this.worn(armor);
-    return suit ? 1 - suit.slow : 1;
+    return this.worn(armor) ? 1 - SUIT_SLOW : 1;
   },
   /** Heavy enough for its plates to be heard? */
   clanks(armor) {
@@ -35439,19 +35468,26 @@ function rawDamage(def, zone, dist, energy = 1) {
 /**
  * Turn a hit into health and durability loss. Pure: nothing is modified, which
  * lets the shop and the tests ask "what would happen if...".
- *   shot { raw, wear, zone, kind: 'bullet'|'pellet'|'melee'|'blast'|'fire', lethal }
+ *   shot { raw, wear, zone, kind: 'bullet'|'pellet'|'melee'|'blast'|'fire', lethal, mercy, bare, pierce }
  * Returns { damage, raw, wear, suited, broke }; `damage` is what reaches the body.
+ *
+ * Fire is `bare`: it goes past the suit and leaves it alone. Fragments get around a share of the protection (`pierce`).
+
+ * Sniper rounds and a blade in the back are `lethal`: they do not care what somebody wears. `mercy` marks the one
+ * exception, the AWP of a bot against the player: there the suit alone decides what the hit costs. A deadly hit wears a
+ * suit no more than anything else that would have killed a bare body.
  */
 function computeHit(armor, vitality, shot) {
-  const suit = Armor.worn(armor),
+  const suit = shot.bare ? null : Armor.worn(armor),
+    spared = shot.lethal && shot.mercy ? suit?.awp || 0 : 0,
     result = { damage: shot.raw, raw: shot.raw, wear: 0, suited: !!suit, broke: false };
   if (suit) {
-    result.damage = shot.raw * (1 - Armor.resist(armor));
-    result.wear = shot.raw * shot.wear;
+    result.damage = shot.raw * (1 - Armor.resist(armor) * (1 - (shot.pierce || 0)));
+    result.wear = (shot.lethal ? Math.min(shot.raw, MAX_HP) : shot.raw) * shot.wear;
     result.broke = result.wear >= armor.dur;
   }
-  // Sniper rounds and a blade in the back do not care about any of that.
-  if (shot.lethal) result.damage = Math.max(result.damage, vitality);
+  if (spared) result.damage = spared;
+  else if (shot.lethal) result.damage = Math.max(result.damage, vitality);
   return result;
 }
 
@@ -35558,7 +35594,6 @@ class Ballistics {
     this.pool = [];
     this.grenades = [];
     this.fires = [];
-    this.nextBurn = 0; // seconds until the flames hurt again
     this.strikes = [];
     this.tr = new Trace();
     this.line = new THREE.Vector3(); // scratch: direction of the sight
@@ -35769,6 +35804,7 @@ class Ballistics {
             zone: hit.zone,
             kind: b.pellet ? 'pellet' : 'bullet',
             lethal: !!def.lethal,
+            mercy: b.owner.isBot && !victim.isBot,
           },
           {
             weapon: def.id,
@@ -36109,7 +36145,10 @@ class Ballistics {
     return false;
   }
 
-  /** The fires burn down, and a few times a second they hurt whoever stands in them. */
+  /**
+   * The fires burn down, and they burn everybody who steps in: at once, again on every beat, and for some beats more once
+   * they are out. Whoever hops in and out does not burn any faster than somebody who stays.
+   */
   stepFires() {
     for (let i = this.fires.length - 1; i >= 0; i--) {
       const f = this.fires[i];
@@ -36118,38 +36157,50 @@ class Ballistics {
       this.match.nav.douse(f.nodes);
       this.fires.splice(i, 1);
     }
-    this.nextBurn -= TICK;
-    if (!this.fires.length || this.nextBurn > 0) return;
-    this.nextBurn = FIRE.beat;
+    const now = this.match.time;
     for (const c of this.match.combatants) {
       if (!c.alive) continue;
-      const f = this.fires.find(o => (o.owner === c || o.owner.isEnemy(c)) && o.touches(c));
-      if (f) this.burn(c, f.owner);
+      const fire = this.fires.find(f => f.touches(c));
+      if (fire) {
+        c.embers = FIRE.clings;
+        c.burnBy = fire.owner;
+        c.burning = FIRE.clings * FIRE.beat;
+      }
+      if (!c.embers || now < c.burnAt) continue;
+      c.burnAt = now + FIRE.beat;
+      if (!fire) c.embers--;
+      this.burn(c, fire ? FIRE.inside : FIRE.after);
     }
   }
 
-  /** The flames get hold of somebody for a moment. */
-  burn(c, by) {
-    c.burning = FIRE.beat * 1.7;
+  /** One burn. No suit helps against it. */
+  burn(c, raw) {
     this.match.hurt(
       c,
-      by,
-      { raw: FIRE.damage * FIRE.beat, wear: FIRE.wear, zone: 'chest', kind: 'fire' },
+      c.burnBy,
+      { raw, wear: 0, zone: 'chest', kind: 'fire', bare: true },
       {
         weapon: 'molotov',
         fire: true,
         point: new THREE.Vector3(c.pos.x, c.pos.y + 1.1, c.pos.z),
         dir: new THREE.Vector3(0, 0.4, 0),
-        dist: dist2D(by.pos, c.pos),
+        dist: dist2D(c.burnBy.pos, c.pos),
       },
     );
   }
 
   /* ----------------------------------------------------------- explosions ---- */
 
-  /** Damage of a blast at a distance, before cover and armor: lethal close in, nothing at the edge. */
-  static falloff(spec, d) {
-    return d >= spec.radius ? 0 : spec.damage * Math.pow(1 - d / spec.radius, spec.curve);
+  /**
+   * Damage of a blast at a distance, before cover and armor. A frag has a deadly circle, `deadly` meters wide for this
+   * victim, and hits hard up to its edge; a shell of an airstrike fades out along a curve.
+   */
+  static falloff(spec, d, deadly = 0) {
+    if (d >= spec.radius) return 0;
+    if (!spec.deadly) return spec.damage * Math.pow(1 - d / spec.radius, spec.curve);
+    return d < deadly
+      ? lerp(spec.core, spec.damage, d / deadly)
+      : lerp(spec.damage, spec.rim, (d - deadly) / (spec.radius - deadly));
   }
 
   /**
@@ -36191,17 +36242,18 @@ class Ballistics {
       if (Math.hypot(c.pos.x - x, c.pos.y + 0.9 - y, c.pos.z - z) > R + 1.5) continue;
       const seen = this.exposure(c, x, y, z),
         cover = Ballistics.coverReduction(seen.hidden, seen.parts),
-        raw = Ballistics.falloff(spec, seen.near) * (1 - cover);
-      if (raw >= 1) hits.push({ c, raw, cover, dist: seen.near });
+        deadly = spec.deadly?.[Armor.worn(c.armor) ? c.armor.suit : 0] ?? 0,
+        raw = Ballistics.falloff(spec, seen.near, deadly) * (1 - cover);
+      if (raw >= 1) hits.push({ c, raw, cover, dist: seen.near, lethal: seen.near < deadly && !cover });
     }
     this.scar(x, y, z, R * FRAGMENTS.reach, owner);
-    for (const { c, raw, cover, dist } of hits) {
+    for (const { c, raw, cover, dist, lethal } of hits) {
       const dir = new THREE.Vector3(c.pos.x - x, c.pos.y + 1 - y, c.pos.z - z).normalize();
       c.vel.addScaledVector(dir, clamp(raw * 0.035, 0, 5));
       match.hurt(
         c,
         owner,
-        { raw, wear: spec.wear ?? 1, zone: 'chest', kind: 'blast' },
+        { raw, wear: spec.wear ?? 1, zone: 'chest', kind: 'blast', lethal, pierce: spec.pierce },
         { weapon: cause, point: new THREE.Vector3(c.pos.x, c.pos.y + 1.1, c.pos.z), dir, blast: true, cover, dist },
       );
     }
@@ -38748,6 +38800,7 @@ const BEHAVIOR = BT.selector(
       BT.leaf('investigate', b => b.investigate()),
     ),
   ),
+  BT.leaf('grenade', b => b.throwAhead()),
   BT.leaf('objective', b => b.followObjective()),
   BT.leaf('idle', b => {
     b.stop();
@@ -38767,11 +38820,13 @@ const COMBAT_RANGE = {
 };
 
 /* How far away an enemy has to be, in meters, for each grenade: far enough not to suffer from it, near enough to hit. */
-const NADE_RANGE = { frag: [11, 48], flash: [9, 34], molotov: [8, 38] };
-/* And how far from the enemy it may go off. */
-const NADE_MISS = { frag: 5.5, flash: 9, molotov: 4.2 };
+const NADE_RANGE = { frag: [11, 60], flash: [8, 50], molotov: [8, 50] };
+/* And how far from the enemy it may come down. */
+const NADE_MISS = { frag: 4.5, molotov: 4 };
 /* And how much a bot likes to use each. */
-const NADE_TASTE = { frag: 0.7, flash: 1.6, molotov: 1.1 };
+const NADE_TASTE = { frag: 1, flash: 1.2, molotov: 1 };
+/* A flashbang should burst in the air, this high above the enemy and this far in front of them; the first that works. */
+const LOB = { high: [7, 5, 9, 3.5, 2], ahead: [5, 3, 8, 11, 15] };
 
 /** What a bot remembers about one enemy. */
 class Contact {
@@ -38860,7 +38915,8 @@ class BotBrain {
     this.nextHop = now + randRange(0.5, 2);
     this.nextItem = now + 1;
     this.throwing = null;
-    this.nextThrow = now + randRange(5, 14);
+    this.nextThrow = now + randRange(2, 6);
+    this.scouted = rand() > this.d.grenade; // no grenade around the next corner any more
     this.storm = -99; // until then it follows up on a flashbang and does not wait for anything
     this.dazed = false; // blinded by a flashbang
     this.shun = null; // a flashbang in the air that it turns away from
@@ -39108,6 +39164,7 @@ class BotBrain {
       pos: new THREE.Vector3(x + randGauss() * blur, y, z + randGauss() * blur),
       at: now,
       dist,
+      foe: c.isEnemy(source), // everybody knows where their own people are
       turn: now + this.d.react[0] + randRange(...HEARING.turn),
       go: rand() < will * (1.15 - (0.5 * dist) / reach) * (c.weapon.def.kind === 'sniper' ? 0.35 : 1),
       node: -1,
@@ -39153,7 +39210,7 @@ class BotBrain {
       fresh = now - this.hurtAt > 3;
     this.hurtAt = now;
     this.error = Math.min(this.d.error * 1.2, this.error + damage * 0.022 * (1.25 - this.d.tracking));
-    if (!attacker || attacker === this.c || (fire && !fresh)) return;
+    if (!attacker || !this.c.isEnemy(attacker) || (fire && !fresh)) return;
     this.onAttack(attacker, blast ? 5 : fire ? 7 : 0);
     if (fire) return;
     const k = this.contact(attacker);
@@ -39195,7 +39252,7 @@ class BotBrain {
   onNewTarget(k) {
     this.engagedWith = k.since;
     const d = this.d;
-    this.error = d.error * clamp(1.25 - k.dist / 60, 0.6, 1.2) * this.temper; // a turn towards somebody close is a wide one
+    this.error = d.error * this.touch * clamp(1.25 - k.dist / 60, 0.6, 1.2) * this.temper; // a turn towards somebody close is a wide one
     this.aimHead = rand() < d.head && this.c.weapon.def.kind !== 'shotgun';
     this.pause = 0;
     this.burstEnd = 0;
@@ -39752,10 +39809,41 @@ class BotBrain {
     const k = this.target;
     return k && !k.visible && this.match.time - k.last < 6.5 ? this.startThrow(k.pos, NADE_IDS) : FAIL;
   }
-  /** Shots were fired over there, by whomever: go in behind a flashbang. Nothing deadly at somebody never seen. */
+  /** An enemy fired over there. With teammates close by, nothing more than a flashbang. */
   throwAtNoise() {
     const n = this.noise;
-    return n.go && !n.there && this.match.time - n.at < 5 ? this.startThrow(n.pos, ['flash']) : FAIL;
+    if (!n.foe || !n.go || n.there || this.match.time - n.at > 5) return FAIL;
+    return this.startThrow(n.pos, this.mateNear(n.pos, 12) ? ['flash'] : NADE_IDS);
+  }
+  /**
+   * Nobody in sight yet: once in a life something flies ahead, around the next corner on the way, before the bot
+   * follows. Not at home, and not before somebody can have got there from the other side.
+   */
+  throwAhead() {
+    const now = this.match.time,
+      { nav, path } = this,
+      { rules, map } = this.match,
+      { spawns, world } = map,
+      ran = (now - this.match.roundStart) * MOVE.run; // how far anybody can have come by now
+    if (this.scouted || now < this.nextThrow || !path || this.mode !== 'path' || !this.c.weapon.grenades) return FAIL;
+    this.nextThrow = now + 0.7; // no need to look for a corner ten times a second
+    const eye = this.c.eye(new THREE.Vector3()),
+      near = (list, n) => Math.min(...list.map(s => Math.hypot(s.x - nav.x[n], s.z - nav.z[n])));
+    for (let i = this.step; i < path.length; i++) {
+      const n = path[i],
+        d = Math.hypot(nav.x[n] - eye.x, nav.z[n] - eye.z);
+      if (d < 16) continue;
+      if (d > 32) break;
+      if (world.clear(eye.x, eye.y, eye.z, nav.x[n], nav.y[n] + 1.5, nav.z[n], B_SIGHT)) continue;
+      if (rules.teams) {
+        const theirs = near(spawns[1 - this.c.team], n);
+        if (theirs > near(spawns[this.c.team], n) + 12 || theirs > ran) break;
+      }
+      this.scouted = true;
+      this.nextThrow = now;
+      return this.startThrow(this.point.set(nav.x[n], nav.y[n], nav.z[n]), ['flash', 'frag']);
+    }
+    return FAIL;
   }
 
   /**
@@ -39774,20 +39862,28 @@ class BotBrain {
         id => w.nades[id] > 0 && dist > NADE_RANGE[id][0] && dist < NADE_RANGE[id][1] && !(flying && id === 'flash'),
       );
     if (!own.length) return FAIL;
-    this.nextThrow = now + randRange(6, 14);
-    if (rand() > this.d.grenade) return FAIL;
+    this.nextThrow = now + randRange(1.5, 3.5);
     let pick = rand() * own.reduce((sum, id) => sum + NADE_TASTE[id], 0);
     const id = own.find(k => (pick -= NADE_TASTE[k]) <= 0) || own[0],
-      arc = this.solveThrow(WEAPONS[id], at);
-    if (!arc || (id === 'flash' && this.wouldBlind(arc.end))) {
-      this.nextThrow = now + randRange(1.5, 3); // perhaps from a few steps further on
+      flash = id === 'flash';
+    if (rand() > (flash ? this.d.flash : this.d.grenade)) return FAIL;
+    const arc = flash ? this.lobFlash(at) : this.solveThrow(WEAPONS[id], at);
+    // Fire burns friends as well, and the player should not lose their sight to a teammate.
+    if (!arc || (flash ? this.wouldBlind(arc.end) : id === 'molotov' && this.mateNear(arc.end, FIRE.reach + 1.5))) {
+      this.nextThrow = now + randRange(1, 2.5); // perhaps from a few steps further on
       return FAIL;
     }
     this.throwing = { id, ...arc, at: now };
+    this.nextThrow = now + randRange(5, 10);
     this.stop();
     return RUNNING;
   }
 
+  /** Is a teammate this close to a place? */
+  mateNear(at, r) {
+    const c = this.c;
+    return this.match.combatants.some(o => o !== c && o.alive && !c.isEnemy(o) && dist2D(o.pos, at) < r);
+  }
   /** Would a flashbang that goes off here take the sight of a teammate who plays with their own eyes? Bots look away. */
   wouldBlind({ x, y, z }) {
     const { combatants, map } = this.match;
@@ -39796,34 +39892,64 @@ class BotBrain {
     );
   }
 
-  /**
-   * Find a pitch and a power that bring a grenade near a point. For a few arcs the speed is worked out, the flight is
-   * flown in advance, and the aim corrected by how far it ended up short or long. A frag has to stop close by; glass has
-   * to break there; a flashbang had better go off in front of the enemy, where it can be seen from. With a wall in
-   * between, a flashbang does nothing and a frag next to nothing.
-   */
-  solveThrow(def, at) {
-    const c = this.c,
-      B = this.match.ballistics,
-      eye = c.eye(new THREE.Vector3()),
-      from = new THREE.Vector3(),
-      v = new THREE.Vector3(),
+  /** Where this bot stands towards a place: its eyes, the way there and the direction. */
+  bearing(at) {
+    const eye = this.c.eye(new THREE.Vector3()),
       d = dist2D(at, eye),
       ux = (at.x - eye.x) / d,
-      uz = (at.z - eye.z) / d,
-      yaw = yawTowards(ux, uz),
-      drop = at.y + 0.1 - eye.y,
+      uz = (at.z - eye.z) / d;
+    return { eye, d, ux, uz, yaw: yawTowards(ux, uz) };
+  }
+
+  /**
+   * A flashbang goes up into the sky and bursts in the air, just in front of the enemy and above them: only a roof helps
+   * against that. The fuse is always the same, so every point it may burst at takes one throw and no other. The bot
+   * goes through a few of them until one suits its arm, 35% to 75% of the power depending on the distance, has nothing
+   * in the way and can be seen by whoever stands there.
+   */
+  lobFlash(at) {
+    const def = WEAPONS.flash,
+      { eye, d, ux, uz, yaw } = this.bearing(at),
+      { ballistics, map } = this.match,
       [soft, hard] = def.throwSpeed,
-      flash = def.id === 'flash',
-      goal = flash ? d - 3 : d, // in front of the face, not behind the back
-      gx = eye.x + ux * goal,
-      gz = eye.z + uz * goal;
+      [least, most] = FLASHBANG.lob,
+      T = def.fuse,
+      from = new THREE.Vector3(),
+      v = new THREE.Vector3();
+    for (const high of LOB.high)
+      for (const ahead of LOB.ahead) {
+        const along = (d - ahead) / T,
+          up = (at.y + high - eye.y) / T + (NADE_GRAVITY * T) / 2,
+          power = (Math.hypot(along, up) - soft) / (hard - soft);
+        if (along < 2 || power < least || power > most) continue;
+        const a = Math.atan2(up, along),
+          pitch = a - THROW_LIFT * Math.cos(a);
+        this.c.weapon.throwState(this.match, from, v, { def, power, yaw, pitch });
+        const end = ballistics.foresee(def, from, v, T),
+          off = Math.hypot(end.x - at.x + ux * ahead, end.y - at.y - high, end.z - at.z + uz * ahead);
+        if (off < 2 && map.world.clear(end.x, end.y, end.z, at.x, at.y + 1.5, at.z, B_SIGHT))
+          return { yaw, pitch, power, end };
+      }
+    return null;
+  }
+
+  /**
+   * Find a pitch and a power that bring a frag or a bottle near a point. For a few arcs the speed is worked out, the
+   * flight is flown in advance, and the aim corrected by how far it ended up short or long. A frag has to stop close by,
+   * glass has to break there, and with a wall in between a frag does next to nothing.
+   */
+  solveThrow(def, at) {
+    const { eye, d, ux, uz, yaw } = this.bearing(at),
+      from = new THREE.Vector3(),
+      v = new THREE.Vector3(),
+      drop = at.y + 0.1 - eye.y,
+      [soft, hard] = def.throwSpeed;
     let best = null,
       miss = NADE_MISS[def.id];
     for (const deg of [14, 26, 38, 50, 62]) {
       const a = deg * DEG,
         pitch = a - THROW_LIFT * Math.cos(a);
-      let reach = goal;
+      let reach = d;
       for (let i = 0; i < 3 && miss > 1; i++) {
         // Speed that comes down at this distance.
         const q = reach * Math.tan(a) - drop;
@@ -39831,20 +39957,17 @@ class BotBrain {
         const speed = Math.sqrt((NADE_GRAVITY * reach * reach) / (2 * Math.cos(a) ** 2 * q)),
           power = (speed - soft) / (hard - soft);
         if (power < 0 || power > 1) break;
-        c.weapon.throwState(this.match, from, v, { def, power, yaw, pitch });
+        this.c.weapon.throwState(this.match, from, v, { def, power, yaw, pitch });
         const held = def.cooks ? def.pin + power * def.charge + THROW.release : 0,
-          end = B.foresee(def, from, v, def.fuse - held),
+          end = this.match.ballistics.foresee(def, from, v, def.fuse - held),
           far = (end.x - eye.x) * ux + (end.z - eye.z) * uz,
           open = def.shatters || this.match.map.world.clear(end.x, end.y + 0.2, end.z, at.x, at.y + 1.4, at.z),
-          off =
-            Math.hypot(end.x - gx, (end.y - at.y) * (flash ? 0.4 : 1.4), end.z - gz) +
-            (flash ? 1.5 * Math.max(0, far - goal - 1.5) : 0) +
-            (open ? 0 : 3);
-        if (off < miss && (open || !flash)) {
+          off = Math.hypot(end.x - at.x, (end.y - at.y) * 1.4, end.z - at.z) + (open ? 0 : 3);
+        if (off < miss) {
           miss = off;
           best = { yaw, pitch, power, end };
         }
-        reach = clamp(reach + goal - far, 3, d + 5);
+        reach = clamp(reach + d - far, 3, d + 5);
       }
     }
     return best;
@@ -39909,6 +40032,11 @@ class BotBrain {
 
   /* --------------------------------------------------------------- hands ---- */
 
+  /** How much worse this bot handles the gun in its hands than others: teammates are no masters with an AWP. */
+  get touch() {
+    return this.c.weapon.def.kind === 'sniper' ? this.d.sniper : 1;
+  }
+
   /**
    * How far a single bullet strays because of the hands that hold the gun: the half-angle of a cone, in degrees. Running
    * and bullets flying past make it wider, a crouch and a scope tighter, and for a long shot everybody takes more care.
@@ -39918,6 +40046,7 @@ class BotBrain {
       w = c.weapon;
     return (
       this.d.cone *
+      this.touch *
       this.temper *
       (1 + c.suppress * 0.6 + clamp01(c.speed2D / MOVE.run) * 0.4) *
       lerp(1, 0.85, c.crouchT) *
@@ -39982,6 +40111,7 @@ class BotBrain {
         care = lerp(1, 0.7, clamp01((dist - 12) / 28)),
         rest =
           d.floor *
+            this.touch *
             care *
             this.temper *
             (1 + c.suppress * 0.8 + clamp01(c.speed2D / 5) * 0.35) *
@@ -40445,7 +40575,7 @@ class Match {
     const names = shuffle([...BOT_NAMES]),
       playerTeam = this.rules.id === 'survival' ? TEAM_CT : (o.team ?? TEAM_CT);
     this.player = this.add(o.name || 'You', playerTeam, !!o.autoplay);
-    if (o.autoplay) this.player.brain = new BotBrain(this.player, this, this.difficulty);
+    if (o.autoplay) this.player.brain = new BotBrain(this.player, this, skillFor(this.difficulty, false));
     const enemies = this.rules.id === 'survival' ? o.bots : this.rules.teams ? Math.ceil(o.bots / 2) : 0;
     for (let i = 0; i < o.bots; i++) {
       const team = this.rules.teams
@@ -40703,7 +40833,6 @@ class Match {
       zone: shot.zone,
       headshot: shot.zone === 'head' && shot.kind !== 'blast',
       suited: r.suited,
-      stopped: r.raw - r.damage,
       broke: r.broke,
       kind: shot.kind,
     });
@@ -40718,7 +40847,7 @@ class Match {
     if (victim.hp < 1e-6) victim.hp = 0;
     victim.lastHitBy = attacker;
     victim.lastHitTime = this.time;
-    if (attacker && attacker !== victim) {
+    if (attacker?.isEnemy(victim)) {
       attacker.score.damage += damage;
       const log = victim.damageLog.get(attacker.id) || { damage: 0, time: 0 };
       log.damage += damage;
@@ -40742,7 +40871,7 @@ class Match {
     const lost = victim.streak;
     victim.streak = 0;
     victim.ready.length = 0;
-    const self = !attacker || attacker === victim;
+    const self = !attacker?.isEnemy(victim); // one's own doing, or the fire of a teammate: nobody gets anything for it
     this.nav.addHeat(victim.pos.x, victim.pos.y, victim.pos.z, 1.6, 6);
     let assist = null;
     if (!self) {
@@ -41106,7 +41235,7 @@ const BotShopper = {
     if (c.armor.suit && c.armor.dur < Armor.full(c.armor) * 0.7 && Shop.repairPrice(c.armor) <= c.coins)
       Shop.buy(match, c, 'repair');
     const extras = [];
-    for (const id of shuffle([...NADE_IDS])) if (rand() < d.grenade * 0.8 + 0.14) extras.push(id);
+    for (const id of shuffle([...NADE_IDS])) if (rand() < d.grenade * 0.5 + 0.3) extras.push(id);
     if (rand() < d.heal) extras.push('medkit');
     if (rand() < d.heal * 0.35) extras.push(rand() < 0.5 ? 'adrenaline' : 'nano');
     for (const item of extras) if (Shop.quote(match, c, item).ok) Shop.buy(match, c, item);
@@ -42299,7 +42428,7 @@ class Hud {
     for (const id of ['feed', 'kills', 'gains', 'arcs', 'tags', 'banner', 'prompt', 'status']) $(id).replaceChildren();
     $('status').__text = this.promptText = null;
     this.tagPool = [];
-    for (const id of ['death', 'watch', 'fuse', 'throw', 'phase', 'nade']) $(id).hidden = true;
+    for (const id of ['death', 'watch', 'fuse', 'throw', 'phase']) $(id).hidden = true;
     this.toggleMap(false);
     document.documentElement.style.setProperty('--side', TEAMS[me.team].color);
     this.buildScore();
@@ -42664,9 +42793,9 @@ class Hud {
     $('tags').append(n);
     this.numbers.push(row);
   }
-  /** Burns come four times a second: one number per victim that counts up. */
+  /** Burns come twice a second: one number per victim that counts up. */
   burnNumber(e) {
-    const row = this.numbers.find(o => o.fire && o.of === e.victim && o.t < 0.6);
+    const row = this.numbers.find(o => o.fire && o.of === e.victim && o.t < 0.8);
     if (!row) return this.number(e);
     row.sum += e.damage;
     row.t = 0;
@@ -42847,7 +42976,7 @@ class Hud {
     // Markers come from a pool; what is not used this frame is hidden.
     this.tagUsed = 0;
     if (me.alive || watched) this.updateTags(m, me, who, view);
-    this.updateGrenades(m, me, heading);
+    this.updateGrenades(m, me);
     for (let i = this.tagUsed; i < this.tagPool.length; i++) setShown(this.tagPool[i], false);
     this.updateNumbers(dt, view);
     if (!$('bigmap').hidden) {
@@ -42936,7 +43065,7 @@ class Hud {
   updateStatus(m, me, who) {
     const lines = [],
       now = m.time;
-    if (who.burning > 0) lines.push(['hot', 'On fire: get out of the flames']);
+    if (who.burning > 0) lines.push(['hot', 'Burning']);
     if (who.blind > 0) lines.push(['', 'Blinded']);
     if (who.stim > 0) lines.push(['', `Adrenaline streak ${Math.ceil(who.stim)} s`]);
     if (who.legSlow > 0) lines.push(['', 'Leg hit: slowed']);
@@ -43281,11 +43410,11 @@ class Hud {
   }
 
   /**
-   * Grenades. The player's own: how hard the arm will throw, and for a frag the seconds left on the fuse from the moment
-   * the pin is out until the bang, in the hand as well as on the grenade itself. Then an arrow towards whatever is about
-   * to do harm.
+   * The player's own grenades: how hard the arm will throw, and for a frag the seconds left on the fuse from the moment
+   * the pin is out until the bang, in the hand as well as on the grenade itself. What others throw, and where it burns,
+   * nobody tells them: they have to hear it.
    */
-  updateGrenades(m, me, heading) {
+  updateGrenades(m, me) {
     const w = me.weapon,
       charging = me.alive && w.state === 'charge',
       gauge = $('throw');
@@ -43321,50 +43450,6 @@ class Hud {
       setStyle($('fuseBar'), 'width', `${((left / WEAPONS.frag.fuse) * 100).toFixed(1)}%`);
       setClass(fuse, 'soon', left < 1.6);
     }
-    this.warn(me.alive ? this.threat(m, me) : null, me, heading);
-  }
-
-  /**
-   * The nearest grenade that means trouble: a frag close enough to hurt, a flashbang that would take the player's sight
-   * if it went off now, or somebody's bottle on its way here.
-   */
-  threat(m, me) {
-    let worst = null,
-      near = Infinity;
-    for (const g of m.ballistics.grenades) {
-      const { x, y, z } = g.p,
-        d = dist2D(g.p, me.pos),
-        own = g.owner === me,
-        kind = g.def.id,
-        bad =
-          Math.abs(y - me.pos.y) < 4 &&
-          (kind === 'frag'
-            ? d < 10 && (!own || g.rest || g.fuse < 1.6)
-            : kind === 'molotov'
-              ? d < 9 && !own && me.isEnemy(g.owner)
-              : (!own || g.fuse < 1.2) && Blinding.share(me, x, y, z, m.map.world) > FLASHBANG.coat);
-      if (!bad || d > near) continue;
-      near = d;
-      worst = g;
-    }
-    return worst;
-  }
-  /** Arrow towards such a grenade, around the middle of the screen. */
-  warn(g, me, heading) {
-    const n = $('nade');
-    setShown(n, !!g);
-    if (!g) return;
-    const kind = g.def.id;
-    if (n.__kind !== kind) {
-      n.__kind = kind;
-      n.className = kind;
-      n.replaceChildren(el('span', { html: icon(NADE_ICONS[kind]) }), el('b', { class: 'num' }));
-    }
-    const a = -angleDelta(heading, yawTowards(g.p.x - me.pos.x, g.p.z - me.pos.z)),
-      r = Math.min(130, this.game.view.height * 0.21),
-      near = Math.min(10, dist2D(g.p, me.pos));
-    setText(n.lastChild, kind === 'frag' ? g.fuse.toFixed(1) : kind === 'flash' ? 'Look away' : '');
-    n.style.transform = `translate(${Math.sin(a) * r}px, ${-Math.cos(a) * r}px) scale(${1.2 - near * 0.04})`;
   }
 
   /** Where a throw at the present power would first touch something, as a distance along the ground. */
@@ -43923,22 +44008,6 @@ class Radar {
     }
   }
 
-  /** Ground on fire, as far as it reaches. */
-  static fires(g, match, place) {
-    for (const f of match.ballistics.fires) {
-      const p = place(f),
-        edge = place({ x: f.x + f.radius + 0.4, z: f.z });
-      if (!p || !edge) continue;
-      g.beginPath();
-      g.arc(p[0], p[1], Math.max(5, Math.hypot(edge[0] - p[0], edge[1] - p[1])), 0, TAU);
-      g.fillStyle = 'rgba(255,132,32,.5)';
-      g.fill();
-      g.lineWidth = 2;
-      g.strokeStyle = '#ffa63d';
-      g.stroke();
-    }
-  }
-
   /** Flags and incoming shells. */
   static objectives(g, match, me, k, place) {
     if (match.mode.flags)
@@ -44042,7 +44111,6 @@ class Radar {
         g.globalAlpha = 1;
       }
     this.names(g, k, W, place);
-    Radar.fires(g, match, place);
     Radar.objectives(g, match, me, dot * 0.2, place);
     const at = _v5.lerpVectors(eye.prev, eye.pos, alpha),
       [x, y] = place(at);
@@ -44127,7 +44195,6 @@ class Radar {
       }
       return [R + x, R + y];
     };
-    Radar.fires(g, match, place);
     Radar.people(g, match, me, eye, heading, 9, place);
     Radar.objectives(g, match, me, 1, place);
     Radar.self(g, R, R, 0, 1, R);
@@ -45105,9 +45172,9 @@ class GameView {
     this.watching = null; // teammate a fallen player looks over the shoulder of
     this.nades = {}; // by kind
     this.reticle = '#7dff9b'; // color of the holographic sight; the HUD keeps it the same as the crosshair
-    this.loose = 0; // 1 while the laser follows a gun that points somewhere else, as in a reload
+    this.glow = 0; // strength of the player's laser, 0 while its switch is not pressed
     /* The laser: where the beam leaves the module, where its line starts, where it ends, and its direction. */
-    this.ray = Object.fromEntries(['from', 'start', 'to', 'dir'].map(k => [k, new THREE.Vector3()]));
+    this.ray = Object.fromEntries(['from', 'to', 'dir'].map(k => [k, new THREE.Vector3()]));
     this.off = new THREE.Vector3();
     this.sunFloor = 0; // height of the ground the shadow map is centered on
     this.fovNow = 60;
@@ -45795,33 +45862,39 @@ class GameView {
     });
   }
 
-  /** The laser of the player's gun: from its module to the first thing in the way. */
+  /**
+   * The laser of the player's gun: from its module to the very point the crosshair is on, which is where the next shot
+   * goes. Its switch lies under the supporting hand, so the laser is dark while that hand is busy or the barrel points
+   * elsewhere: in a reload, a sprint, while drawing the gun or looking it over.
+   */
   placeLaser(dt, c, first) {
     const w = c?.weapon,
       eye = this.camera.position,
-      { from, start, to, dir } = this.ray;
-    if (!first || w.laser === 'off' || !w.def.isGun || !this.vm.sights.source(from)) {
+      { from, to, dir } = this.ray;
+    if (!first || w.laser === 'off' || !w.def.isGun || !this.vm.sights.source(from)) this.glow = 0;
+    else {
+      const pressed = !w.busy && !c.sprinting && this.vm.looking < 0;
+      this.glow = damp(this.glow, pressed ? 1 : 0, pressed ? 13 : 45, dt);
+    }
+    if (this.glow < 0.03) {
       this.laser.hide();
       return;
     }
-    // Ready to fire, the gun only trembles about the line of sight. In a reload or a sprint the beam goes along.
-    this.loose = damp(this.loose, w.busy || c.sprinting || this.vm.looking >= 0 ? 1 : 0.16, 11, dt);
-    dir
-      .set(0, 0, -1)
-      .applyQuaternion(_q1.identity().slerp(this.vm.stray, this.loose))
-      .applyQuaternion(this.camera.quaternion);
-    // The module sits beside the barrel, so its beam runs a hand's breadth to the lower left of the line of sight. Up
-    // close, where the dot is large, it therefore stays out of the ring in the middle.
-    start.set(-0.034, -0.036, 0).applyQuaternion(this.camera.quaternion).add(eye);
-    to.copy(start).addScaledVector(dir, 160);
+    // Seen from the eye and not from the module: whatever is in the middle of the picture is lit, near or far.
+    dir.set(0, 0, -1).applyQuaternion(this.camera.quaternion);
+    to.copy(eye).addScaledVector(dir, LaserBeam.REACH);
     this.camTrace ||= new Trace();
-    let far = this.world.trace(start.x, start.y, start.z, to.x, to.y, to.z, 0, 0, B_SHOT, this.camTrace).f * 160;
+    let far = this.world.trace(eye.x, eye.y, eye.z, to.x, to.y, to.z, 0, 0, B_SHOT, this.camTrace).f * LaserBeam.REACH;
     for (const o of this.match.combatants)
       if (o !== c && o.alive)
-        far = rayCombatant(o, this.match.tick, start.x, start.y, start.z, dir.x, dir.y, dir.z, far)?.t ?? far;
+        far = rayCombatant(o, this.match.tick, eye.x, eye.y, eye.z, dir.x, dir.y, dir.z, far)?.t ?? far;
     this.vm.toWorld(from.toArray(), this.camera, from);
-    // Through a magnifier the beam would begin in mid-air, so that only its dot is drawn there.
-    this.laser.show(from, to.copy(start).addScaledVector(dir, far), w.laser, smoothstep(20, 34, this.camera.fov));
+    // Through a magnifier the beam would begin in mid-air, so that only its dot is drawn there. The sky shows no dot.
+    this.laser.show(from, to.copy(eye).addScaledVector(dir, far), w.laser, {
+      glow: this.glow,
+      beam: smoothstep(20, 34, this.camera.fov),
+      dot: far < LaserBeam.REACH,
+    });
   }
 
   /** Tell the rules what this picture shows: the line through its middle, and where everybody stands in it. */
@@ -46008,7 +46081,7 @@ class SoundCues {
     this.wasAds = false;
     this.second = 0; // last second of the buy phase or of the round that was ticked off
     this.heldLit = false; // lamp of the grenade in the player's hand
-    this.crackle = new Map(); // fire on the ground -> its sound
+    this.crackle = new Map(); // fire on the ground or bottle in the air -> its sound
   }
 
   /** Rate limiter: true at most once per `gap` seconds for each key. */
@@ -46038,6 +46111,9 @@ class SoundCues {
     on('shot', e => audio.shot(e.id, chest(e.c), mine(e.c)));
     on('mechanism', e => {
       if (mine(e.c)) audio.play(e.sound, { gain: 0.62, reverb: 0.05, priority: 1 });
+      // Nothing on the screen warns of a grenade, so a pin or a lighter carries farther than a magazine.
+      else if (e.c.weapon.def.kind === 'grenade')
+        audio.play(e.sound, { at: chest(e.c), gain: 0.85, ref: 3, rolloff: 1.2, priority: 1 });
       else audio.play(e.sound, { at: chest(e.c), gain: 0.5, ref: 1.6, rolloff: 1.5 });
     });
     on('dryfire', e => {
@@ -46151,7 +46227,7 @@ class SoundCues {
       if (pellet && !this.every('pelletHit', 0.05)) return;
       const hurt = mine(e.victim);
       if (e.fire) {
-        if (this.every(`singe${e.victim.id}`, hurt ? 0.42 : 0.6))
+        if (this.every(`singe${e.victim.id}`, 0.42))
           audio.play('singe', { ...(hurt ? {} : { at }), gain: hurt ? 0.7 : 0.55, ref: 2.5, priority: hurt ? 1 : 0 });
         return;
       }
@@ -46189,9 +46265,10 @@ class SoundCues {
       if (e.speed > 0.8)
         audio.play('nadeBounce', {
           at: e,
-          gain: clamp(e.speed / 9, 0.15, 0.9),
-          ref: 3,
+          gain: clamp(e.speed / 7, 0.25, 1),
+          ref: 4.5,
           rate: e.id === 'flash' ? 1.35 : 1, // a hollow can sounds higher
+          priority: 1,
         });
     });
     on('flashbang', e => {
@@ -46360,20 +46437,35 @@ class SoundCues {
     return SURFACE_IDS[this.match.map.world.surface[c.floorBrush]];
   }
 
-  /** Every fire on the ground crackles for as long as it burns, and as loud as it still is. */
+  /**
+   * A fire on the ground crackles for as long as it burns and as loud as it still is. The sound comes from the flame that
+   * is nearest to the ears, so it tells how far away the edge is. The rag of a bottle in the air flutters on its way.
+   */
   fires() {
-    const { fires } = this.match.ballistics;
-    for (const f of fires) {
-      if (!this.crackle.has(f)) {
-        const voice = audio.loop('flames', { x: f.x, y: f.y + 0.5, z: f.z }, { ref: 3.4 });
-        if (voice) this.crackle.set(f, voice);
+    const { fires, grenades } = this.match.ballistics,
+      ears = audio.listener,
+      loud = new Set();
+    const burn = (what, x, y, z, level, sound) => {
+      loud.add(what);
+      if (!this.crackle.has(what)) {
+        const voice = audio.loop('flames', { x, y, z }, sound);
+        if (!voice) return;
+        this.crackle.set(what, voice);
       }
-      this.crackle.get(f)?.set(1.5 * Math.sqrt(f.flames.filter(o => f.burns(o)).length / FIRE.flames));
+      this.crackle.get(what).move({ x, y, z });
+      this.crackle.get(what).set(level);
+    };
+    for (const f of fires) {
+      const on = f.flames.filter(o => f.burns(o)),
+        far = o => (o.x - ears.x) ** 2 + (o.z - ears.z) ** 2,
+        near = on.reduce((a, b) => (far(b) < far(a) ? b : a), on[0] || f);
+      burn(f, near.x, near.y + 0.5, near.z, 1.6 * Math.sqrt(on.length / FIRE.flames), { ref: 4 });
     }
-    for (const [f, voice] of this.crackle)
-      if (!fires.includes(f)) {
+    for (const g of grenades) if (g.def.shatters) burn(g, g.p.x, g.p.y, g.p.z, 0.9, { ref: 3, rate: 1.4 });
+    for (const [what, voice] of this.crackle)
+      if (!loud.has(what)) {
         voice.stop();
-        this.crackle.delete(f);
+        this.crackle.delete(what);
       }
   }
   /** Nothing goes on sounding while the game is paused or once the match is over. */
@@ -46388,7 +46480,7 @@ class SoundCues {
     for (const g of this.match.ballistics.grenades) {
       const lit = g.def.cooks && fuseBlink(g.fuse) > 0.5;
       if (lit && !g.beeped)
-        audio.play('beep', { at: g.p, gain: 0.6, ref: 2.6, rate: pitch(g.fuse), vary: 0, reverb: 0.1, priority: 1 });
+        audio.play('beep', { at: g.p, gain: 0.8, ref: 4, rate: pitch(g.fuse), vary: 0, reverb: 0.1, priority: 1 });
       g.beeped = lit;
     }
     const left = me.alive && me.weapon.def.cooks ? me.weapon.fuse : 0,
@@ -46503,7 +46595,7 @@ class InventorySheet {
         'span',
         { class: 'fact' },
         left > 0
-          ? `${percent(Armor.resist(a, n))} less damage, ${ARMOR_SUITS[n].slow ? `−${percent(ARMOR_SUITS[n].slow)}` : 'full'} speed`
+          ? `${percent(Armor.resist(a, n))} less damage, −${percent(SUIT_SLOW)} speed`
           : 'Mended when you return, or repaired in the armory',
       ),
       el('span', { class: 'bar' }, el('i', { style: `width:${(left / full) * 100}%` })),
@@ -47241,8 +47333,8 @@ class Menus {
   static nadeFact(id) {
     const w = WEAPONS[id];
     if (id === 'flash') return `Blinds all who see it, you too. ${w.fuse} s fuse`;
-    if (w.shatters) return `Sets the ground on fire for ${FIRE.time} s`;
-    return `Deadly up close, ${w.radius} m radius, ${w.fuse} s fuse`;
+    if (w.shatters) return `Fire for ${FIRE.time} s: ${FIRE.inside} HP every half second, through any suit`;
+    return `Kills within ${w.deadly[0]} m, ${w.deadly.at(-1)} m in the best suit. ${w.fuse} s fuse`;
   }
 
   /**
@@ -47307,7 +47399,7 @@ class Menus {
         el(
           'span',
           { class: 'fact' },
-          `${Math.round(Armor.full(me.armor, suit))} durability, ${a.slow ? `−${percent(a.slow)}` : 'full'} speed`,
+          `${Math.round(Armor.full(me.armor, suit))} durability, AWP hit ${a.awp ? `−${a.awp} HP` : 'deadly'}`,
         ),
         el('span', { class: 'cost num' }),
         el('span', { class: 'have' }),
@@ -47711,7 +47803,7 @@ class SightsSheet {
         el(
           'p',
           { class: 'note' },
-          'Attachments cost nothing and change no damage. The laser shows where the gun points.',
+          'Attachments cost nothing and change no damage. The laser always marks the point your next shot goes to.',
         ),
       );
     this.showGun();
