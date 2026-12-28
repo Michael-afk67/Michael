@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Breachline tactical shooter</title>
-<meta name="claude:search" content="Breachline is a tactical first-person shooter that runs in the browser with Three.js. It has four large maps (desert town, arctic port, forest bunker, neon arena) and four modes against AI bots (Team Deathmatch, Gun Game, Capture the Flag, 1 vs All). Every kill earns coins and a victory adds a bonus; an inventory opens before each match to buy, sell and repair guns, six armor suits, stims, frags, flashbangs and Molotovs. Killstreaks, spatial sound, crosshair and graphics settings.">
+<meta name="claude:search" content="Breachline is a tactical first-person shooter that runs in the browser with Three.js. It has four large maps (desert town, arctic port, forest bunker, neon arena) and four modes against AI bots (Team Deathmatch, Gun Game, Capture the Flag, 1 vs All). Every kill earns coins for 26 guns (pistols, submachine guns, shotguns, rifles, sniper rifles, a machine gun), upgrades of their damage, capacity, accuracy, speed and recoil, six armor suits, stims, frags, flashbangs and Molotovs. Prone, killstreaks, spatial sound, sights, lasers and crosshair settings.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="description" content="Breachline, a tactical first-person shooter in one HTML file.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -480,9 +480,6 @@ input[type=range]::-moz-range-thumb { width: 14px; height: 26px; background: var
 #bag .head p { flex: 1; }
 #bag .cols { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 26px; }
 .owned-guns { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-.owned-guns.many { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
-.owned-guns.many .own { padding: 8px 10px 9px; }
-.owned-guns.many .own > img { height: 48px; }
 .owned-suits { display: grid; gap: 8px; margin-bottom: 18px; }
 .own { display: grid; grid-template-columns: 1fr auto; gap: 4px 10px; align-content: start; padding: 11px 13px 12px; }
 .own .state { align-self: start; padding: 2px 8px 3px; border: 1px solid var(--line); border-radius: 3px; font: 600 15px/1.15 var(--cond); color: var(--mute); white-space: nowrap; }
@@ -510,6 +507,15 @@ input[type=range]::-moz-range-thumb { width: 14px; height: 26px; background: var
 .own.gear.none > img { opacity: .5; }
 #bag h3 + .owned-gear { margin-bottom: 0; }
 #bag .cols { margin-bottom: 16px; }
+/* More than six guns: small cards over the whole width, the armor below them */
+#bag .cols.many { grid-template-columns: minmax(0, 1fr); gap: 14px; }
+.many .owned-guns { grid-template-columns: repeat(auto-fill, minmax(148px, 1fr)); gap: 8px; }
+.many .owned-guns .own { gap: 3px 6px; padding: 6px 10px 8px; }
+.many .owned-guns .own > img { grid-row: 2; height: 46px; }
+.many .owned-guns b { grid-column: 1 / -1; white-space: nowrap; }
+.many .owned-guns .state { grid-row: 3; justify-self: start; padding: 1px 6px 2px; font-size: 14px; }
+.many .owned-guns .fact { grid-area: 3 / 2; align-self: center; white-space: nowrap; }
+.many .owned-suits { grid-template-columns: repeat(auto-fit, minmax(286px, 1fr)); margin: 0; }
 #bag .extras { display: flex; flex-wrap: wrap; gap: 8px 16px; margin-top: 18px; align-items: center; color: var(--mute); }
 #slots li.more { color: var(--mute); }
 
@@ -958,6 +964,7 @@ body:not(.watching) #touch .t-next, body:not(.watching) #touch .t-skip { display
   #shopClock span { display: none; }
   #shopClock i { display: inline; }
   #bag .cols { grid-template-columns: 1fr; }
+  .owned-gear { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   #touch .t-bag { --x: 86px; --y: 304px; }
 }
 @media (max-width: 760px) {
@@ -1313,8 +1320,9 @@ const MAX_HP = 100;
 /* --------------------------------------------------------------- armor suits --
  * One suit covers the whole body evenly. `resist` is the share of every hit it
  * stops while it holds, `durability` how much raw damage it takes before it
- * falls apart. `awp` is what one AWP round of a bot takes off the player who
- * wears it, wherever it lands; 0 stands for a deadly hit, as without armor. */
+ * falls apart. `awp` is what one round of a bot's AWP or M82A1 takes off the
+ * player who wears it, wherever it lands; 0 stands for a deadly hit, as without
+ * armor. */
 const SUIT_SLOW = 0.1; // share of the speed that a suit costs, the light ones as well as the heavy ones
 const ARMOR_SUITS = [
   null,
@@ -3311,7 +3319,10 @@ const UPGRADES = {
       const { crouch, recover, ...cone } = b.spread;
       w.spread = { ...scaled(cone, 1 - 0.09 * n), crouch, recover };
     },
-    show: w => `${(Math.tan(w.spread.ads * DEG) * 5000).toFixed(w.spread.ads < 0.1 ? 1 : 0)} cm off at 50 m`,
+    show(w) {
+      const cm = Math.tan(w.spread.ads * DEG) * 5000;
+      return `${cm.toFixed(cm < 20 ? 1 : 0)} cm off at 50 m`;
+    },
   },
   speed: {
     name: 'Speed',
@@ -24519,7 +24530,7 @@ function buildAUG() {
 
   /* -------------------------------------------------------------- magazine --- */
   const at = G.course({ top: [-0.1035, 0.0325], length: 0.182, tilt: 0.05, bend: 0.3 }),
-    clear = { color: [0.125, 0.112, 0.085], rough: 0.2, metal: 0, kind: DETAIL.smooth, amount: 0.15, wear: 0.02 };
+    clear = { color: [0.125, 0.112, 0.085], rough: 0.36, metal: 0, kind: DETAIL.smooth, amount: 0.15, wear: 0.02 };
   G.magazine(mag, at, 0.0625, 0.0118, clear, { foot: [0.03, 0.0018], round: G.CARTRIDGE.nato556 });
   K.fine(() => {
     // Waffle pattern: raised ribs across and along, with the cartridges shining through the fields.
@@ -25142,7 +25153,20 @@ function buildM4A1() {
   G.cage(body, BORE, 0.5015, 0.5435, 0.0111, { n: 6, turn: 0.5 });
   body.use(steel);
   body.push(0, 0.0705, 0).cyl(0.0024, 0.35, 0.368, 10, '-z').pop();
+  // The block that taps the barrel, and on it the tower with the front sight, which comes off for a holographic one.
   body.extrude(
+    K.soft([
+      [0.3612, 0.0445, 0.002],
+      [0.4008, 0.0445, 0.002],
+      [0.4008, 0.0695, 0.004],
+      [0.3612, 0.0735, 0.004],
+    ]),
+    -0.0046,
+    0.0046,
+    { bevel: 0.0012, roll: 2 },
+  );
+  irons.use(steel);
+  irons.extrude(
     K.soft([
       [0.3595, 0.0425, 0.002],
       [0.4025, 0.0425, 0.002],
@@ -25182,7 +25206,7 @@ function buildM4A1() {
     K.pin(body, u, 0.0405, 0.0064, 0.002);
   }
   for (const k of [-1, 1])
-    body.extrude(
+    irons.extrude(
       K.soft([
         [0.3702, 0.1095],
         [0.3872, 0.1095],
@@ -25193,8 +25217,8 @@ function buildM4A1() {
       k * 0.0074 + 0.0011,
       { bevel: 0.0006, roll: 2 },
     );
-  body.box(-0.0085, 0.1085, -0.3868, 0.0085, 0.1115, -0.3708, 0.0008);
-  body
+  irons.box(-0.0085, 0.1085, -0.3868, 0.0085, 0.1115, -0.3708, 0.0008);
+  irons
     .push(0, 0, -0.3788)
     .lathe(
       [
@@ -25208,8 +25232,7 @@ function buildM4A1() {
     )
     .pop();
   G.loop(body, 0, 0.3955, 0.0318, { w: 0.0105, h: 0.0078 });
-  // Folding rear sight; it lies down when a holographic one is fitted.
-  irons.use(steel);
+  // Folding rear sight; it makes room as well.
   G.aperture(irons, -0.0165, 0.0826, 0.118, { r: 0.0078, hole: 0.0034, w: 0.0085, base: 0.0135, wings: true });
 
   /* ---------------------------------------------------------------- stock --- */
@@ -26024,6 +26047,7 @@ function buildM249() {
     open = new Shape(),
     bolt = new Shape(),
     mag = new Shape(),
+    irons = new Shape(),
     marks = new Shape(),
     K = GunKit,
     G = GunParts,
@@ -26248,7 +26272,8 @@ function buildM249() {
     { bevel: 0.0032, roll: 2 },
   );
   body.push(0, 0.0285, 0).cyl(0.0112, 0.4985, 0.5155, 18, '-z', 0.0014).pop();
-  G.post(body, 0.4805, 0.0775, 0.1115, { ears: 0.0088, base: 0.0115, r: 0.0013 });
+  irons.use(steel);
+  G.post(irons, 0.4805, 0.0775, 0.1115, { ears: 0.0088, base: 0.0115, r: 0.0013 });
   // Handle for carrying and changing the barrel, turned out to the right.
   body.push(0.0105, BORE + 0.0165, -0.2985, 0, 0, -0.95);
   body.box(-0.0055, -0.0045, -0.0105, 0.0055, 0.0125, 0.0105, 0.0016);
@@ -26307,8 +26332,8 @@ function buildM249() {
   );
 
   /* ---------------------------------------------------------- rear sight ----- */
-  body.use(dark);
-  G.aperture(body, 0.0205, 0.0765, 0.1115, { r: 0.0078, hole: 0.0042, w: 0.0082, base: 0.0135, wings: true });
+  irons.use(dark);
+  G.aperture(irons, 0.0205, 0.0765, 0.1115, { r: 0.0078, hole: 0.0042, w: 0.0082, base: 0.0135, wings: true });
 
   /* --------------------------------------------------------- box and belt --- */
   mag.use(olive);
@@ -26371,7 +26396,7 @@ function buildM249() {
   GunMarks.put(marks, 'sawSerial', -0.0219, -0.0125, 0.0445, 0.0056);
   GunMarks.put(marks, 'maker', 0.0219, -0.0125, 0.0445, 0.0056);
   return {
-    parts: { body, open, bolt, mag, trigger: K.trigger(0.0405, 0.0068, 0.0228, 0.0036) },
+    parts: { body, open, bolt, mag, irons, trigger: K.trigger(0.0405, 0.0068, 0.0228, 0.0036) },
     marks: { body: marks },
     mount: { rail: { y: 0.1001, sight: -0.108, magnifier: -0.03, on: 'open' }, laser: [-0.0288, 0.0285, -0.405, 0] },
     travel: { bolt: [0, 0, 0.142], open: { axis: 'x', at: [0, 0.0715, -0.2185], angle: -1.12 } },
@@ -28557,10 +28582,9 @@ function buildXM1014() {
   /* ---------------------------------------------------------------- sights --- */
   irons.use(steel);
   G.aperture(irons, -0.0025, 0.0828, 0.1005, { r: 0.0088, hole: 0.0052, w: 0.0088, base: 0.0135, wings: true });
-  body.use(steel);
-  G.post(body, 0.6605, 0.0655, 0.1005, { ears: 0.0082, base: 0.0125, r: 0.0014 });
-  body.use({ color: [0.85, 0.85, 0.8], rough: 0.4, metal: 0, kind: DETAIL.smooth, amount: 0, wear: 0 });
-  body.push(0, 0.0982, -0.6588).cyl(0.0012, 0, 0.0004, 10, 'z').pop();
+  G.post(irons, 0.6605, 0.0655, 0.1005, { ears: 0.0082, base: 0.0125, r: 0.0014 });
+  irons.use({ color: [0.85, 0.85, 0.8], rough: 0.4, metal: 0, kind: DETAIL.smooth, amount: 0, wear: 0 });
+  irons.push(0, 0.0982, -0.6588).cyl(0.0012, 0, 0.0004, 10, 'z').pop();
 
   /* ----------------------------------------------------------------- stock --- */
   body.use(alloy);
@@ -29100,13 +29124,12 @@ function buildAA12() {
       { bevel: 0.0028, roll: 3 },
     );
   body.use(plastic);
-  tower(body, 0.3385, 0.4025, 0.1115);
   body.extrude(K.slab(0.3385, 0.0705, 0.4025, 0.0885, 0.002), -0.0125, 0.0125, { bevel: 0.0022 });
-  body.use(steel);
-  G.post(body, 0.3705, 0.1105, 0.1325, { base: 0.0125, ears: 0.0082, r: 0.0014 });
   irons.use(plastic);
+  tower(irons, 0.3385, 0.4025, 0.1115);
   tower(irons, -0.0225, 0.0385, 0.1115);
   irons.use(steel);
+  G.post(irons, 0.3705, 0.1105, 0.1325, { base: 0.0125, ears: 0.0082, r: 0.0014 });
   G.aperture(irons, 0.0085, 0.1105, 0.1325, { r: 0.0086, hole: 0.0048, w: 0.0086, base: 0.0125, wings: true });
   body.use(black);
   K.rail(body, 0.0425, 0.2125, 0.0865);
@@ -30212,8 +30235,7 @@ function buildUMP() {
   body.pop();
   irons.use(plastic);
   G.aperture(irons, -0.0355, 0.0782, 0.1025, { r: 0.0076, hole: 0.0034, w: 0.0082, base: 0.0135, wings: true });
-  body.use(plastic);
-  G.post(body, 0.2885, 0.0782, 0.1025, { base: 0.0125, ring: 0.0118 });
+  G.post(irons, 0.2885, 0.0782, 0.1025, { base: 0.0125, ring: 0.0118 });
   bolt.use(steel);
   bolt.push(-0.0185, 0.0638, -0.2785).cyl(0.0036, -0.0145, 0.002, 12, 'x', 0.0004).pop();
   bolt.use(plastic);
@@ -30619,7 +30641,7 @@ function buildP90() {
   G.post(irons, 0.1085, 0.1288, 0.1505, { ears: 0.0074, base: 0.0105 });
 
   /* -------------------------------------------------------------- magazine --- */
-  const clear = { color: [0.135, 0.125, 0.105], rough: 0.16, metal: 0, kind: DETAIL.smooth, amount: 0.12, wear: 0.02 };
+  const clear = { color: [0.135, 0.125, 0.105], rough: 0.28, metal: 0, kind: DETAIL.smooth, amount: 0.12, wear: 0.02 };
   mag.use(clear);
   mag.loft(
     [
@@ -42089,9 +42111,9 @@ Object.assign(RELOAD_TRACKS, {
         [0.38, -0.04, 0.072, 0.036, 0.32, 0.18, -0.5],
         [0.48, -0.04, 0.076, 0.036, 0.34, 0.2, -0.54],
         [0.57, -0.04, 0.09, 0.03, 0.38, 0.18, -0.48],
-        [0.72, -0.04, 0.024, 0.0, 0.02, 0.2, 0.06],
-        [0.79, -0.04, 0.02, 0.026, 0.05, 0.22, 0.1],
-        [0.86, -0.034, 0.018, 0.016, 0.03, 0.16, 0.06],
+        [0.72, -0.012, -0.012, -0.085, 0.06, 0.1, 0.34],
+        [0.79, -0.012, -0.016, -0.055, 0.09, 0.12, 0.4],
+        [0.86, -0.008, -0.01, -0.06, 0.06, 0.08, 0.28],
         [0.97, 0, 0, 0, 0, 0, 0],
         [1, 0, 0, 0, 0, 0, 0],
       ],
@@ -56135,7 +56157,10 @@ const CONTROLS = [
   ['4 5 6', 'Trauma pack, adrenaline, nano-regen'],
   ['7 8 9 or F', 'Killstreaks: UAV, stim, airstrike'],
   ['Wheel or Q', 'Next weapon, last weapon'],
-  ['B', 'Armory: buy and repair during a match, before each round and at your buy zone'],
+  [
+    'B',
+    'Armory, before each round and at your buy zone. In it a number picks the kind of gun, the next one the gun; R buys your last kit again',
+  ],
   ['U', 'Upgrades: coins make your guns better, wherever you can buy'],
   ['T', 'Open the whole map on the radar, and close it'],
   ['K', 'Take armor off or put it on'],
@@ -58962,8 +58987,8 @@ class InventorySheet {
     return a.stowed ? 'Taken off' : 'Worn';
   }
 
-  /** Card of a gun: picture, ammunition, and where it is. A click takes it into the hands. */
-  gun(id) {
+  /** Card of a gun: picture, ammunition, and where it is. A click takes it into the hands. `many` makes it short. */
+  gun(id, many) {
     const w = this.game.player.weapon,
       def = WEAPONS[id],
       { mag, reserve } = w.ammo[id] || { mag: 0, reserve: 0 },
@@ -58978,10 +59003,15 @@ class InventorySheet {
         'aria-pressed': String(held),
         onclick: () => this.change(id, () => w.hold(id)),
       },
-      el('b', {}, def.name, level ? el('span', { class: 'level num', title: 'Upgrades' }, `+${level}`) : null),
+      el(
+        'b',
+        {},
+        many ? def.short : def.name,
+        level ? el('span', { class: 'level num', title: 'Upgrades' }, `+${level}`) : null,
+      ),
       el('span', { class: 'state' }, InventorySheet.place(w, id)),
       Pictures.own(id),
-      el('span', { class: 'fact num' }, `${mag} loaded, ${reserve} in reserve`),
+      el('span', { class: 'fact num' }, many ? `${mag} + ${reserve}` : `${mag} loaded, ${reserve} in reserve`),
     );
   }
 
@@ -59066,6 +59096,7 @@ class InventorySheet {
       // What can be drawn comes first, in the order of its keys, then the rest in the order it was bought.
       order = id => [1, 5, 2].indexOf(w.slotOf(id)) + 1 || 9,
       guns = [...w.owned].sort((a, b) => order(a) - order(b)),
+      many = guns.length > 6, // small cards over the whole width, the armor below them
       suits = [...me.armor.owned.keys()].sort((a, b) => b - a),
       top = this.root.scrollTop;
     this.root.replaceChildren(
@@ -59086,12 +59117,12 @@ class InventorySheet {
         ),
         el(
           'div',
-          { class: 'cols' },
+          { class: `cols${many ? ' many' : ''}` },
           el(
             'div',
             {},
             el('h3', {}, m.rules.guns ? 'Guns' : 'Your gun comes from the ladder'),
-            el('div', { class: `owned-guns${guns.length > 6 ? ' many' : ''}` }, ...guns.map(id => this.gun(id))),
+            el('div', { class: 'owned-guns' }, ...guns.map(id => this.gun(id, many))),
           ),
           el(
             'div',
