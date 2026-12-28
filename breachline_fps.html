@@ -8860,7 +8860,7 @@ function forestCamp(b, side) {
   b.block(98.86, 0.95, 3.4, 98.98, 1.12, 10.6, { mat: 'metal', tint: TINT.red, density: 0.2 });
   const f = b.P(88.5, 0, -3.5);
   b.pushWorld(() => flagStand(b, team, f[0], f[2], 0, { mat: 'rock', tint: TINT.pale, light: TINT.pale }));
-  b.buyZones.push({ team, x: f[0], z: f[2], r: 18 });
+  b.buyZones.push({ team, x: f[0], z: f[2], r: 20 });
 }
 
 /** Cover between the camps and the hill: stones, fallen trees, wood piles and wrecks. */
@@ -10084,7 +10084,7 @@ function neonCore(b) {
       team = s < 0 ? TEAM_T : TEAM_CT;
     b.pushWorld(() => flagStand(b, team, f[0], f[2], 0, { mat: 'panel', tint: NIGHT, light: [0.6, 0.64, 0.7] }));
     b.column(87.5, 0, 2.53, 0.08, 0.13, { mat: 'glow', tint: q.glow, power: 0.054, seg: 8, solid: false });
-    b.buyZones.push({ team, x: f[0], z: f[2], r: 18 });
+    b.buyZones.push({ team, x: f[0], z: f[2], r: 24 });
     b.pop();
   }
   for (const s of [1, -1]) {
@@ -11395,7 +11395,7 @@ function portBase(b, paint, side) {
   /* Flag, spawns and the place to buy. */
   const f = b.P(89.5, 0, -10);
   b.pushWorld(() => flagStand(b, team, f[0], f[2], 0, { mat: 'concrete', tint: TINT.pale }));
-  b.buyZones.push({ team, x: f[0], z: f[2], r: 18 });
+  b.buyZones.push({ team, x: f[0], z: f[2], r: 21.5 });
 }
 
 /** Named places of the port. */
@@ -35612,7 +35612,7 @@ function rawDamage(def, zone, dist, energy = 1) {
  * Returns { damage, raw, wear, suited, broke }; `damage` is what reaches the body.
  *
  * Fire is `bare`: it goes past the suit and leaves it alone. Fragments get around a share of the protection (`pierce`).
-
+ *
  * Sniper rounds and a blade in the back are `lethal`: they do not care what somebody wears. `mercy` marks the one
  * exception, the AWP of a bot against the player: there the suit alone decides what the hit costs. A deadly hit wears a
  * suit no more than anything else that would have killed a bare body.
@@ -42933,10 +42933,6 @@ class Hud {
       if (mine(e.c)) this.toast(e.stowed ? 'Armor off: full speed, no protection' : 'Armor on');
     });
     on('flashbang', e => this.onFlashbang(e));
-    on('blinded', e => {
-      if (mine(e.c))
-        this.line('kills', mine(e.by) ? 'Blinded by your own flashbang' : `Blinded by ${e.by.name}`, 5.4, 3);
-    });
     on('spawn', e => {
       if (!mine(e.c)) return;
       for (const id of ['death', 'watch']) $(id).hidden = true;
@@ -48855,6 +48851,14 @@ class Game {
         if (match === this.match) this.keep();
       });
     window.addEventListener('pagehide', () => this.keep());
+    // The same game in another tab: what is bought or won over there counts here as well, unless a match is running.
+    window.addEventListener('storage', e => {
+      if (e.key !== Profile.KEY || !this.menus || this.away) return;
+      Profile.load();
+      Profile.dress(this.owner);
+      this.menus.syncBag();
+      if (!$('stash').hidden) this.menus.stash.draw();
+    });
     // E opens and closes the inventory in the lobby and after a match, too. In a match the key belongs to Input.
     window.addEventListener('keydown', e => {
       if (e.code !== 'KeyE' || e.repeat || e.ctrlKey || e.altKey || e.metaKey) return;
