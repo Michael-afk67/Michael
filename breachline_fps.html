@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Breachline tactical shooter</title>
-<meta name="claude:search" content="Breachline is a tactical first-person shooter that runs in the browser with Three.js. It has four large maps (desert town, arctic port, forest bunker, neon arena) and four modes against AI bots (Team Deathmatch, Gun Game, Capture the Flag, 1 vs All). Coins come only from winning matches; an inventory opens before each match to buy, sell and repair guns, six armor suits, stims, frags, flashbangs and Molotovs. Killstreaks, spatial sound, crosshair and graphics settings.">
+<meta name="claude:search" content="Breachline is a tactical first-person shooter that runs in the browser with Three.js. It has four large maps (desert town, arctic port, forest bunker, neon arena) and four modes against AI bots (Team Deathmatch, Gun Game, Capture the Flag, 1 vs All). Every kill earns coins and a victory adds a bonus; an inventory opens before each match to buy, sell and repair guns, six armor suits, stims, frags, flashbangs and Molotovs. Killstreaks, spatial sound, crosshair and graphics settings.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="description" content="Breachline, a tactical first-person shooter in one HTML file.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -242,6 +242,8 @@ kbd { display: inline-block; min-width: 26px; padding: 1px 7px; border: 1px soli
 #watch span:empty { display: none; }
 .watching #belt { display: none; }
 
+#earned { font-size: .74em; color: var(--bone); }
+#kills .cash { margin-left: 9px; color: var(--good); font-weight: 700; }
 #banner { position: absolute; left: 50%; top: 21%; transform: translateX(-50%); text-align: center; opacity: 0; transition: opacity .25s; text-shadow: 0 2px 5px rgba(0, 0, 0, .85), 0 0 2px #000; max-width: 92vw; }
 #banner.on { opacity: 1; }
 #banner strong { display: block; font-size: clamp(30px, 5vw, 52px); line-height: 1; font-weight: 700; }
@@ -374,6 +376,7 @@ input[type=range]::-moz-range-thumb { width: 14px; height: 26px; background: var
 #shopClock { margin-left: auto; font: 600 22px/1 var(--cond); color: var(--bone); }
 #shopClock b { display: inline-block; min-width: 1.2em; margin-left: 4px; font-size: 38px; vertical-align: -4px; }
 #shopClock.soon b { color: var(--danger); }
+#shopClock.live { color: var(--danger); }
 .good { position: relative; text-align: left; border: 1px solid var(--line); border-radius: 4px; background: rgba(239, 231, 214, .05); }
 .good:hover:not(:disabled) { background: rgba(239, 231, 214, .13); border-color: var(--side); }
 .good b { font: 600 20px/1.1 var(--cond); }
@@ -450,10 +453,16 @@ input[type=range]::-moz-range-thumb { width: 14px; height: 26px; background: var
 .own .bar i { display: block; height: 100%; background: var(--bone); }
 .own.on .bar i { background: var(--side); }
 #bag .empty { margin-bottom: 18px; color: var(--mute); }
-.pockets { display: grid; grid-template-columns: 1fr 1fr; gap: 5px 18px; font: 600 18px/1.3 var(--cond); }
-.pockets li { display: flex; align-items: center; gap: 9px; }
-.pockets li b { margin-left: auto; }
-.pockets li.none { color: var(--mute); }
+.owned-gear { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 8px; }
+.own.gear { grid-template-columns: minmax(0, 1fr) auto; gap: 2px 6px; padding: 8px 10px 9px; }
+.own.gear > img { height: 78px; object-position: center; margin-bottom: 3px; }
+.own.gear b { font-size: 18px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.own.gear .state { grid-column: 1 / -1; justify-self: start; padding: 0; border: 0; }
+.own.gear:not(.none):not(.on) .state { color: var(--good); }
+.own.gear.on .state { padding: 1px 7px 2px; }
+.own.gear.none > img { opacity: .5; }
+#bag h3 + .owned-gear { margin-bottom: 0; }
+#bag .cols { margin-bottom: 16px; }
 #bag .extras { display: flex; flex-wrap: wrap; gap: 8px 16px; margin-top: 18px; align-items: center; color: var(--mute); }
 #slots li.more { color: var(--mute); }
 
@@ -482,10 +491,10 @@ input[type=range]::-moz-range-thumb { width: 14px; height: 26px; background: var
 #stash .own:focus-visible { outline-offset: -2px; }
 #stash .own.suit { grid-template-columns: 62px minmax(0, 1fr) auto; grid-template-rows: repeat(5, auto) 1fr; gap: 2px 12px; }
 #stash .own.suit > img { grid-column: 1; grid-row: 1 / 6; width: 62px; height: 92px; }
-#stash .own.goods { grid-template-columns: 38px minmax(0, 1fr); grid-template-rows: auto auto 1fr auto; gap: 1px 9px; }
-#stash .own.goods > img { grid-column: 1; grid-row: 1 / 3; width: 38px; height: 42px; }
+#stash .own.goods { grid-template-columns: 70px minmax(0, 1fr); grid-template-rows: 1fr 1fr auto auto; gap: 1px 10px; }
+#stash .own.goods > img { grid-column: 1; grid-row: 1 / 3; width: 70px; height: 78px; object-position: center; opacity: 1; }
 #stash .own.goods b { grid-column: 2; align-self: end; font-size: 19px; }
-#stash .own.goods .state { grid-column: 2; padding: 0; border: 0; }
+#stash .own.goods .state { grid-column: 2; align-self: start; padding: 0; border: 0; }
 #stash .own.goods .fact { margin-top: 5px; }
 #stash .own.goods:not(.ware) .state { color: var(--good); }
 .own .acts { grid-column: 1 / -1; align-self: end; display: flex; flex-wrap: wrap; gap: 6px; margin-top: 5px; }
@@ -501,6 +510,7 @@ input[type=range]::-moz-range-thumb { width: 14px; height: 26px; background: var
 @media (max-width: 1080px) {
   #stash .cols { grid-template-columns: minmax(0, 1fr); gap: 14px; }
   .kept-guns, .kept-suits, .kept-goods { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .owned-gear { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 }
 @media (max-width: 760px), (max-height: 520px) {
   #stash .sheet { width: calc(100vw - 16px); margin: 8px auto; padding: 0 10px 12px; }
@@ -517,6 +527,11 @@ input[type=range]::-moz-range-thumb { width: 14px; height: 26px; background: var
   #stash .own.suit b { grid-column: 2; }
   #stash .own.suit .state { grid-column: 3; }
   #stash .own.suit .fact, #stash .own.suit .bar { grid-column: 2 / -1; }
+  .own.gear > img { height: 52px; }
+  .own.gear b { font-size: 16px; }
+  .owned-gear { gap: 6px; }
+  #stash .own.goods { grid-template-columns: 54px minmax(0, 1fr); }
+  #stash .own.goods > img { width: 54px; height: 62px; }
   .own .acts { gap: 5px; }
   .own .acts .btn { padding: 0 6px; gap: 5px; font-size: 16px; }
   .own .acts .cost { font-size: 16px; }
@@ -592,7 +607,7 @@ input[type=range]::-moz-range-thumb { width: 14px; height: 26px; background: var
 .payout dd { color: var(--good); }
 .payout .sum { margin-top: 4px; padding-top: 6px; border-top: 1px solid var(--line); font-size: 25px; }
 .payout.none { border-color: var(--line); background: rgba(239, 231, 214, .06); }
-.payout.none div:first-child dd { color: var(--mute); }
+.payout .nil dt, .payout .nil dd { color: var(--mute); }
 .actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
 #over .actions { position: sticky; bottom: 0; z-index: 1; margin: 14px -24px -22px; padding: 12px 24px 18px; background: #1b1812; border-top: 1px solid var(--line); border-radius: 0 0 6px 6px; }
 #toast { position: absolute; z-index: 60; left: 50%; bottom: 25%; transform: translateX(-50%); max-width: min(560px, 92vw); padding: 9px 18px; background: rgba(18, 16, 12, .92); border: 1px solid var(--line); border-radius: 4px; text-align: center; opacity: 0; pointer-events: none; transition: opacity .25s; }
@@ -925,7 +940,7 @@ body:not(.watching) #touch .t-next, body:not(.watching) #touch .t-skip { display
   <ol id="kills"></ol>
   <div id="prompt" class="plate"></div>
   <ol id="losses"></ol>
-  <div id="money" class="num"></div>
+  <div id="money" class="num"><span id="wallet"></span> <span id="earned"></span></div>
   <div id="vitals"></div>
   <div id="status"></div>
   <div id="belt"><ol id="stims" aria-label="Stims"></ol><ol id="streaks" aria-label="Killstreaks"></ol></div>
@@ -1021,7 +1036,7 @@ body:not(.watching) #touch .t-next, body:not(.watching) #touch .t-skip { display
  *    §21  Navigation ...... auto-built nav graph, A*, cover queries
  *    §22  Bots ............ perception, behavior tree, gunfights, objectives
  *    §23  Match ........... tick order, rounds, spawning, damage, killstreaks
- *    §24  Armory .......... a the player's belongings and what winning pays
+ *    §24  Armory .......... a the player's belongings and what a match pays
  *                           b prices, purchases, sales, repairs, how bots shop
  *    §25  Game modes ...... Team Deathmatch, Gun Game, Capture the Flag, 1 vs All
  *    §26  HUD ............. a helpers and pictures    b crosshair
@@ -1149,16 +1164,17 @@ const TEAMS = [
 ];
 
 /* ---------------------------------------------------------------- economy --
- * The player has a wallet of their own. A first visit finds a few coins in it; after that the only income is winning
- * matches. While a match runs nobody is paid for anything, and whoever loses it goes home with nothing.
+ * The player has a wallet of their own. A first visit finds a few coins in it. After that every kill in a match pays,
+ * however the match ends: won, lost or left early. A victory adds a bonus. All of it is paid when the match is over.
  *
- *   payout = score limit * coins per point * crowd  +  kills of the player * coins per kill
+ *   payout = kills of the player * kill  +  (if won) score limit * coins per point * crowd
  *
- * Coins per point and per kill come with the difficulty (`pays`), a mode with rarer points pays more for each of them,
- * and the crowd grows with the number of enemies. What is owned can be sold again between matches. */
+ * Coins per point come with the difficulty (`pays`), a mode with rarer points pays more for each of them, and the crowd
+ * grows with the number of enemies. What is owned can be sold again between matches. */
 const ECONOMY = {
   first: 5000, // what a new player finds in the wallet
   most: 9999990, // and as much as fits into it
+  kill: 1000, // for every kill of the player, at every level, whoever wins
   crowd: [0.7, 0.05], // share of the pay on an empty field, and what each enemy adds: six of them make it whole
   resale: { gun: 0.9, goods: 0.95, suit: 0.9 }, // share of the price that comes back: guns; unused grenades and stims; suits
   repair: 0.2, // share of a suit's price that it costs to make a broken one as good as new
@@ -1806,7 +1822,7 @@ const GAIT = {
  *  respawn   seconds until a fallen fighter is back; 0 means next round
  *  limit     score that wins, unless the lobby says otherwise; always one of the SCORE steps
  *  worth     what one success counts towards it, where that is not a single point
- *  pays      how much a point is worth in coins, compared with a kill in Team Deathmatch
+ *  pays      how much a point adds to the bonus for a victory, compared with a kill in Team Deathmatch
  *  purse     share of their purse that bots have in the first round, in later rounds (their guns are paid for by then),
  *            and for coming back in the middle of a round
  *  guns      whether the Armory Shop sells firearms */
@@ -1907,7 +1923,7 @@ const targetText = (mode, n) => `${n} ${MODES[mode].unit[n === 1 ? 0 : 1]}`;
  *  grenade, heal   chance to throw a grenade of any kind, to use a stim when there is reason to
  *  streaks    whether bots spend killstreaks
  *  suit       the heaviest suit a bot buys; `purse` the coins it has for every round
- *  pays       coins for the player who wins: for each point of the score limit, and for each of their kills
+ *  pays       the bonus for a victory: coins for each point of the score limit
  *  waves      1 vs All: share of the hunters in the first wave, and the wave from which on all of them come
  *
  * All of them move, listen and use cover like people. What sets the levels apart is how quickly they recognize
@@ -1945,7 +1961,7 @@ const DIFFICULTY = {
     heal: 0.35,
     suit: 2,
     purse: 2800,
-    pays: { point: 140, kill: 75 },
+    pays: 140,
     waves: [0.2, 7],
     blurb: 'Easy. 0.4 s to react, and they miss a lot.',
   },
@@ -1981,7 +1997,7 @@ const DIFFICULTY = {
     heal: 0.5,
     suit: 3,
     purse: 4200,
-    pays: { point: 220, kill: 125 },
+    pays: 220,
     waves: [0.3, 6],
     blurb: 'Medium. 0.3 s to react, one hit in three up close.',
   },
@@ -2017,7 +2033,7 @@ const DIFFICULTY = {
     heal: 0.7,
     suit: 4,
     purse: 5600,
-    pays: { point: 300, kill: 175 },
+    pays: 300,
     waves: [0.4, 5],
     blurb: 'Tough. 0.2 s to react. They fight from cover and flank.',
   },
@@ -2053,7 +2069,7 @@ const DIFFICULTY = {
     heal: 0.85,
     suit: 5,
     purse: 7600,
-    pays: { point: 400, kill: 250 },
+    pays: 400,
     waves: [0.45, 5],
     blurb: 'Hard. 0.1 to 0.15 s to react. They punish mistakes.',
   },
@@ -32428,6 +32444,15 @@ class ViewModel {
     return out.applyQuaternion(camera.quaternion).add(camera.position);
   }
 
+  /** Where the barrel points in the picture, as a direction in the world. */
+  bore(camera, out) {
+    const k = Math.tan((camera.fov * DEG) / 2) / Math.tan((this.camera.fov * DEG) / 2);
+    out.set(0, 0, -1).applyQuaternion(this.gunQ);
+    out.x *= k;
+    out.y *= k;
+    return out.normalize().applyQuaternion(camera.quaternion);
+  }
+
   /** A shot left the barrel: kick the springs and light the flash. */
   onShot(def) {
     this.setWeapon(def.id); // several game steps can pass between two pictures: the gun may be new
@@ -35342,6 +35367,7 @@ class Combatant {
     this.rung = 0; // Gun Game: kills that counted
     this.fell = false; // died since the last spawn; decides what gear is left
     this.spawnTime = 0;
+    this.counter = null; // where they stood when they opened the armory; null while it is closed
     this.loadout = null; // grenades and stims carried into the last round, for buying them all again
     this.armor = Armor.create(this.edge);
     this.kit = Object.fromEntries(CONSUMABLE_IDS.map(id => [id, 0])); // consumables carried
@@ -40765,6 +40791,10 @@ class Match {
     this.combatants.push(c);
     return c;
   }
+  /** Coins that the player's kills have earned and that are not paid yet. They are due even if the match is left early. */
+  get owed() {
+    return this.phase === 'over' ? 0 : Payout.settle(this.offer, this.player.score.kills, false).total;
+  }
   /** Are shots allowed to hurt? */
   get live() {
     return this.phase === 'live';
@@ -41147,15 +41177,15 @@ class Match {
 
   /* ----------------------------------------------------------------- end ---- */
 
-  /** End the match, pay the player if it was won, and announce the winner. `winner` is { team } or { combatant }. */
+  /** End the match, pay the player, and announce the winner. `winner` is { team } or { combatant }. */
   finish(winner, reason) {
     if (this.phase === 'over') return;
     this.phase = 'over';
     this.phaseEnd = this.time;
     const me = this.player,
       won = winner.combatant ? winner.combatant === me : winner.team === me.team,
-      payout = won ? Payout.settle(this.offer, me.score.kills) : null;
-    if (won) me.coins = Math.min(ECONOMY.most, me.coins + payout.total);
+      payout = Payout.settle(this.offer, me.score.kills, won);
+    me.coins = Math.min(ECONOMY.most, me.coins + payout.total);
     this.result = { ...winner, reason, won, payout };
     bus.emit('matchOver', { match: this, result: this.result });
   }
@@ -41180,26 +41210,25 @@ class Match {
  *
  *   lobby: buy, sell, repair, choose -> dress() a fighter -> match -> take() back what is left -> lobby
  *
- * The only income is winning a match. Everything is kept in this browser; where
- * a page may not store anything, it lasts until the page is closed.
+ * The income is kills, whoever wins, and a bonus for a victory. Everything is
+ * kept in this browser; where a page may not store anything, it lasts until the
+ * page is closed.
  * ========================================================================== */
 
-/** What winning is worth. */
+/** What a match is worth. */
 const Payout = {
-  /** The deal before a match: { win, kill, enemies }, coins for the victory and for each kill of the player on top. */
+  /** The deal before a match: { win, kill, enemies }, coins for a victory and for each kill of the player. */
   offer({ mode, limit, difficulty, bots }) {
-    const { pays } = DIFFICULTY[difficulty],
-      enemies = enemiesAmong(mode, bots),
-      [empty, each] = ECONOMY.crowd;
-    return {
-      win: Math.round((limit * pays.point * MODES[mode].pays * (empty + each * enemies)) / 10) * 10,
-      kill: pays.kill,
-      enemies,
-    };
+    const enemies = enemiesAmong(mode, bots),
+      [empty, each] = ECONOMY.crowd,
+      worth = limit * DIFFICULTY[difficulty].pays * MODES[mode].pays * (empty + each * enemies);
+    return { win: Math.round(worth / 10) * 10, kill: ECONOMY.kill, enemies };
   },
-  /** The same deal after a victory with so many kills. */
-  settle(offer, kills) {
-    return { ...offer, kills, total: offer.win + offer.kill * kills };
+  /** What it comes to in the end: the kills count in any case, the rest only after a victory. */
+  settle(offer, kills, won) {
+    const bonus = won ? offer.win : 0,
+      earned = offer.kill * kills;
+    return { kills, earned, bonus, total: earned + bonus };
   },
 };
 
@@ -41884,9 +41913,12 @@ class GunGame extends GameMode {
     }
     return this.match.chooseSpawn(c, list.length ? list : map.spawns[c.team], { minDist: 22 });
   }
-  /** Nobody has a base here: the armory (suits, grenades, stims) opens for a moment after every spawn. */
+  /**
+   * Nobody has a base here: the armory (suits, grenades, stims) opens for a moment after every spawn. Whoever is at the
+   * counter by then can finish, as long as they stay where they are.
+   */
   shopAnywhere(c) {
-    return this.match.time - c.spawnTime < 8;
+    return this.match.time - c.spawnTime < 8 || (!!c.counter && dist2D(c.pos, c.counter) < 4);
   }
   /** Only the weapon of the current step, plus the knife. Suits and grenades follow the same rules as everywhere. */
   equip(c, fell) {
@@ -43216,7 +43248,12 @@ class Hud {
     if (attacker === me)
       this.line(
         'kills',
-        `${info.headshot ? 'Headshot' : info.fire ? 'Burnt' : info.wallbang ? 'Through the wall' : info.backstab ? 'Backstab' : 'Eliminated'}  ${victim.name}`,
+        el(
+          'span',
+          {},
+          `${info.headshot ? 'Headshot' : info.fire ? 'Burnt' : info.wallbang ? 'Through the wall' : info.backstab ? 'Backstab' : 'Eliminated'}  ${victim.name}`,
+          el('b', { class: 'cash num' }, `+${money(this.match.offer.kill)}`),
+        ),
         2.2,
         3,
       );
@@ -43349,7 +43386,8 @@ class Hud {
     this.updateVitals(who);
     this.updatePhase(m, me);
     this.updateWatch(m, me, watched);
-    setText($('money'), money(me.coins));
+    setText($('wallet'), money(me.coins));
+    setText($('earned'), m.owed ? `+${money(m.owed)}` : '');
     if (slow) {
       this.updateScore(m, me);
       this.updateBelt(m, me, who);
@@ -44096,7 +44134,7 @@ class Hud {
             {},
             `${m.map.spec.name}. Score limit ${targetText(m.rules.id, m.target)}. ${m.difficulty.name} bots.`,
             el('br'),
-            `If you win: ${money(m.offer.win)}, and ${money(m.offer.kill * this.me.score.kills)} for your kills so far.`,
+            `Your kills so far: ${money(m.owed)}, win or lose. A victory adds ${money(m.offer.win)}.`,
           ),
         ),
         ...this.table(m, this.me),
@@ -44610,6 +44648,7 @@ const CONTROLS = [
   ['V', 'Look your weapon over'],
   ['Tab', 'Scoreboard'],
   ['Esc', 'Pause and settings'],
+  ['Ctrl F', 'Fullscreen on and off, anywhere in the game'],
 ];
 
 /** Keyboard, mouse and touch, turned into one command per simulation tick. */
@@ -45538,8 +45577,9 @@ class GameView {
     this.nades = {}; // by kind
     this.reticle = '#7dff9b'; // color of the holographic sight; the HUD keeps it the same as the crosshair
     this.glow = 0; // strength of the player's laser, 0 while its switch is not pressed
-    /* The laser: where the beam leaves the module, where its line starts, where it ends, and its direction. */
-    this.ray = Object.fromEntries(['from', 'to', 'dir'].map(k => [k, new THREE.Vector3()]));
+    // The laser: where it leaves the module, where it ends, its direction, that of the view, that from the eye to the
+    // module, and the end of a line being checked. None of the scratch vectors, as solving a pose on the way uses those.
+    this.ray = Object.fromEntries(['from', 'to', 'dir', 'view', 'out', 'end'].map(k => [k, new THREE.Vector3()]));
     this.off = new THREE.Vector3();
     this.sunFloor = 0; // height of the ground the shadow map is centered on
     this.fovNow = 60;
@@ -46228,38 +46268,58 @@ class GameView {
   }
 
   /**
-   * The laser of the player's gun: from its module to the very point the crosshair is on, which is where the next shot
-   * goes. Its switch lies under the supporting hand, so the laser is dark while that hand is busy or the barrel points
-   * elsewhere: in a reload, a sprint, while drawing the gun or looking it over.
+   * The laser of the player's gun shines where the barrel points. From the hip the gun is held at an angle, so the dot
+   * lies off to the side. As the sights come up to the eye it moves over to the crosshair, and there it marks the spot
+   * that the next shot goes to. Through a sprint, a reload or a look at the gun it simply follows the barrel.
    */
   placeLaser(dt, c, first) {
     const w = c?.weapon,
       eye = this.camera.position,
-      { from, to, dir } = this.ray;
+      { from, to, dir, view, out } = this.ray;
     if (!first || w.laser === 'off' || !w.def.isGun || !this.vm.sights.source(from)) this.glow = 0;
     else {
-      const pressed = !w.busy && !c.sprinting && this.vm.looking < 0;
-      this.glow = damp(this.glow, pressed ? 1 : 0, pressed ? 13 : 45, dt);
+      // Dark only while the gun is out of the picture: put away for a stim, or not drawn yet.
+      const up = w.state !== 'use' && (w.state !== 'equip' || w.t > w.dur * 0.3);
+      this.glow = damp(this.glow, up ? 1 : 0, up ? 13 : 45, dt);
     }
     if (this.glow < 0.03) {
       this.laser.hide();
       return;
     }
-    // Seen from the eye and not from the module: whatever is in the middle of the picture is lit, near or far.
-    dir.set(0, 0, -1).applyQuaternion(this.camera.quaternion);
-    to.copy(eye).addScaledVector(dir, LaserBeam.REACH);
-    this.camTrace ||= new Trace();
-    let far = this.world.trace(eye.x, eye.y, eye.z, to.x, to.y, to.z, 0, 0, B_SHOT, this.camTrace).f * LaserBeam.REACH;
-    for (const o of this.match.combatants)
-      if (o !== c && o.alive)
-        far = rayCombatant(o, this.match.tick, eye.x, eye.y, eye.z, dir.x, dir.y, dir.z, far)?.t ?? far;
+    const aim = smooth01(w.adsT);
+    view.set(0, 0, -1).applyQuaternion(this.camera.quaternion);
     this.vm.toWorld(from.toArray(), this.camera, from);
-    // Through a magnifier the beam would begin in mid-air, so that only its dot is drawn there. The sky shows no dot.
-    this.laser.show(from, to.copy(eye).addScaledVector(dir, far), w.laser, {
-      glow: this.glow,
-      beam: smoothstep(20, 34, this.camera.fov),
-      dot: far < LaserBeam.REACH,
-    });
+    let dot = true,
+      beam = smoothstep(20, 34, this.camera.fov); // through a magnifier the beam would begin in mid-air: only its dot
+    // What the crosshair is on, seen from the eye: whatever is in the middle of the picture is lit, near or far.
+    const far = aim ? this.clearWay(eye, view, c) : 0;
+    to.copy(eye).addScaledVector(view, far);
+    if (aim < 1) {
+      this.vm.bore(this.camera, dir);
+      if (aim) dir.lerp(out.subVectors(to, from).normalize(), aim).normalize();
+      const arm = out.subVectors(from, eye).length(),
+        room = this.clearWay(eye, out.divideScalar(arm), c);
+      // Close to a wall the module is inside of it, as the gun is always drawn whole: then only the dot is left.
+      if (room < arm) {
+        to.copy(eye).addScaledVector(out, room);
+        beam = 0;
+      } else {
+        const way = this.clearWay(from, dir, c);
+        to.copy(from).addScaledVector(dir, way);
+        dot = way < LaserBeam.REACH;
+      }
+    } else dot = far < LaserBeam.REACH; // the sky shows no dot
+    this.laser.show(from, to, w.laser, { glow: this.glow, beam, dot });
+  }
+  /** Meters from a point along a direction to the first thing a shot of `c` would hit, LaserBeam.REACH at most. */
+  clearWay(p, d, c) {
+    const most = LaserBeam.REACH,
+      end = this.ray.end.copy(p).addScaledVector(d, most);
+    this.camTrace ||= new Trace();
+    let far = this.world.trace(p.x, p.y, p.z, end.x, end.y, end.z, 0, 0, B_SHOT, this.camTrace).f * most;
+    for (const o of this.match.combatants)
+      if (o !== c && o.alive) far = rayCombatant(o, this.match.tick, p.x, p.y, p.z, d.x, d.y, d.z, far)?.t ?? far;
+    return far;
   }
 
   /** Tell the rules what this picture shows: the line through its middle, and where everybody stands in it. */
@@ -46965,17 +47025,37 @@ class InventorySheet {
     );
   }
 
-  /** Grenades, stims and the knife: carried, but nothing to choose. */
-  pockets() {
-    const { weapon: w, kit } = this.game.player,
-      row = (key, name, n) =>
-        el('li', { class: n ? '' : 'none' }, el('kbd', {}, key), name, el('b', { class: 'num' }, n));
+  /**
+   * Card of a piece of equipment: its picture, its key and how many are carried. A click takes a knife or a grenade
+   * into the hands; a stim is used at once, which takes the player back into the match.
+   */
+  equipment(id) {
+    const { game } = this,
+      { weapon: w, kit } = game.player,
+      stim = CONSUMABLES[id],
+      { name, short, carry } = stim || WEAPONS[id],
+      blade = WEAPONS[id]?.kind === 'melee',
+      n = blade ? 1 : stim ? kit[id] : w.nades[id],
+      held = w.id === id,
+      use = () => {
+        game.toggleBag();
+        game.input.cmd.item = id;
+      };
     return el(
-      'ul',
-      { class: 'pockets' },
-      row('3', WEAPONS[w.knife].short, 1),
-      ...NADE_IDS.map(id => row('G', WEAPONS[id].short, w.nades[id])),
-      ...CONSUMABLE_IDS.map(id => row(CONSUMABLES[id].key, CONSUMABLES[id].short, kit[id])),
+      'button',
+      {
+        class: `good own gear${held ? ' on' : ''}${n ? '' : ' none'}`,
+        type: 'button',
+        disabled: !n,
+        title: name,
+        'data-item': id,
+        'aria-pressed': stim ? null : String(held),
+        onclick: stim ? use : () => this.change(id, () => w.hold(id)),
+      },
+      el('img', { src: Pictures.shaded[id], alt: '' }),
+      el('b', {}, short),
+      el('kbd', {}, blade ? '3' : stim ? stim.key : 'G'),
+      el('span', { class: 'state num' }, held ? 'In hands' : blade ? 'Always there' : `${n} of ${carry}`),
     );
   }
 
@@ -47032,10 +47112,10 @@ class InventorySheet {
                   { class: 'empty' },
                   m.armorOn ? 'No suit yet. The armory sells six of them.' : 'Armor is off in this match.',
                 ),
-            el('h3', {}, 'Pockets'),
-            this.pockets(),
           ),
         ),
+        el('h3', {}, 'Equipment'),
+        el('div', { class: 'owned-gear' }, ...[w.knife, ...NADE_IDS, ...CONSUMABLE_IDS].map(id => this.equipment(id))),
         el(
           'div',
           { class: 'extras' },
@@ -47050,7 +47130,11 @@ class InventorySheet {
             { class: 'btn', type: 'button', onclick: () => game.menus.sights.open() },
             'Crosshair and sights',
           ),
-          el('p', {}, 'Click a gun to take it into your hands. Click a suit to put it on, and again to take it off.'),
+          el(
+            'p',
+            {},
+            'Click a gun or a grenade to take it into your hands, a suit to put it on or off, a stim to use it.',
+          ),
         ),
       ),
     );
@@ -47431,7 +47515,7 @@ class Menus {
     this.syncOffer();
     this.syncBag();
   }
-  /** What winning the match that is set up here would bring. */
+  /** What the match that is set up here would bring. */
   syncOffer() {
     const S = Settings.data,
       { win, kill } = Payout.offer({
@@ -47441,11 +47525,10 @@ class Menus {
         bots: S.bots,
       });
     $('offer').replaceChildren(
-      'A win pays ',
-      el('b', { class: 'num' }, money(win)),
-      ', plus ',
+      'Every kill pays ',
       el('b', { class: 'num' }, money(kill)),
-      ' per kill of yours',
+      ', win or lose. A victory adds ',
+      el('b', { class: 'num' }, money(win)),
     );
   }
   /** The wallet and what the player would go in with, on the button that opens the inventory; and on the soldier. */
@@ -47509,7 +47592,8 @@ class Menus {
     this.fullButton = el(
       'button',
       { class: 'btn', type: 'button', onclick: () => this.game.toggleFullscreen() },
-      'Fullscreen',
+      'Fullscreen ',
+      el('kbd', {}, 'Ctrl F'),
     );
     $('settings').replaceChildren(
       el(
@@ -47671,10 +47755,17 @@ class Menus {
           button('Controls', () => this.showOver('controls')),
           button('Restart match', () => g.deploy()),
           button('Leave match', () => g.leave()),
-          el('p', { class: 'help' }, 'Coins are only paid for a match that is played to the end and won.'),
+          (this.pauseNote = el('p', { class: 'help' })),
         ),
       ),
     );
+  }
+  /** What leaving now would bring, and what winning would. */
+  syncPause() {
+    const { owed, offer } = this.game.match;
+    this.pauseNote.textContent =
+      `${owed ? `You leave with ${money(owed)} for your kills.` : `Every kill pays ${money(offer.kill)}, even if you leave.`} ` +
+      `Winning the match adds ${money(offer.win)}.`;
   }
 
   /* ------------------------------------------------------------ armory ---- */
@@ -47977,9 +48068,12 @@ class Menus {
     if (this.shopClock.__left === left) return;
     this.shopClock.__left = left;
     this.shopClock.replaceChildren(
-      ...(m.phase === 'buy' ? [`${what} `, el('b', {}, String(left))] : ['The round is running']),
+      ...(m.phase === 'buy'
+        ? [`${what} `, el('b', {}, String(left))]
+        : ['The round has started. The armory stays open']),
     );
     setClass(this.shopClock, 'soon', m.phase === 'buy' && left <= 3);
+    setClass(this.shopClock, 'live', m.phase !== 'buy');
   }
 
   /* ----------------------------------------------------------- results ---- */
@@ -48032,32 +48126,28 @@ class Menus {
       ),
     );
     this.open('over');
-    if (won) audio.play('coin', { gain: 0.6, bus: 'ui', reverb: 0, delay: 0.35 });
+    if (r.payout.total) audio.play('coin', { gain: 0.6, bus: 'ui', reverb: 0, delay: 0.35 });
   }
 
   /** What the match brought, line by line, and what is in the wallet now. */
   payout(match, me) {
     const { result, offer, target, rules, difficulty } = match,
-      n = me.score.kills,
+      { kills, earned, bonus, total } = result.payout,
       line = (text, coins, cls = '') =>
         el('div', { class: cls }, el('dt', {}, text), el('dd', { class: 'num' }, coins)),
-      wallet = line('Your wallet', money(me.coins), 'sum');
-    if (!result.won)
-      return el(
-        'dl',
-        { class: 'payout none' },
-        line(`A defeat pays nothing. A victory was worth ${money(Payout.settle(offer, n).total)}`, money(0)),
-        wallet,
-      );
+      foes = `${offer.enemies} ${difficulty.name} ${offer.enemies === 1 ? 'bot' : 'bots'}`;
     return el(
       'dl',
-      { class: 'payout' },
+      { class: `payout${total ? '' : ' none'}` },
       line(
-        `${targetText(rules.id, target)} against ${offer.enemies} ${difficulty.name} ${offer.enemies === 1 ? 'bot' : 'bots'}`,
-        `+${money(offer.win)}`,
+        `${kills} ${kills === 1 ? 'kill' : 'kills'} of yours at ${money(offer.kill)}`,
+        earned ? `+${money(earned)}` : money(0),
+        earned ? '' : 'nil',
       ),
-      line(`${n} ${n === 1 ? 'kill' : 'kills'} of yours at ${money(offer.kill)}`, `+${money(offer.kill * n)}`),
-      wallet,
+      result.won
+        ? line(`Victory: ${targetText(rules.id, target)} against ${foes}`, `+${money(bonus)}`)
+        : line(`No bonus for a victory, which was worth ${money(offer.win)}`, money(0), 'nil'),
+      line('Your wallet', money(me.coins), 'sum'),
     );
   }
 }
@@ -48240,7 +48330,7 @@ class SightsSheet {
         el(
           'p',
           { class: 'note' },
-          'Attachments cost nothing and change no damage. The laser always marks the point your next shot goes to.',
+          'Attachments cost nothing and change no damage. The laser shines where the barrel points. Aim down the sights, and it marks the spot your next shot goes to.',
         ),
       );
     this.showGun();
@@ -48520,8 +48610,9 @@ class StashSheet {
         el(
           'p',
           { class: 'help' },
-          'All of this comes along when you deploy, and what you do not use up stays yours. Coins come only from ' +
-            'matches you win. Guns and armor sell for 90% of their price, unused grenades and stims for 95%. ' +
+          'All of this comes along when you deploy, and what you do not use up stays yours. Every kill in a match ' +
+            `pays ${money(ECONOMY.kill)}, win or lose, and a victory adds a bonus. ` +
+            'Guns and armor sell for 90% of their price, unused grenades and stims for 95%. ' +
             'Damage lowers what a suit brings.' +
             (Profile.kept ? '' : ' This browser blocks storage: coins and gear last until the page is closed.'),
         ),
@@ -48664,6 +48755,7 @@ class Game {
   /** Build the world step by step behind the loading bar, then open the lobby. */
   async start() {
     $('bootKeys').replaceChildren(...Menus.keyList());
+    this.listenFullscreen();
     Boot.progress(0.03, 'Starting the renderer');
     // Renderer first: without WebGL 2 there is nothing to show but an explanation.
     try {
@@ -48843,8 +48935,8 @@ class Game {
       bus.on(type, ({ c }) => {
         if (c === this.player) this.keep();
       });
-    bus.on('kill', ({ victim }) => {
-      if (victim === this.player) this.keep();
+    bus.on('kill', ({ victim, attacker }) => {
+      if (victim === this.player || attacker === this.player) this.keep();
     });
     for (const type of ['roundOver', 'matchOver'])
       bus.on(type, ({ match }) => {
@@ -48867,14 +48959,13 @@ class Game {
       e.preventDefault();
       this.toggleBag();
     });
-    // The armory opens by itself with a buy phase if the player lacks something, and closes when the round starts.
+    // The armory opens by itself with a buy phase if the player lacks something. Once open it stays open, also when the
+    // round starts: only the player decides when they are done.
     bus.on('buyPhase', ({ match }) => {
       if (match === this.match) this.wantShop = this.mayShop();
     });
     bus.on('roundLive', ({ match }) => {
-      if (match !== this.match) return;
-      this.wantShop = false;
-      if (this.shopOpen) this.closeShop();
+      if (match === this.match) this.wantShop = false;
     });
     bus.on('matchOver', ({ match, result }) => {
       if (match === this.match) {
@@ -48959,12 +49050,18 @@ class Game {
 
   /* ---------------------------------------------------------- belongings ---- */
 
-  /** Store what the player owns now: what is left of it on the fighter in the match, or what the lobby shows. */
+  /**
+   * Store what the player owns now: what is left of it on the fighter in the match, or what the lobby shows. In a match
+   * the coins for the kills so far are written down with it, so that they are safe even if the page is closed.
+   */
   keep() {
     if (!Profile.data) return;
     const m = this.match;
     if (!this.away) Profile.take(this.owner);
-    else if (m) Profile.take(this.player, { guns: m.rules.guns, armor: m.armorOn });
+    else if (m) {
+      Profile.take(this.player, { guns: m.rules.guns, armor: m.armorOn });
+      Profile.data.coins = Math.min(ECONOMY.most, Profile.data.coins + m.owed);
+    }
     Profile.save();
     if (!this.away) this.menus.syncBag();
   }
@@ -49057,10 +49154,16 @@ class Game {
     document.activeElement?.blur();
     if (!this.wantShop) this.input.lock();
   }
-  /** Take the current match apart. */
+  /** Take the current match apart. Whoever leaves it early is paid for the kills they have made. */
   endMatch() {
     if (!this.match) return;
+    const { owed } = this.match,
+      { kills } = this.player.score;
     this.bringHome();
+    if (owed) {
+      this.hud.toast(`${money(owed)} for ${kills} ${kills === 1 ? 'kill' : 'kills'}`, 4);
+      audio.play('coin', { gain: 0.6, bus: 'ui', reverb: 0, delay: 0.2 });
+    }
     this.cues.detach();
     this.hud.detach();
     this.hud.scoreboard(false);
@@ -49101,6 +49204,7 @@ class Game {
     this.input.releaseAll();
     audio.ctx?.suspend?.().catch(() => {});
     this.showTouch();
+    this.menus.syncPause();
     this.menus.open('pause');
   }
   /** Back into the match. After the inventory the mouse comes back by itself, as after the armory. */
@@ -49202,7 +49306,9 @@ class Game {
   }
   /** Show the armory and give the cursor back. */
   openShop() {
+    const { player: me } = this;
     this.shopOpen = true;
+    me.counter = { x: me.pos.x, z: me.pos.z };
     this.input.menu = true;
     this.input.unlock();
     this.showTouch();
@@ -49212,6 +49318,7 @@ class Game {
   /** Close the armory and take the mouse again. */
   closeShop(relock = true) {
     this.shopOpen = false;
+    if (this.player) this.player.counter = null;
     this.menus.close('shop');
     this.input.menu = false;
     this.showTouch();
@@ -49275,12 +49382,31 @@ class Game {
     if (mates.length) this.view.watching = mates[(mates.indexOf(this.view.watching) + 1) % mates.length];
   }
 
+  /** Ctrl+F (or Cmd+F) switches fullscreen wherever the player is: while loading, in the lobby, in a menu, in a match. */
+  listenFullscreen() {
+    window.addEventListener(
+      'keydown',
+      e => {
+        if (e.code !== 'KeyF' || !(e.ctrlKey || e.metaKey) || e.altKey || e.shiftKey) return;
+        // Neither the search of the browser nor the killstreak on F.
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        if (!e.repeat) this.toggleFullscreen();
+      },
+      true,
+    );
+  }
   /** Enter or leave fullscreen. */
   toggleFullscreen() {
-    const d = document;
-    if (d.fullscreenElement) d.exitFullscreen().catch(() => {});
-    else
-      d.documentElement.requestFullscreen?.().catch(() => this.hud.toast('The browser did not allow fullscreen here'));
+    const d = document,
+      page = d.documentElement,
+      no = () => this.hud?.toast('The browser did not allow fullscreen here');
+    if (d.fullscreenElement) {
+      d.exitFullscreen().catch(() => {});
+      return;
+    }
+    if (!page.requestFullscreen) no();
+    else page.requestFullscreen({ navigationUI: 'hide' }).catch(no);
   }
   /** In fullscreen some browsers let a page keep keys such as Ctrl+W and Esc. */
   keyboardLock() {
