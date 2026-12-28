@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Breachline tactical shooter</title>
-<meta name="claude:search" content="Breachline is a tactical first-person shooter that runs in the browser with Three.js. It has four large maps (desert town, arctic port, forest bunker, neon arena), four modes against AI bots (Team Deathmatch, Gun Game, Capture the Flag, 1 vs All), buy phases with coins, six named armor suits, stims, frag grenades, flashbangs and Molotovs, killstreaks, spatial footsteps and live graphics quality settings.">
+<meta name="claude:search" content="Breachline is a tactical first-person shooter that runs in the browser with Three.js. It has four large maps (desert town, arctic port, forest bunker, neon arena) and four modes against AI bots (Team Deathmatch, Gun Game, Capture the Flag, 1 vs All). Coins come only from winning matches; an inventory opens before each match to buy, sell and repair guns, six armor suits, stims, frags, flashbangs and Molotovs. Killstreaks, spatial sound, crosshair and graphics settings.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="description" content="Breachline, a tactical first-person shooter in one HTML file.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -174,10 +174,8 @@ kbd { display: inline-block; min-width: 26px; padding: 1px 7px; border: 1px soli
 #vitals .suit.none .icon { opacity: .35; }
 #vitals .suit.stowed { opacity: .55; }
 #money { position: absolute; left: var(--safe-l); bottom: calc(var(--safe-b) + 86px); font-size: 27px; line-height: 1.1; color: var(--good); text-shadow: 0 1px 2px #000, 0 0 4px #000; }
-#gains { position: absolute; left: var(--safe-l); bottom: calc(var(--safe-b) + 118px); display: flex; flex-direction: column-reverse; gap: 1px; font-size: 18px; text-shadow: 0 1px 2px #000, 0 0 4px #000; }
-#gains li { transition: opacity .4s; }
-#gains b { color: var(--good); margin-right: 7px; font-weight: 700; }
-#gains .bad b { color: var(--danger); }
+#losses { position: absolute; left: var(--safe-l); bottom: calc(var(--safe-b) + 118px); font-size: 18px; color: var(--danger); text-shadow: 0 1px 2px #000, 0 0 4px #000; }
+#losses li { transition: opacity .4s; }
 #status { position: absolute; left: var(--safe-l); top: calc(var(--safe-t) + 246px); display: grid; gap: 3px; font-size: 16px; text-shadow: 0 1px 2px #000, 0 0 4px #000; }
 #status span { display: flex; align-items: center; gap: 7px; }
 #status .seen { color: #ff9d7f; font-size: 18px; }
@@ -294,8 +292,6 @@ kbd { display: inline-block; min-width: 26px; padding: 1px 7px; border: 1px soli
 .seg label + label span { border-left: 1px solid var(--line); }
 .seg label:hover span { background: rgba(239, 231, 214, .08); }
 .seg input:checked + span { background: var(--side); color: var(--ink); }
-.seg small { font-size: 14px; font-weight: 500; }
-.tall .seg span { align-content: center; gap: 4px; min-height: 52px; }
 .stepper { display: flex; align-items: stretch; border: 1px solid var(--line); border-radius: 4px; overflow: hidden; background: rgba(20, 18, 14, .5); }
 .stepper button { flex: none; width: 58px; min-height: 48px; border: 0; background: rgba(239, 231, 214, .08); font: 600 30px/1 var(--cond); }
 .stepper button:hover { background: var(--side); color: var(--ink); }
@@ -358,7 +354,14 @@ input[type=range]::-moz-range-thumb { width: 14px; height: 26px; background: var
 #modes label:has(input:focus-visible) { outline: 3px solid var(--bone); outline-offset: -1px; }
 #options { display: grid; gap: 3px; }
 #options .field > .help { margin-top: -1px; }
-#lobby .actions { position: sticky; bottom: 0; display: flex; gap: 8px; margin-top: auto; padding: 8px 0 18px; background: linear-gradient(180deg, rgba(17, 15, 11, 0), rgb(17, 15, 11) 12px); }
+#offer { flex: 1 1 100%; color: var(--mute); }
+#offer b { color: var(--good); font-weight: 600; }
+#lobby .actions { position: sticky; bottom: 0; display: flex; flex-wrap: wrap; gap: 8px; margin-top: auto; padding: 8px 0 18px; background: linear-gradient(180deg, rgba(17, 15, 11, 0), rgb(17, 15, 11) 12px); }
+#lobbyBag { flex: 1 1 100%; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 1px 10px; align-items: center; padding: 6px 14px 8px; text-align: left; }
+#lobbyBag b { font: 600 23px/1.1 var(--cond); }
+#lobbyBag kbd { justify-self: start; }
+#lobbyGear { grid-column: 1 / -1; font: 400 14.5px/1.25 var(--text); color: var(--mute); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.money { font: 700 30px/1 var(--cond); color: var(--good); }
 #deploy { flex: 1; min-height: 58px; font-size: 27px; font-weight: 700; }
 #lobby .actions .btn:not(.go) { min-height: 58px; }
 
@@ -366,7 +369,7 @@ input[type=range]::-moz-range-thumb { width: 14px; height: 26px; background: var
 #shop .sheet { width: min(1240px, calc(100vw - 24px)); }
 #shop .head { align-items: center; }
 #shop .cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.16fr); gap: 24px; }
-#shop .money { font: 700 38px/1 var(--cond); color: var(--good); }
+#shop .money { font-size: 38px; }
 #shop h3 { margin-bottom: 8px; }
 #shopClock { margin-left: auto; font: 600 22px/1 var(--cond); color: var(--bone); }
 #shopClock b { display: inline-block; min-width: 1.2em; margin-left: 4px; font-size: 38px; vertical-align: -4px; }
@@ -454,6 +457,91 @@ input[type=range]::-moz-range-thumb { width: 14px; height: 26px; background: var
 #bag .extras { display: flex; flex-wrap: wrap; gap: 8px 16px; margin-top: 18px; align-items: center; color: var(--mute); }
 #slots li.more { color: var(--mute); }
 
+/* Inventory between matches: the same cards, with everything on them that can be done */
+#stash { z-index: 31; }
+#sights, #settings, #controls { z-index: 32; }
+#stash .sheet { width: min(1280px, calc(100vw - 24px)); padding-top: 0; }
+#stash .sheet:focus { outline: none; }
+#stash .head { position: sticky; top: 0; z-index: 2; align-items: center; flex-wrap: nowrap; margin: 0 -24px 14px; padding: 14px 24px 12px; background: #1b1812; border-bottom: 1px solid var(--line); border-radius: 6px 6px 0 0; }
+#stash .money { flex: 1; font-size: 38px; }
+#stash .head .btn { flex: none; }
+#stash .cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0 22px; margin-bottom: 14px; }
+#stash h3 { margin-bottom: 8px; }
+#stash .help { margin-top: 14px; color: var(--mute); }
+.kept-guns, .kept-suits { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.kept-goods { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; }
+#stash .own { grid-template-rows: auto auto 1fr auto; padding: 9px 11px 10px; }
+#stash .own:hover { background: rgba(239, 231, 214, .05); border-color: var(--line); }
+#stash .own.on, #stash .own.on:hover { border-color: var(--side); background: rgba(239, 231, 214, .1); }
+#stash .own > img { height: 60px; }
+#stash .ware > img { opacity: .55; }
+#stash .own:not(.goods).ware b { grid-column: 1 / -1; }
+#stash .own.suit.ware b { grid-column: 2 / -1; }
+#stash .own:focus-visible { outline-offset: -2px; }
+#stash .own.suit { grid-template-columns: 62px minmax(0, 1fr) auto; grid-template-rows: repeat(5, auto) 1fr; gap: 2px 12px; }
+#stash .own.suit > img { grid-column: 1; grid-row: 1 / 6; width: 62px; height: 92px; }
+#stash .own.goods { grid-template-columns: 38px minmax(0, 1fr); grid-template-rows: auto auto 1fr auto; gap: 1px 9px; }
+#stash .own.goods > img { grid-column: 1; grid-row: 1 / 3; width: 38px; height: 42px; }
+#stash .own.goods b { grid-column: 2; align-self: end; font-size: 19px; }
+#stash .own.goods .state { grid-column: 2; padding: 0; border: 0; }
+#stash .own.goods .fact { margin-top: 5px; }
+#stash .own.goods:not(.ware) .state { color: var(--good); }
+.own .acts { grid-column: 1 / -1; align-self: end; display: flex; flex-wrap: wrap; gap: 6px; margin-top: 5px; }
+.own .acts .btn { flex: 1 1 auto; display: flex; align-items: center; justify-content: center; gap: 7px; min-height: 40px; padding: 0 9px; font-size: 17px; white-space: nowrap; }
+.touch .own .acts .btn { min-height: 44px; }
+.btn.poor .cost { background: radial-gradient(circle at 10px 50%, transparent 2.6px, var(--danger) 3.2px); }
+.good .sell .cost { padding: 0; color: var(--good); background: none; clip-path: none; }
+.good .sell .cost::before { content: '+'; }
+.good .sell.sure { background: var(--good); border-color: transparent; color: var(--ink); }
+.good .sell.sure .cost { color: inherit; }
+#stash .head .cost { margin-left: 8px; color: var(--good); }
+.own.broken .bar { background: rgba(240, 106, 76, .5); }
+@media (max-width: 1080px) {
+  #stash .cols { grid-template-columns: minmax(0, 1fr); gap: 14px; }
+  .kept-guns, .kept-suits, .kept-goods { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (max-width: 760px), (max-height: 520px) {
+  #stash .sheet { width: calc(100vw - 16px); margin: 8px auto; padding: 0 10px 12px; }
+  #stash .head { gap: 8px; margin: 0 -10px 10px; padding: 8px 10px; }
+  #stash .head .btn { padding: 0 14px; font-size: 18px; }
+  #stash h2, #stash .money { font-size: 27px; }
+  #stash h3 { margin-bottom: 5px; font-size: 19px; }
+  .kept-guns, .kept-suits, .kept-goods { gap: 6px; }
+  #stash .own { padding: 7px 9px 8px; }
+  #stash .own:not(.goods):not(.suit) > img { height: 44px; }
+  #stash .own.suit { grid-template-columns: 48px minmax(0, 1fr) auto; }
+  #stash .own.suit > img { display: block; width: 48px; height: 78px; }
+  #stash .own.suit b { grid-column: 2; }
+  #stash .own.suit .state { grid-column: 3; }
+  #stash .own.suit .fact, #stash .own.suit .bar { grid-column: 2 / -1; }
+  .own .acts { gap: 5px; }
+  .own .acts .btn { padding: 0 6px; gap: 5px; font-size: 16px; }
+  .own .acts .cost { font-size: 16px; }
+}
+@media (max-height: 520px) {
+  /* Little height: the inventory shares a row with Deploy */
+  #lobbyBag { flex: 1 1 58%; order: 1; min-height: 46px; padding: 0 12px; }
+  #lobbyBag kbd, #lobbyGear { display: none; }
+  #lobbyBag .money { grid-column: 3; font-size: 24px; }
+  #offer { font-size: 15px; }
+  #lobby .actions .btn:not(.go):not(#lobbyBag) { order: 2; flex: 1 1 auto; }
+}
+@media (max-width: 760px) {
+  .kept-guns, .kept-goods { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .kept-suits { grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); }
+}
+@media (max-width: 560px) {
+  #stash h2 { display: none; }
+  #stash .head { flex-wrap: wrap; }
+  #stash .head [data-act="restock"] { order: 5; flex: 1 1 100%; }
+}
+@media (min-width: 1700px) {
+  /* Room for the soldier: they stand beside the sheet in what is being bought */
+  #stash.beside { background: linear-gradient(90deg, rgba(14, 12, 9, 0) 420px, rgba(14, 12, 9, .8) 680px); }
+  #stash.beside .sheet { margin-right: 32px; }
+  body:has(#stash.beside:not([hidden])) #lobby { visibility: hidden; }
+}
+
 #shop .extras { display: flex; flex-wrap: wrap; gap: 8px 10px; margin-top: 14px; align-items: center; }
 #shop .extras .cost { margin-left: 4px; color: var(--good); }
 #shop .extras .cost:empty { display: none; }
@@ -496,6 +584,12 @@ input[type=range]::-moz-range-thumb { width: 14px; height: 26px; background: var
 #over .facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(92px, 1fr)); gap: 10px 16px; margin: 16px 0; }
 #over .facts dt { color: var(--mute); font: 600 16px/1.1 var(--cond); }
 #over .facts dd { font: 700 32px/1.05 var(--cond); }
+.payout { display: grid; gap: 3px; margin: 14px 0; padding: 11px 16px 12px; border-left: 4px solid var(--good); background: rgba(169, 208, 119, .1); font: 600 20px/1.2 var(--cond); }
+.payout div { display: flex; justify-content: space-between; gap: 16px; }
+.payout dd { color: var(--good); }
+.payout .sum { margin-top: 4px; padding-top: 6px; border-top: 1px solid var(--line); font-size: 25px; }
+.payout.none { border-color: var(--line); background: rgba(239, 231, 214, .06); }
+.payout.none div:first-child dd { color: var(--mute); }
 .actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
 #toast { position: absolute; z-index: 60; left: 50%; bottom: 25%; transform: translateX(-50%); max-width: min(560px, 92vw); padding: 9px 18px; background: rgba(18, 16, 12, .92); border: 1px solid var(--line); border-radius: 4px; text-align: center; opacity: 0; pointer-events: none; transition: opacity .25s; }
 #toast.on { opacity: 1; }
@@ -568,7 +662,7 @@ body:not(.watching) #touch .t-next, body:not(.watching) #touch .t-skip { display
   #hpNum, #magNum { font-size: 30px; min-width: 40px; }
   #vitals .hp { min-width: 104px; padding: 5px 10px 7px; }
   #money { bottom: calc(var(--safe-b) + 66px); font-size: 22px; }
-  #gains { bottom: calc(var(--safe-b) + 92px); font-size: 15px; }
+  #losses { bottom: calc(var(--safe-b) + 92px); font-size: 15px; }
   #status { top: calc(var(--safe-t) + 152px); font-size: 15px; }
   #vitals .suit { min-width: 0; width: 148px; padding: 5px 8px 7px; }
   #suitName { font-size: 14px; overflow: hidden; text-overflow: ellipsis; }
@@ -688,7 +782,6 @@ body:not(.watching) #touch .t-next, body:not(.watching) #touch .t-skip { display
   #lobby .range, #lobby .switch { min-height: 38px; }
   #lobby .range input { height: 38px; }
   #deploy, #lobby .actions .btn:not(.go) { min-height: 50px; }
-  #lobby .tall .seg span { min-height: 46px; }
   .stepper button { min-height: 44px; }
   #lobby h1 { font-size: clamp(48px, 10vh, 76px); }
   #lobby .field > .help { font-size: 14px; }
@@ -810,7 +903,7 @@ body:not(.watching) #touch .t-next, body:not(.watching) #touch .t-skip { display
   <div id="banner" role="status"></div>
   <ol id="kills"></ol>
   <div id="prompt" class="plate"></div>
-  <ol id="gains"></ol>
+  <ol id="losses"></ol>
   <div id="money" class="num"></div>
   <div id="vitals"></div>
   <div id="status"></div>
@@ -838,6 +931,8 @@ body:not(.watching) #touch .t-next, body:not(.watching) #touch .t-skip { display
     </div>
     <div id="options"></div>
     <div class="actions">
+      <p id="offer"></p>
+      <button id="lobbyBag" class="btn" type="button"><b>Inventory</b><kbd>E</kbd><span id="lobbyCoins" class="money num"></span><span id="lobbyGear"></span></button>
       <button id="deploy" class="btn go" type="button">Deploy</button>
       <button id="lobbySights" class="btn" type="button" title="Crosshair, sights and lasers">Crosshair</button>
       <button id="lobbySettings" class="btn" type="button">Settings</button>
@@ -852,6 +947,7 @@ body:not(.watching) #touch .t-next, body:not(.watching) #touch .t-skip { display
 <section id="sights" class="screen shade" aria-label="Crosshair and sights" hidden></section>
 <section id="controls" class="screen shade" aria-label="Controls" hidden></section>
 <section id="over" class="screen shade" aria-label="Match result" hidden></section>
+<section id="stash" class="screen shade" aria-label="Inventory" hidden></section>
 <div id="toast" role="status"></div>
 
 <!-- Loading screen -->
@@ -903,8 +999,9 @@ body:not(.watching) #touch .t-next, body:not(.watching) #touch .t-skip { display
  *    §20  Movement ........ acceleration/friction model, steps, crouch, jump, gaits
  *    §21  Navigation ...... auto-built nav graph, A*, cover queries
  *    §22  Bots ............ perception, behavior tree, gunfights, objectives
- *    §23  Match ........... tick order, rounds, spawning, damage, coins, killstreaks
- *    §24  Armory .......... prices, purchase rules, how bots shop
+ *    §23  Match ........... tick order, rounds, spawning, damage, killstreaks
+ *    §24  Armory .......... a the player's belongings and what winning pays
+ *                           b prices, purchases, sales, repairs, how bots shop
  *    §25  Game modes ...... Team Deathmatch, Gun Game, Capture the Flag, 1 vs All
  *    §26  HUD ............. a helpers and pictures    b crosshair
  *                           c overlay                 d plans and radar
@@ -912,7 +1009,7 @@ body:not(.watching) #touch .t-next, body:not(.watching) #touch .t-skip { display
  *    §28  Renderer ........ quality presets, shadows, HDR post-processing, cameras
  *    §29  Sound cues ...... which event makes which sound, announcer lines
  *    §30  Menus ........... a inventory    b lobby with map picker, armory, settings, results
- *                           c crosshair and sights
+ *                           c crosshair and sights             d inventory between matches
  *    §31  Game ............ map loading, match lifecycle, fixed-tick loop
  *    §32  Main ............ start-up
  *    §33  Scaling notes ... how this maps to C++, Python and Java services
@@ -1031,30 +1128,22 @@ const TEAMS = [
 ];
 
 /* ---------------------------------------------------------------- economy --
- * Rewards are written for the $10,000 start. A poorer start multiplies every
- * one of them, so a hardcore match begins with pistols but earns twice as fast. */
+ * The player has a wallet of their own. A first visit finds a few coins in it; after that the only income is winning
+ * matches. While a match runs nobody is paid for anything, and whoever loses it goes home with nothing.
+ *
+ *   payout = score limit * coins per point * crowd  +  kills of the player * coins per kill
+ *
+ * Coins per point and per kill come with the difficulty (`pays`), a mode with rarer points pays more for each of them,
+ * and the crowd grows with the number of enemies. What is owned can be sold again between matches. */
 const ECONOMY = {
-  kill: 300,
-  headshot: 200,
-  assist: 100,
-  flagCapture: 600,
-  flagReturn: 200,
-  roundWin: 1500,
-  // Losing pays a little as well, and more with every loss in a row, so that a side which lost its guns is back in
-  // the match after a round or two instead of being stuck with pistols.
-  roundLoss: [1200, 1900, 2600, 3300],
-  starts: [
-    { coins: 1000, factor: 2, name: 'Hardcore', note: 'Pistols first. Every reward is doubled.' },
-    { coins: 5000, factor: 1.25, name: 'Standard', note: 'A rifle and a vest. Rewards pay 1.25x.' },
-    { coins: 10000, factor: 1, name: 'Loaded', note: 'Buy nearly anything. Rewards pay 1x.' },
-  ],
-  max: 20000,
-  assistDamage: 35, // minimum damage that earns an assist
+  first: 5000, // what a new player finds in the wallet
+  most: 9999990, // and as much as fits into it
+  crowd: [0.7, 0.05], // share of the pay on an empty field, and what each enemy adds: six of them make it whole
+  resale: { gun: 0.9, goods: 0.95, suit: 0.9 }, // share of the price that comes back: guns; unused grenades and stims; suits
+  repair: 0.2, // share of a suit's price that it costs to make a broken one as good as new
+  assistDamage: 35, // minimum damage that counts as an assist
   assistWindow: 12, // seconds the damage stays "recent"
 };
-
-/** The starting preset with this many coins; the middle one if there is no such preset. */
-const startPreset = coins => ECONOMY.starts.find(s => s.coins === coins) || ECONOMY.starts[1];
 
 /* ----------------------------------------------------------- round schedule --
  *  first   buy phase that opens a match; nobody can move while one runs
@@ -1692,10 +1781,13 @@ const GAIT = {
 };
 
 /* --------------------------------------------------------------- game modes --
- *  rounds    wiping out a side ends the round: coins, reset, buy phase, again
+ *  rounds    wiping out a side ends the round: reset, buy phase, again
  *  respawn   seconds until a fallen fighter is back; 0 means next round
  *  limit     score that wins, unless the lobby says otherwise; always one of the SCORE steps
  *  worth     what one success counts towards it, where that is not a single point
+ *  pays      how much a point is worth in coins, compared with a kill in Team Deathmatch
+ *  purse     share of their purse that bots have in the first round, in later rounds (their guns are paid for by then),
+ *            and for coming back in the middle of a round
  *  guns      whether the Armory Shop sells firearms */
 const MODES = {
   tdm: {
@@ -1708,7 +1800,9 @@ const MODES = {
     respawn: 0,
     unit: ['kill', 'kills'],
     limit: 25,
-    blurb: 'Two teams, one life per round. Wipe the other side to win it. Kills add up across rounds.',
+    pays: 1,
+    purse: [1, 0.5, 0],
+    blurb: 'Two teams, one life per round. Kills add up across the rounds.',
   },
   gungame: {
     id: 'gungame',
@@ -1720,6 +1814,8 @@ const MODES = {
     respawn: 3,
     unit: ['kill', 'kills'],
     limit: 15,
+    pays: 1,
+    purse: [0.5, 0.3, 0.15],
     blurb: 'Your kills hand you the next weapon: pistol, shotgun, MP5, AK-47, sniper. The last kill takes the knife.',
   },
   ctf: {
@@ -1735,6 +1831,8 @@ const MODES = {
     unit: ['point', 'points'],
     worth: 5, // points for a flag brought home
     limit: 15,
+    pays: 3,
+    purse: [1, 0.5, 0.4],
     blurb: 'Bring their flag home while yours is safe. Reinforcements arrive as long as someone on the team stands.',
   },
   survival: {
@@ -1748,12 +1846,17 @@ const MODES = {
     lives: 3,
     unit: ['kill', 'kills'],
     limit: 25,
+    pays: 1,
+    purse: [0.35, 0.22, 1.5], // of the first wave, what every further one adds, and the most
     blurb: 'You alone against up to fifteen hunters, on three lives. Every wave arrives bigger and better equipped.',
   },
 };
 
 /* How many bots a match can hold. */
 const MAX_BOTS = 15;
+
+/** How many of the bots are against the player: all of them without teams, otherwise half, and the odd one as well. */
+const enemiesAmong = (mode, bots) => (mode === 'survival' || !MODES[mode].teams ? bots : Math.ceil(bots / 2));
 
 /** "25 kills", "1 point": a score with its unit. */
 const targetText = (mode, n) => `${n} ${MODES[mode].unit[n === 1 ? 0 : 1]}`;
@@ -1782,6 +1885,8 @@ const targetText = (mode, n) => `${n} ${MODES[mode].unit[n === 1 ? 0 : 1]}`;
  *  fov, sight field of view in degrees and how far it can recognize somebody, meters
  *  grenade, heal   chance to throw a grenade of any kind, to use a stim when there is reason to
  *  streaks    whether bots spend killstreaks
+ *  suit       the heaviest suit a bot buys; `purse` the coins it has for every round
+ *  pays       coins for the player who wins: for each point of the score limit, and for each of their kills
  *  waves      1 vs All: share of the hunters in the first wave, and the wave from which on all of them come
  *
  * All of them move, listen and use cover like people. What sets the levels apart is how quickly they recognize
@@ -1818,8 +1923,10 @@ const DIFFICULTY = {
     streaks: false,
     heal: 0.35,
     suit: 2,
+    purse: 2800,
+    pays: { point: 140, kill: 75 },
     waves: [0.2, 7],
-    blurb: 'Easy. They take 0.4 seconds to react and miss a lot.',
+    blurb: 'Easy. 0.4 s to react, and they miss a lot.',
   },
   regular: {
     id: 'regular',
@@ -1852,8 +1959,10 @@ const DIFFICULTY = {
     streaks: false,
     heal: 0.5,
     suit: 3,
+    purse: 4200,
+    pays: { point: 220, kill: 125 },
     waves: [0.3, 6],
-    blurb: 'Medium. They react after 0.3 seconds and hit about every third shot up close.',
+    blurb: 'Medium. 0.3 s to react, one hit in three up close.',
   },
   hardened: {
     id: 'hardened',
@@ -1886,8 +1995,10 @@ const DIFFICULTY = {
     streaks: true,
     heal: 0.7,
     suit: 4,
+    purse: 5600,
+    pays: { point: 300, kill: 175 },
     waves: [0.4, 5],
-    blurb: 'Tough. They react after 0.2 seconds, fight from cover and flank.',
+    blurb: 'Tough. 0.2 s to react. They fight from cover and flank.',
   },
   veteran: {
     id: 'veteran',
@@ -1920,8 +2031,10 @@ const DIFFICULTY = {
     streaks: true,
     heal: 0.85,
     suit: 5,
+    purse: 7600,
+    pays: { point: 400, kill: 250 },
     waves: [0.45, 5],
-    blurb: 'Hard. They react after 0.1 to 0.15 seconds and punish every mistake.',
+    blurb: 'Hard. 0.1 to 0.15 s to react. They punish mistakes.',
   },
 };
 
@@ -2447,7 +2560,6 @@ const Settings = {
     map: 'dust',
     bots: 11,
     difficulty: 'regular',
-    funds: 5000,
     // The score limit of each mode is remembered on its own: 25 kills say nothing about flags.
     ...Object.fromEntries(Object.values(MODES).map(m => [`limit_${m.id}`, m.limit])),
     armorSystem: true,
@@ -2479,7 +2591,6 @@ const Settings = {
     if (!MAPS[this.data.map]) this.data.map = this.defaults.map;
     if (!['corner', 'key'].includes(this.data.radar)) this.data.radar = this.defaults.radar;
     if (!['white', 'dark'].includes(this.data.glare)) this.data.glare = this.defaults.glare;
-    if (!ECONOMY.starts.some(s => s.coins === this.data.funds)) this.data.funds = this.defaults.funds;
     if (!CROSS_COLORS[this.data.crosshair]) this.data.crosshair = this.defaults.crosshair;
     if (!CROSS_STYLES[this.data.crossStyle]) this.data.crossStyle = this.defaults.crossStyle;
     for (const [key, s] of Object.entries(CROSS_SIZES))
@@ -35442,10 +35553,18 @@ const Armor = {
   give(armor, suit) {
     if (!this.add(armor, suit)) this.wear(armor, suit);
   },
-  /** Everything as good as new. */
-  mend(armor) {
-    for (const suit of armor.owned.keys()) armor.owned.set(suit, this.full(armor, suit));
-    armor.dur = this.full(armor);
+  /** Make a suit as good as new. */
+  mend(armor, suit = armor.suit) {
+    if (!armor.owned.has(suit)) return;
+    armor.owned.set(suit, this.full(armor, suit));
+    if (armor.suit === suit) armor.dur = this.full(armor, suit);
+  },
+  /** Part with a suit. */
+  drop(armor, suit) {
+    armor.owned.delete(suit);
+    if (armor.suit !== suit) return;
+    armor.suit = armor.dur = 0;
+    armor.stowed = false;
   },
   /** Lose everything, as bots do when they fall. */
   strip(armor) {
@@ -36877,6 +36996,23 @@ class WeaponController {
     this.owned.push(id);
     this.load(id);
     return 'bag';
+  }
+  /** Part with a gun and its ammunition. The next one of its kind moves up to the key that is free now. */
+  drop(id) {
+    const at = this.owned.indexOf(id);
+    if (at < 0) return;
+    this.owned.splice(at, 1);
+    delete this.ammo[id];
+    const isPistol = gun => WEAPONS[gun].kind === 'pistol',
+      others = this.owned.filter(gun => isPistol(gun) === isPistol(id));
+    if (isPistol(id)) {
+      if (this.pistol === id) this.pistol = others[0] || null;
+    } else {
+      const ready = [this.primary, this.second].filter(gun => gun && gun !== id);
+      [this.primary = null, this.second = null] = [...new Set([...ready, ...others])];
+    }
+    if (this.last === id) this.last = this.best();
+    if (this.id === id) this.select(this.best(), true);
   }
   /** Take an owned gun into the hands, from a slot or from the inventory. */
   hold(id) {
@@ -40530,13 +40666,15 @@ class BotBrain {
  * ========================================================================== */
 
 /**
- * One complete match without any graphics: fighters, rules, economy, streaks and the fixed 64 Hz step. The same
+ * One complete match without any graphics: fighters, rules, purchases, streaks and the fixed 64 Hz step. The same
  * class would run on a server.
  */
 class Match {
   /**
-   * @param o { map, nav, mode, bots, difficulty, funds, target, armor, team, name, autoplay, buyTime }
-   *   funds     starting coins, one of ECONOMY.starts
+   * @param o { map, nav, mode, bots, difficulty, funds, outfit, purse, target, armor, team, name, autoplay, buyTime }
+   *   funds     coins in the player's wallet
+   *   outfit    puts what the player owns on their fighter, wallet included, before the first round
+   *   purse     coins each bot can spend on a round, if not those of the difficulty
    *   target    score limit: the kills or points that end the match, one of the SCORE steps
    *   autoplay  true puts a bot brain on the player too (tests, menu backdrop)
    *   buyTime   overrides the opening buy phase (tests)
@@ -40547,8 +40685,9 @@ class Match {
     this.options = o;
     this.rules = MODES[o.mode];
     this.difficulty = DIFFICULTY[o.difficulty];
-    this.economy = startPreset(o.funds);
+    this.purse = o.purse ?? this.difficulty.purse;
     this.target = scoreLimit(o.target || this.rules.limit);
+    this.offer = Payout.offer({ mode: o.mode, limit: this.target, difficulty: o.difficulty, bots: o.bots });
     this.armorOn = o.armor !== false;
     this.tick = 0;
     this.time = 0;
@@ -40560,7 +40699,6 @@ class Match {
     this.paths = 0;
     this.score = [0, 0];
     this.roundsWon = [0, 0];
-    this.losses = [0, 0]; // rounds lost in a row
     this.combatants = [];
     this.seenAt = -99; // last time a bot had the player in sight, for the HUD
     this.searched = new Map(); // per side: when each patch of the map was last looked at
@@ -40576,7 +40714,9 @@ class Match {
       playerTeam = this.rules.id === 'survival' ? TEAM_CT : (o.team ?? TEAM_CT);
     this.player = this.add(o.name || 'You', playerTeam, !!o.autoplay);
     if (o.autoplay) this.player.brain = new BotBrain(this.player, this, skillFor(this.difficulty, false));
-    const enemies = this.rules.id === 'survival' ? o.bots : this.rules.teams ? Math.ceil(o.bots / 2) : 0;
+    this.player.coins = o.funds || 0;
+    o.outfit?.(this.player);
+    const enemies = enemiesAmong(o.mode, o.bots);
     for (let i = 0; i < o.bots; i++) {
       const team = this.rules.teams
         ? i < enemies
@@ -40596,12 +40736,11 @@ class Match {
     bus.emit('matchStart', { match: this });
   }
 
-  /** Create a fighter and give it its starting money. */
+  /** Create a fighter. */
   add(name, team, isBot) {
     const c = new Combatant(this.combatants.length, name, team, isBot);
     c.match = this;
     c.ffa = !this.rules.teams;
-    c.coins = this.economy.coins;
     this.combatants.push(c);
     return c;
   }
@@ -40640,6 +40779,7 @@ class Match {
     this.searched.clear();
     this.uav.clear();
     this.mode.startRound(this.round);
+    for (const c of this.combatants) if (c.isBot) c.coins = this.mode.purse();
     BotShopper.brief(this, seconds);
     bus.emit('buyPhase', { match: this, round: this.round, seconds, until: this.phaseEnd });
   }
@@ -40656,23 +40796,14 @@ class Match {
   }
 
   /**
-   * A side was wiped out or the clock ran down: settle the coins and pause before the next round. `winner` is a team, or
-   * null for a draw.
+   * A side was wiped out or the clock ran down: note who won and pause before the next round. `winner` is a team, or null
+   * for a draw.
    */
   endRound(winner, reason, timeout = false) {
     if (this.phase !== 'live') return;
     this.phase = 'end';
     this.phaseEnd = this.time + ROUND.end;
-    if (winner !== null) {
-      const { roundWin, roundLoss } = ECONOMY,
-        comfort = roundLoss[Math.min(this.losses[1 - winner], roundLoss.length - 1)];
-      this.roundsWon[winner]++;
-      this.losses[winner] = 0;
-      this.losses[1 - winner]++;
-      for (const c of this.combatants)
-        if (c.team === winner) this.pay(c, roundWin, 'Round won');
-        else this.pay(c, comfort, 'Round lost');
-    }
+    if (winner !== null) this.roundsWon[winner]++;
     bus.emit('roundOver', { match: this, round: this.round, winner, reason, timeout });
   }
 
@@ -40776,7 +40907,10 @@ class Match {
     this.mode.equip(c, fell);
     if (c.brain) {
       c.brain.reset();
-      if (reinforce && c.isBot) BotShopper.run(this, c);
+      if (reinforce && c.isBot) {
+        c.coins = this.mode.purse(true);
+        BotShopper.run(this, c);
+      }
     }
     bus.emit('spawn', { c, reinforce });
   }
@@ -40861,7 +40995,7 @@ class Match {
     if (killed) this.kill(victim, attacker, info);
   }
 
-  /** Settle a death: score, money, assist, streak, and what the mode makes of it. */
+  /** Settle a death: score, assist, streak, and what the mode makes of it. */
   kill(victim, attacker, info) {
     victim.alive = false;
     victim.fell = true;
@@ -40881,8 +41015,6 @@ class Match {
         attacker.score.headshots++;
         attacker.score.points += 25;
       }
-      this.pay(attacker, ECONOMY.kill, 'Kill');
-      if (info.headshot) this.pay(attacker, ECONOMY.headshot, 'Headshot');
       let most = ECONOMY.assistDamage - 1;
       for (const [id, log] of victim.damageLog)
         if (id !== attacker.id && this.time - log.time < ECONOMY.assistWindow && log.damage > most) {
@@ -40895,7 +41027,6 @@ class Match {
       if (assist && assist !== victim) {
         assist.score.assists++;
         assist.score.points += 40;
-        this.pay(assist, ECONOMY.assist, 'Assist');
       } else assist = null;
       attacker.streak++;
       attacker.score.bestStreak = Math.max(attacker.score.bestStreak, attacker.streak);
@@ -40911,13 +41042,6 @@ class Match {
   }
 
   /* ------------------------------------------------------------- economy ---- */
-
-  /** Pay a reward, scaled by the starting-coin preset of this match, and say why. */
-  pay(c, base, reason) {
-    const before = c.coins;
-    c.coins = clamp(before + Math.round(base * this.economy.factor), 0, ECONOMY.max);
-    bus.emit('coins', { c, amount: c.coins - before, reason });
-  }
 
   /** May this combatant use the armory right now? */
   canBuy(c) {
@@ -41002,12 +41126,16 @@ class Match {
 
   /* ----------------------------------------------------------------- end ---- */
 
-  /** End the match and announce the winner. */
+  /** End the match, pay the player if it was won, and announce the winner. `winner` is { team } or { combatant }. */
   finish(winner, reason) {
     if (this.phase === 'over') return;
     this.phase = 'over';
     this.phaseEnd = this.time;
-    this.result = { ...winner, reason };
+    const me = this.player,
+      won = winner.combatant ? winner.combatant === me : winner.team === me.team,
+      payout = won ? Payout.settle(this.offer, me.score.kills) : null;
+    if (won) me.coins = Math.min(ECONOMY.most, me.coins + payout.total);
+    this.result = { ...winner, reason, won, payout };
     bus.emit('matchOver', { match: this, result: this.result });
   }
 
@@ -41024,25 +41152,187 @@ class Match {
 
 
 /* ============================================================================
- * §24  ARMORY
+ * §24a  PROFILE
+ * ----------------------------------------------------------------------------
+ * What the player owns outside of a match: a wallet, guns with their
+ * ammunition, armor with the wear it has, grenades and stims.
+ *
+ *   lobby: buy, sell, repair, choose -> dress() a fighter -> match -> take() back what is left -> lobby
+ *
+ * The only income is winning a match. Everything is kept in this browser; where
+ * a page may not store anything, it lasts until the page is closed.
+ * ========================================================================== */
+
+/** What winning is worth. */
+const Payout = {
+  /** The deal before a match: { win, kill, enemies }, coins for the victory and for each kill of the player on top. */
+  offer({ mode, limit, difficulty, bots }) {
+    const { pays } = DIFFICULTY[difficulty],
+      enemies = enemiesAmong(mode, bots),
+      [empty, each] = ECONOMY.crowd;
+    return {
+      win: Math.round((limit * pays.point * MODES[mode].pays * (empty + each * enemies)) / 10) * 10,
+      kill: pays.kill,
+      enemies,
+    };
+  },
+  /** The same deal after a victory with so many kills. */
+  settle(offer, kills) {
+    return { ...offer, kills, total: offer.win + offer.kill * kills };
+  },
+};
+
+/** The player's belongings between matches, and the way they are stored. */
+const Profile = {
+  KEY: 'breachline.profile.v1',
+  data: null,
+
+  /** A new player: a few coins, and the pistol that everybody gets for free. */
+  fresh() {
+    return {
+      coins: ECONOMY.first,
+      guns: [['usp', WEAPONS.usp.reserve]], // [id, rounds in reserve] in the order they were bought
+      slots: [null, null, 'usp'], // long gun, second long gun, pistol
+      hand: 'usp', // the gun that is held first
+      nades: noNades(),
+      kit: Object.fromEntries(CONSUMABLE_IDS.map(id => [id, 0])),
+      suits: {}, // number of the suit: durability left
+      suit: 0, // the one that is on
+      stowed: false,
+      loadout: [], // grenades and stims carried into the last round, for buying them all again
+      played: 0,
+      won: 0,
+    };
+  },
+
+  /** Make sense of whatever was stored: unknown things are dropped, and no number leaves its limits. */
+  read(saved) {
+    const d = this.fresh(),
+      s = saved && typeof saved === 'object' ? saved : {},
+      count = (v, most, none = 0) => (Number.isFinite(v) ? clamp(Math.floor(v), 0, most) : none),
+      isGun = id => Shop.guns.includes(id),
+      isPistol = id => WEAPONS[id].kind === 'pistol',
+      tough = Armor.create(PLAYER_EDGE);
+    d.coins = count(s.coins, ECONOMY.most, d.coins);
+    if (Array.isArray(s.guns))
+      for (const [id, reserve] of s.guns.filter(Array.isArray))
+        if (isGun(id) && !d.guns.some(g => g[0] === id)) d.guns.push([id, count(reserve, MAX_RESERVE)]);
+    const owns = id => d.guns.some(g => g[0] === id),
+      [first, second, pistol] = Array.isArray(s.slots) ? s.slots : [];
+    if (owns(first) && !isPistol(first)) d.slots[0] = first;
+    if (owns(second) && !isPistol(second) && second !== first) d.slots[1] = second;
+    if (owns(pistol) && isPistol(pistol)) d.slots[2] = pistol;
+    if (d.slots.includes(s.hand)) d.hand = s.hand;
+    for (const id of NADE_IDS) d.nades[id] = count(s.nades?.[id], WEAPONS[id].carry);
+    for (const id of CONSUMABLE_IDS) d.kit[id] = count(s.kit?.[id], CONSUMABLES[id].carry);
+    for (let n = 1; n < ARMOR_SUITS.length; n++)
+      if (Number.isFinite(s.suits?.[n])) d.suits[n] = clamp(s.suits[n], 0, Armor.full(tough, n));
+    if (d.suits[s.suit] !== undefined) d.suit = +s.suit;
+    d.stowed = !!d.suit && s.stowed === true;
+    if (Array.isArray(s.loadout))
+      d.loadout = s.loadout.filter(id => NADE_IDS.includes(id) || CONSUMABLE_IDS.includes(id)).slice(0, 20);
+    d.played = count(s.played, 1e9);
+    d.won = count(s.won, d.played);
+    return d;
+  },
+
+  /** Read what an earlier visit left. */
+  load() {
+    let saved = null;
+    try {
+      saved = JSON.parse(localStorage.getItem(this.KEY) || 'null');
+    } catch {
+      /* storage blocked or corrupt: a new player */
+    }
+    this.data = this.read(saved);
+    return this.data;
+  },
+  /** Store everything. */
+  save() {
+    try {
+      localStorage.setItem(this.KEY, JSON.stringify(this.data));
+    } catch {
+      /* storage blocked: it lasts as long as the page */
+    }
+  },
+
+  /**
+   * Put everything on a fighter: wallet, guns, grenades, stims, suits. Where the ladder hands out the guns (`guns` is
+   * false) or armor is off, those stay at home.
+   */
+  dress(c, { guns = true, armor = true } = {}) {
+    const d = this.data,
+      w = c.weapon,
+      a = c.armor;
+    c.coins = d.coins;
+    c.loadout = [...d.loadout];
+    Object.assign(c.kit, d.kit);
+    w.reset();
+    Object.assign(w.nades, d.nades);
+    if (guns) {
+      for (const [id, reserve] of d.guns) {
+        w.owned.push(id);
+        w.ammo[id] = { mag: 0, reserve };
+        w.load(id);
+      }
+      [w.primary, w.second, w.pistol] = d.slots;
+      w.select(d.hand, true);
+    }
+    Armor.strip(a);
+    if (!armor) return;
+    for (const [n, dur] of Object.entries(d.suits)) a.owned.set(+n, dur);
+    if (!d.suit) return;
+    Armor.wear(a, d.suit);
+    a.stowed = d.stowed;
+  },
+
+  /** Take back what is left of all that. What stayed at home is as it was. */
+  take(c, { guns = true, armor = true } = {}) {
+    const d = this.data,
+      w = c.weapon,
+      a = c.armor;
+    d.coins = c.coins;
+    d.loadout = [...(c.loadout || [])];
+    d.nades = { ...w.nades };
+    d.kit = { ...c.kit };
+    if (guns) {
+      d.guns = w.owned.map(id => [id, w.ammo[id].reserve]);
+      d.slots = [w.primary, w.second, w.pistol];
+      d.hand = d.slots.includes(w.id) ? w.id : w.best();
+    }
+    if (!armor) return;
+    d.suits = Object.fromEntries([...a.owned.keys()].map(n => [n, Armor.left(a, n)]));
+    d.suit = a.suit;
+    d.stowed = a.stowed;
+  },
+};
+
+
+/* ============================================================================
+ * §24b  ARMORY
  * ----------------------------------------------------------------------------
  * One price list and one set of rules for players and bots.
- *   item ids:  a weapon or grenade id | 'ammo:<gun>' | 'suit:N' | a consumable id | 'repair'
+ *   item ids:  a weapon or grenade id | 'ammo:<gun>' | 'suit:N' | a consumable id
+ *              'repair:N' | 'repair' for the suit that is on
  *
  * A gun or a suit is bought once and belongs to its buyer from then on. What can
- * be bought again and again is what gets used up: ammunition, grenades, stims.
+ * be bought again and again is what gets used up: ammunition, grenades, stims,
+ * and the durability of a suit. Between matches the armory also buys back.
  * ========================================================================== */
+
+/** The armory between matches. It is always open, sells everything, and is the only place that takes things back. */
+const Depot = { armorOn: true, rules: MODES.tdm, live: false, sells: true, canBuy: () => true };
 
 const Shop = {
   guns: ['usp', 'glock', 'nova', 'mp5', 'ak47', 'awp'],
   /** Keys of what gets used up, while the armory is open. The guns are on 1 to 6, the suits on Shift with 1 to 6. */
   keys: { frag: '7', flash: 'F', molotov: 'M', medkit: '8', adrenaline: '9', nano: '0' },
 
-  /** Cost of making every suit in the wardrobe as good as new. */
-  repairPrice(a) {
-    let sum = 0;
-    for (const n of a.owned.keys()) sum += ARMOR_SUITS[n].price * 0.5 * (1 - Armor.left(a, n) / Armor.full(a, n));
-    return Math.ceil(sum / 10) * 10;
+  /** Cost of making a suit as good as new: the more of its durability is gone, the more. */
+  repairPrice(a, suit = a.suit) {
+    if (!a.owned.has(suit)) return 0;
+    const gone = 1 - Armor.left(a, suit) / Armor.full(a, suit);
+    return Math.ceil((ARMOR_SUITS[suit].price * ECONOMY.repair * gone) / 10) * 10;
   },
 
   /** { price, ok, owned, reason } for the interface. */
@@ -41062,8 +41352,10 @@ const Shop = {
       owned = a.owned.has(+what);
       if (!match.armorOn) reason = 'Armor is off in this match';
     } else if (kind === 'repair') {
-      price = this.repairPrice(a);
-      if (!price) reason = a.owned.size ? 'No damage' : 'No armor yet';
+      const suit = +(what || a.suit);
+      price = this.repairPrice(a, suit);
+      if (!a.owned.has(suit)) reason = 'No armor to repair';
+      else if (!price) reason = 'No damage';
     } else if (CONSUMABLES[item]) {
       price = CONSUMABLES[item].price;
       if (c.kit[item] >= CONSUMABLES[item].carry) reason = 'Carrying the maximum';
@@ -41098,8 +41390,12 @@ const Shop = {
     const w = c.weapon,
       [kind, what] = item.split(':');
     if (kind === 'ammo') w.restock(what);
-    else if (kind === 'repair') Armor.mend(c.armor);
-    else if (kind === 'suit') {
+    else if (kind === 'repair') {
+      const a = c.armor,
+        suit = +(what || a.suit);
+      Armor.mend(a, suit);
+      if (!a.dur) Armor.wear(a, suit); // the one that is on is broken, so the mended one takes its place
+    } else if (kind === 'suit') {
       if (c.isBot) Armor.give(c.armor, +what);
       else return Armor.add(c.armor, +what) ? 'body' : 'bag';
     } else if (CONSUMABLES[item]) c.kit[item]++;
@@ -41112,6 +41408,37 @@ const Shop = {
     return null;
   },
 
+  /**
+   * What the armory pays for something that is owned: 90% of the price for a gun, 95% for a grenade or a stim, which is
+   * unused as long as it is there. For a suit it is 90% as well, less what the armory has to spend on its repair.
+   */
+  resale(c, item) {
+    const [kind, what] = item.split(':'),
+      { gun, goods, suit } = ECONOMY.resale,
+      share = (price, k) => Math.floor(price * k + 1e-6);
+    if (kind === 'suit')
+      return c.armor.owned.has(+what) ? share(ARMOR_SUITS[+what].price, suit) - this.repairPrice(c.armor, +what) : 0;
+    if (CONSUMABLES[item]) return c.kit[item] ? share(CONSUMABLES[item].price, goods) : 0;
+    if (WEAPONS[item].kind === 'grenade') return c.weapon.nades[item] ? share(WEAPONS[item].price, goods) : 0;
+    return c.weapon.owns(item) ? share(WEAPONS[item].price, gun) : 0;
+  },
+  /** Take something back for coins, which only happens between matches. Returns how many, 0 if there is no deal. */
+  sell(match, c, item) {
+    const price = match.sells ? this.resale(c, item) : 0,
+      [kind, what] = item.split(':');
+    if (!price) {
+      bus.emit('buyDenied', { c, item, reason: match.sells ? 'Nothing to sell' : 'Things are sold between matches' });
+      return 0;
+    }
+    if (kind === 'suit') Armor.drop(c.armor, +what);
+    else if (CONSUMABLES[item]) c.kit[item]--;
+    else if (WEAPONS[item].kind === 'grenade') c.weapon.nades[item]--;
+    else c.weapon.drop(item);
+    c.coins = Math.min(ECONOMY.most, c.coins + price);
+    bus.emit('sold', { c, item, price });
+    return price;
+  },
+
   /** The things that get used up, as a shopping list: grenades and stims. */
   snapshot(c) {
     const list = [];
@@ -41119,21 +41446,42 @@ const Shop = {
     for (const id of CONSUMABLE_IDS) for (let i = 0; i < c.kit[id]; i++) list.push(id);
     return list;
   },
-  /** What was carried into the last round and is gone now. */
+  /** What was carried into the last round and is gone now, and the repair of the suit that is on. */
   missing(match, c) {
-    const have = this.snapshot(c);
-    return (c.loadout || []).filter(item => {
-      const i = have.indexOf(item);
-      if (i >= 0) have.splice(i, 1);
-      return i < 0;
-    });
+    const have = this.snapshot(c),
+      gone = (c.loadout || []).filter(item => {
+        const i = have.indexOf(item);
+        if (i >= 0) have.splice(i, 1);
+        return i < 0;
+      });
+    return match.armorOn && this.repairPrice(c.armor) ? ['repair', ...gone] : gone;
   },
   /** Buy all of that again as far as the coins go. Returns the number of things bought. */
   rebuy(match, c) {
+    const list = this.missing(match, c);
     let n = 0;
-    for (const item of this.missing(match, c)) if (this.quote(match, c, item).ok && this.buy(match, c, item)) n++;
-    if (!n) bus.emit('buyDenied', { c, item: 'rebuy', reason: 'Nothing used up since last round' });
+    for (const item of list) if (this.quote(match, c, item).ok && this.buy(match, c, item)) n++;
+    if (!n)
+      bus.emit('buyDenied', {
+        c,
+        item: 'rebuy',
+        reason: list.length ? 'Not enough coins' : 'Nothing has been used up',
+      });
     return n;
+  },
+  /**
+   * Does the player lack something they can pay for: a better gun than the pistol, a suit that still holds, a repair,
+   * or grenades and stims that were used up? Only then does the armory open by itself.
+   */
+  lacks(match, c) {
+    const pays = item => this.quote(match, c, item).ok,
+      suits = ARMOR_SUITS.map((_, n) => `suit:${n}`).slice(1),
+      whole = [...c.armor.owned.keys()].some(n => Armor.left(c.armor, n) > 0);
+    return (
+      this.missing(match, c).some(pays) ||
+      (match.rules.guns && !c.weapon.primary && this.guns.filter(id => WEAPONS[id].slot === 1).some(pays)) ||
+      (match.armorOn && !whole && suits.some(pays))
+    );
   },
 
   /** Change into another suit that is owned. For the one that is on, this takes it off or puts it back on. */
@@ -41334,19 +41682,28 @@ class GameMode {
   shopAnywhere() {
     return false;
   }
+  /**
+   * Coins that a bot can spend now: at the start of a round, or `late` when it comes back in the middle of one. In the
+   * first round all have about the same; later on some have saved a lot and others next to nothing.
+   */
+  purse(late = false) {
+    const [first, again, back] = this.rules.purse,
+      { purse, round } = this.match;
+    if (round === 1 && !late) return Math.round(purse * first * randRange(0.75, 1.25));
+    return Math.round(purse * (late ? back : again) * randRange(0.2, 1.8));
+  }
 
   /**
-   * What a fighter starts a life with: a free pistol, the knife and every gun they ever bought. The player's suits come
-   * back mended, and what they have not used up stays in their pockets. A bot that fell starts without suit, grenades
-   * and stims.
+   * What a fighter starts a life with: a free pistol, the knife and every gun they ever bought, loaded. What the player
+   * has not used up stays in their pockets, and their suit keeps the wear it has. A bot that fell starts without suit,
+   * grenades and stims.
    */
   equip(c, fell) {
     const w = c.weapon,
       inHand = w.id === w.second ? w.second : null;
     w.renew();
     if (!w.owns('usp')) w.give('usp', false);
-    if (!c.isBot) Armor.mend(c.armor);
-    else if (fell) w.nades = noNades();
+    if (c.isBot && fell) w.nades = noNades();
     w.select(inHand || w.best(), true);
   }
 
@@ -41512,8 +41869,7 @@ class GunGame extends GameMode {
   equip(c, fell) {
     const w = c.weapon;
     w.clear();
-    if (!c.isBot) Armor.mend(c.armor);
-    else if (fell) w.nades = noNades();
+    if (c.isBot && fell) w.nades = noNades();
     w.only(GUN_GAME_LADDER[c.ladder]);
   }
   /** Kills still needed with the present weapon. */
@@ -41654,13 +42010,11 @@ class CaptureTheFlag extends GameMode {
     }
   }
 
-  /** Score, pay the runner and the team, and put the flag back. */
+  /** Score, and put the flag back. */
   capture(f, c) {
     const m = this.match;
     c.score.captures++;
     c.score.points += 300;
-    m.pay(c, ECONOMY.flagCapture, 'Flag captured');
-    for (const o of m.teamOf(c.team)) if (o !== c) m.pay(o, ECONOMY.flagCapture / 2, 'Team capture');
     this.reset(f);
     this.taken[c.team]++;
     this.addScore(c.team);
@@ -41679,7 +42033,6 @@ class CaptureTheFlag extends GameMode {
     if (by) {
       by.score.returns++;
       by.score.points += 75;
-      this.match.pay(by, ECONOMY.flagReturn, 'Flag returned');
     }
     bus.emit('flagReturned', { c: by, flag: f });
   }
@@ -41898,19 +42251,22 @@ class Survival extends GameMode {
     this.size = n;
     return [this.match.player, ...all.slice(0, n)];
   }
-  /** Next wave: fresh hunters with a bigger purse, and the player patched up at the base. */
+  /** Next wave: fresh hunters, and the player patched up at the base. */
   startRound() {
     const m = this.match;
     this.wave++;
-    const purse = m.economy.coins * (0.3 + 0.14 * (this.wave - 1)) + 300 * m.economy.factor * (this.wave - 1);
     this.hunters.forEach((c, i) => {
       c.waveRank = i;
       c.fell = true; // nothing is carried over from the last wave
-      c.coins = Math.min(ECONOMY.max, Math.round(purse * randRange(0.85, 1.15)));
       Armor.strip(c.armor);
     });
     super.startRound();
     bus.emit('wavePrep', { wave: this.wave, count: this.size, boss: this.isBossWave });
+  }
+  /** The first hunters come with little; every wave has more to spend than the one before. */
+  purse() {
+    const [first, more, most] = this.rules.purse;
+    return Math.round(this.match.purse * Math.min(most, first + more * (this.wave - 1)) * randRange(0.75, 1.25));
   }
   /** The hunt begins. */
   live() {
@@ -41959,7 +42315,7 @@ class Survival extends GameMode {
     bus.emit('waveTimeout', { wave: this.wave, left: this.left });
     this.match.endRound(null, 'Time is up', true);
   }
-  /** Pay for a cleared wave and pause before the next one. */
+  /** Nobody hunts any more: a short pause before the next wave. */
   clearWave() {
     const m = this.match;
     m.player.score.points += 200;
@@ -42383,7 +42739,7 @@ const Pictures = {
 /* ---------------------------------------------------- §26c  THE HUD ITSELF -- */
 
 /**
- * Everything drawn over the game with HTML: crosshair, health, suit, ammunition, coins, grenade gauge and fuse, kill
+ * Everything drawn over the game with HTML: crosshair, health, suit, ammunition, wallet, grenade gauge and fuse, kill
  * feed, markers, countdowns and scoreboard. While a fallen player watches a teammate, it shows that teammate's state.
  */
 class Hud {
@@ -42425,7 +42781,7 @@ class Hud {
     this.bannerUntil = 0;
     this.shieldNote = this.coverNote = -9;
     // Empty everything a previous match may have left.
-    for (const id of ['feed', 'kills', 'gains', 'arcs', 'tags', 'banner', 'prompt', 'status']) $(id).replaceChildren();
+    for (const id of ['feed', 'kills', 'losses', 'arcs', 'tags', 'banner', 'prompt', 'status']) $(id).replaceChildren();
     $('status').__text = this.promptText = null;
     this.tagPool = [];
     for (const id of ['death', 'watch', 'fuse', 'throw', 'phase']) $(id).hidden = true;
@@ -42442,28 +42798,26 @@ class Hud {
   /** Subscribe to everything that is worth telling the player about. */
   listen(match, me) {
     const mine = c => c === me,
-      on = (type, fn) => this.off.push(bus.on(type, fn)),
-      pay = base => `+${money(base * match.economy.factor)}`;
+      on = (type, fn) => this.off.push(bus.on(type, fn));
     // Fighting.
     on('hit', e => this.onHit(e));
     on('kill', e => this.onKill(e));
     on('shot', e => {
       if (mine(e.c)) this.stats.shots++;
     });
-    on('coins', e => {
-      if (mine(e.c) && e.amount > 0) this.gain(`+${money(e.amount)}`, e.reason);
-    });
     on('armorBreak', e => {
       if (!mine(e.c)) return;
-      this.gain(ARMOR_SUITS[e.suit].name, 'broken', true);
-      const spare = [...me.armor.owned.keys()].some(n => Armor.left(me.armor, n) > 0);
-      if (spare)
-        this.toast(
-          this.game.input.touch
+      this.line('losses', `${ARMOR_SUITS[e.suit].name} broken`, 2.6, 3);
+      const spare = [...me.armor.owned.keys()].some(n => Armor.left(me.armor, n) > 0),
+        { touch } = this.game.input;
+      this.toast(
+        !spare
+          ? `Suit broken. The armory repairs it for ${money(Shop.repairPrice(me.armor))}.`
+          : touch
             ? 'Suit broken. The bag holds another one.'
             : 'Suit broken. Press E to change into another one.',
-          4,
-        );
+        4,
+      );
     });
     on('shielded', e => {
       if (mine(e.attacker) && match.time - this.shieldNote > 2) {
@@ -42502,7 +42856,7 @@ class Hud {
           : e.winner === null
             ? 'Round drawn'
             : `${TEAMS[e.winner].name} win round ${e.round}`,
-        e.winner === me.team ? `${e.reason}. ${pay(ECONOMY.roundWin)} for each of you.` : `${e.reason}.`,
+        `${e.reason}.`,
         ROUND.end - 0.2,
       );
     });
@@ -42528,7 +42882,7 @@ class Hud {
         else this.toast(`${e.c.name} called in ${e.streak.id === 'uav' ? 'a UAV' : 'an airstrike'}`);
       }
     });
-    this.listenModes(match, me, mine, on, pay);
+    this.listenModes(match, me, mine, on);
     // Shopping, stims and everything else.
     on('buyDenied', e => {
       if (mine(e.c)) this.toast(e.reason);
@@ -42569,7 +42923,7 @@ class Hud {
   }
 
   /** Ladder, flags and waves, from the player's point of view. */
-  listenModes(match, me, mine, on, pay) {
+  listenModes(match, me, mine, on) {
     on('ladder', e => {
       if (mine(e.c))
         this.banner(
@@ -42609,13 +42963,15 @@ class Hud {
         2.6,
       ),
     );
-    on('waveCleared', e => this.banner(`Wave ${e.wave} cleared`, pay(ECONOMY.roundWin), ROUND.end - 0.2));
-    on('waveTimeout', e =>
+    on('waveCleared', e =>
       this.banner(
-        'Time is up',
-        `${e.left} ${e.left === 1 ? 'hunter pulls' : 'hunters pull'} back. No bonus for this wave.`,
+        `Wave ${e.wave} cleared`,
+        `${match.score[me.team]} of ${targetText('survival', match.target)}`,
         ROUND.end - 0.2,
       ),
+    );
+    on('waveTimeout', e =>
+      this.banner('Time is up', `${e.left} ${e.left === 1 ? 'hunter pulls' : 'hunters pull'} back.`, ROUND.end - 0.2),
     );
     on('lifeLost', e => {
       if (e.lives > 0) this.banner(e.lives === 1 ? 'Last life' : `${e.lives} lives left`, '', 2.4);
@@ -42893,17 +43249,6 @@ class Hud {
     t.classList.add('on');
     clearTimeout(this.toastTimer);
     this.toastTimer = setTimeout(() => t.classList.remove('on'), time * 1000);
-  }
-  /** Line above the coin balance: +$300 Kill. */
-  gain(amount, reason, bad = false) {
-    const row = el('li', { class: bad ? 'bad' : '' }, el('b', { class: 'num' }, amount), reason),
-      list = $('gains');
-    list.prepend(row);
-    while (list.children.length > 5) list.lastChild.remove();
-    setTimeout(() => {
-      row.style.opacity = 0;
-    }, 2400);
-    setTimeout(() => row.remove(), 2900);
   }
   /** Append a line that fades after `time` seconds. */
   line(id, text, time, max) {
@@ -43666,7 +44011,6 @@ class Hud {
         ['Assists', c => c.score.assists, 'opt'],
         ['Headshots', c => c.score.headshots, 'opt'],
         extra,
-        ['Coins', c => (c === me || !me.isEnemy(c) ? money(c.coins) : ''), 'opt'],
         ['Score', c => c.score.points],
       ],
       make = (title, cls, list) =>
@@ -43731,7 +44075,9 @@ class Hud {
           el(
             'p',
             {},
-            `${m.map.spec.name}. Score limit ${targetText(m.rules.id, m.target)}. ${m.difficulty.name} bots, rewards x${m.economy.factor}.`,
+            `${m.map.spec.name}. Score limit ${targetText(m.rules.id, m.target)}. ${m.difficulty.name} bots.`,
+            el('br'),
+            `If you win: ${money(m.offer.win)}, and ${money(m.offer.kill * this.me.score.kills)} for your kills so far.`,
           ),
         ),
         ...this.table(m, this.me),
@@ -44232,12 +44578,12 @@ const CONTROLS = [
   ['Space', 'Jump'],
   ['R', 'Reload'],
   ['1 2 3', 'Long gun (1 again: your second one), pistol, knife'],
-  ['E', 'Inventory: change guns and armor while the match is paused'],
+  ['E', 'Inventory: before Deploy to buy, sell and repair, in a match to change guns and armor'],
   ['G', 'Grenade in hand, again for the next kind: frag, flashbang, Molotov. Hold left click to wind up the throw'],
   ['4 5 6', 'Trauma pack, adrenaline, nano-regen'],
   ['7 8 9 or F', 'Killstreaks: UAV, stim, airstrike'],
   ['Wheel or Q', 'Next weapon, last weapon'],
-  ['B', 'Armory: guns, ammunition, armor and stims, while buying and at your buy zone'],
+  ['B', 'Armory: buy and repair during a match, before each round and at your buy zone'],
   ['T', 'Open the whole map on the radar, and close it'],
   ['X', 'Take armor off or put it on'],
   ['Z', 'Swing the magnifier behind the sight, and back to the side'],
@@ -46305,11 +46651,7 @@ class SoundCues {
         });
     });
 
-    /* coins and interface */
-    on('coins', e => {
-      if (mine(e.c) && e.amount > 0 && this.every('coin', 0.12))
-        audio.play('coin', { gain: 0.32, bus: 'ui', reverb: 0, delay: 0.1 });
-    });
+    /* armory and interface */
     on('bought', e => {
       if (mine(e.c)) audio.play('buy', { gain: 0.6, bus: 'ui', reverb: 0, priority: 1 });
     });
@@ -46525,9 +46867,10 @@ class SoundCues {
 /* ============================================================================
  * §30a  INVENTORY
  * ----------------------------------------------------------------------------
- * What E opens: every gun and every suit the player owns, what of it is in use,
- * and how much is left of it. The match stands still meanwhile, so the loadout
- * can be changed at any time, in the middle of a fight as well as when down.
+ * What E opens during a match: every gun and every suit the player owns, what of
+ * it is in use, and how much is left of it. The match stands still meanwhile, so
+ * the loadout can be changed at any time, in the middle of a fight as well as
+ * when down. Between matches E opens the stash instead (§30d).
  * ========================================================================== */
 
 /** The sheet over the frozen match. The rules behind every click are those of WeaponController and Shop. */
@@ -46596,7 +46939,7 @@ class InventorySheet {
         { class: 'fact' },
         left > 0
           ? `${percent(Armor.resist(a, n))} less damage, −${percent(SUIT_SLOW)} speed`
-          : 'Mended when you return, or repaired in the armory',
+          : `The armory repairs it for ${money(Shop.repairPrice(a, n))}`,
       ),
       el('span', { class: 'bar' }, el('i', { style: `width:${(left / full) * 100}%` })),
       el('span', { class: 'fact num' }, `${Math.ceil(left)} of ${Math.round(full)} durability`),
@@ -46835,12 +47178,13 @@ class Menus {
     this.buildControls();
     this.buildPause();
     this.sights = new SightsSheet(this);
+    this.stash = new StashSheet(game);
     // Esc closes whatever is on top before the game sees the key.
     window.addEventListener(
       'keydown',
       e => {
         if (e.code !== 'Escape') return;
-        for (const id of ['sights', 'settings', 'controls'])
+        for (const id of ['sights', 'settings', 'controls', 'stash'])
           if (!$(id).hidden) {
             e.preventDefault();
             e.stopImmediatePropagation();
@@ -46882,12 +47226,14 @@ class Menus {
     this.close(id);
     // The inventory shows the guns with their attachments, so it is drawn again.
     if (id === 'sights' && this.game.bagOpen) this.game.inventory.show();
+    if (id === 'sights' && !$('stash').hidden) this.stash.draw();
+    if (id === 'stash') this.game.backdrop.aside = false;
     this.returnTo.pop()?.focus({ preventScroll: true });
   }
   /** Open a screen on top of the current one. */
-  showOver(id) {
+  showOver(id, focus) {
     this.returnTo.push(document.activeElement);
-    this.open(id);
+    this.open(id, focus);
   }
   /** Tint the interface in the color of the player's side. */
   sideColor(team) {
@@ -46896,7 +47242,7 @@ class Menus {
 
   /* ------------------------------------------------------------- lobby ---- */
 
-  /** Mode, map, score limit, coins, bots, skill, side, armor and graphics. */
+  /** Mode, map, score limit, bots, skill, side, armor and graphics; and the way into the inventory. */
   buildLobby() {
     const S = Settings.data;
     $('modes').replaceChildren(
@@ -46921,24 +47267,12 @@ class Menus {
     );
     this.buildMaps();
     this.fLimit = Form.field('Score limit', el('div', {}));
-    this.fFunds = Form.field(
-      'Starting coins',
-      Form.segment(
-        'Starting coins',
-        ECONOMY.starts.map(s => [s.coins, [el('b', {}, money(s.coins)), el('small', {}, `rewards ${s.factor}x`)]]),
-        S.funds,
-        v => {
-          Settings.set('funds', v);
-          this.syncLobby();
-        },
-      ),
-    );
-    this.fFunds.classList.add('tall');
     this.bots = Form.slider(
       'Bots',
       { min: 1, max: MAX_BOTS, step: 1, value: S.bots, format: v => this.lineup(v) },
       v => {
         Settings.set('bots', v);
+        this.syncOffer();
       },
     );
     this.bots.lastChild.classList.add('wide');
@@ -46986,16 +47320,9 @@ class Menus {
       v => this.pickQuality(v),
     );
     this.fQuality = Form.field('Graphics', this.lobbyQuality, null);
-    $('options').replaceChildren(
-      this.fLimit,
-      this.fFunds,
-      this.fBots,
-      this.fSkill,
-      this.fSide,
-      this.fArmor,
-      this.fQuality,
-    );
+    $('options').replaceChildren(this.fLimit, this.fBots, this.fSkill, this.fSide, this.fArmor, this.fQuality);
     $('deploy').addEventListener('click', () => this.game.deploy());
+    $('lobbyBag').addEventListener('click', () => this.game.toggleBag());
     $('lobbySettings').addEventListener('click', () => this.showOver('settings'));
     $('lobbySights').addEventListener('click', () => this.sights.open());
     $('lobbyControls').addEventListener('click', () => this.showOver('controls'));
@@ -47038,9 +47365,10 @@ class Menus {
   buildLimit(mode) {
     const key = `limit_${mode}`;
     this.fLimit.children[1].replaceChildren(
-      Form.stepper('Score limit', { ...SCORE, value: Settings.get(key), format: n => targetText(mode, n) }, n =>
-        Settings.set(key, n),
-      ),
+      Form.stepper('Score limit', { ...SCORE, value: Settings.get(key), format: n => targetText(mode, n) }, n => {
+        Settings.set(key, n);
+        this.syncOffer();
+      }),
     );
     this.limitMode = mode;
   }
@@ -47048,7 +47376,7 @@ class Menus {
   /** "11, 6 v 6": number of bots and the teams that makes. */
   lineup(bots) {
     const m = MODES[Settings.get('mode')],
-      enemies = Math.ceil(bots / 2);
+      enemies = enemiesAmong(m.id, bots);
     if (m.id === 'survival') return `1 v ${bots}`;
     return m.teams ? `${bots}, ${bots - enemies + 1} v ${enemies}` : `${bots}, all v all`;
   }
@@ -47067,21 +47395,62 @@ class Menus {
     help(
       this.fLimit,
       {
-        tdm: 'Kills of your side that win the match. Rounds last up to five minutes.',
+        tdm: 'Kills of your side. Rounds last up to five minutes.',
         gungame: 'Kills to win. They are shared out over the ladder, and the last one takes the Golden Knife.',
         ctf: `Points to win the match. A captured flag is worth ${m.worth}. Rounds last up to five minutes.`,
         survival: 'Kills to win. Every wave has five minutes.',
       }[m.id],
     );
-    help(this.fFunds, startPreset(S.funds).note);
     help(this.fSkill, DIFFICULTY[S.difficulty].blurb);
     this.bots.lastChild.textContent = this.lineup(S.bots);
     const map = MAPS[S.map],
       b = map.bounds;
     setText($('mapName'), map.name);
     setText($('mapBlurb'), `${map.blurb} ${b.x1 - b.x0} by ${b.z1 - b.z0} m.`);
-    this.sideColor(solo || !m.teams ? TEAM_CT : S.team);
-    this.game.backdrop?.dress();
+    this.sideShown = solo || !m.teams ? TEAM_CT : S.team;
+    this.sideColor(this.sideShown);
+    this.syncOffer();
+    this.syncBag();
+  }
+  /** What winning the match that is set up here would bring. */
+  syncOffer() {
+    const S = Settings.data,
+      { win, kill } = Payout.offer({
+        mode: S.mode,
+        limit: S[`limit_${S.mode}`],
+        difficulty: S.difficulty,
+        bots: S.bots,
+      });
+    $('offer').replaceChildren(
+      'A win pays ',
+      el('b', { class: 'num' }, money(win)),
+      ', plus ',
+      el('b', { class: 'num' }, money(kill)),
+      ' per kill of yours',
+    );
+  }
+  /** The wallet and what the player would go in with, on the button that opens the inventory; and on the soldier. */
+  syncBag() {
+    const { owner, backdrop } = this.game;
+    if (!owner) return;
+    const { weapon: w, armor: a, kit } = owner,
+      { guns } = MODES[Settings.get('mode')],
+      stims = CONSUMABLE_IDS.reduce((n, id) => n + kit[id], 0),
+      some = (n, one, many) => (n ? [`${n} ${n === 1 ? one : many}`] : []),
+      suit = !Settings.get('armorSystem') || !a.suit || a.stowed ? 'no armor' : ARMOR_SUITS[a.suit].name;
+    setText($('lobbyCoins'), money(owner.coins));
+    setText(
+      $('lobbyGear'),
+      [
+        guns ? [w.primary, w.second, w.pistol].filter(Boolean).map(id => WEAPONS[id].short) : 'Guns from the ladder',
+        a.suit && a.dur <= 0 ? `${suit} (broken)` : suit,
+        some(w.grenades, 'grenade', 'grenades'),
+        some(stims, 'stim', 'stims'),
+      ]
+        .flat()
+        .join(', '),
+    );
+    backdrop?.dress();
   }
 
   /* ---------------------------------------------------------- settings ---- */
@@ -47160,7 +47529,10 @@ class Menus {
         Form.field('', Form.toggle('Show frame rate', S.showFps, set('showFps'))),
         Form.field('Window', this.fullButton, 'In fullscreen the browser also lets the game keep Ctrl+W.'),
         el('h3', {}, 'Rounds'),
-        Form.field('Armory', Form.toggle('Open it by itself when a round starts', S.autoShop, set('autoShop'))),
+        Form.field(
+          'Armory',
+          Form.toggle('Open it before a round if something is missing', S.autoShop, set('autoShop')),
+        ),
         Form.field(
           'Radar',
           Form.segment(
@@ -47279,6 +47651,7 @@ class Menus {
           button('Controls', () => this.showOver('controls')),
           button('Restart match', () => g.deploy()),
           button('Leave match', () => g.leave()),
+          el('p', { class: 'help' }, 'Coins are only paid for a match that is played to the end and won.'),
         ),
       ),
     );
@@ -47301,13 +47674,14 @@ class Menus {
     this.refreshShop();
   }
   /**
-   * What a card or its number key does with a gun or a suit: buy it, and once it is owned, use it. For a gun, `more`
-   * buys a pack of ammunition instead of drawing it.
+   * What a card or its number key does with a gun or a suit: buy it, and once it is owned, use it. A broken suit is
+   * repaired. For a gun, `more` buys a pack of ammunition instead of drawing it.
    */
   pick(item, more = false) {
     const me = this.game.player,
       suit = item.startsWith('suit:') ? +item.slice(5) : 0;
     if (suit ? !me.armor.owned.has(suit) : !me.weapon.owns(item)) return this.buy(item);
+    if (suit && Armor.left(me.armor, suit) <= 0) return this.buy(`repair:${suit}`);
     if (suit) Shop.wear(me, suit);
     else if (more) return this.buy(`ammo:${item}`);
     else me.weapon.hold(item);
@@ -47329,11 +47703,19 @@ class Menus {
       id,
     );
   }
+  /** What a hit with a gun does to somebody without armor, in the hands of this fighter. */
+  static gunFact(id, c) {
+    const { lethal, damage, pellets } = WEAPONS[id],
+      hp = zone => (pellets ? `${pellets} x ` : '') + Math.round(damage[zone] * c.edge.damage);
+    if (lethal) return 'Kills wherever it hits';
+    if (pellets) return `Body ${hp('body')}, limbs ${hp('limb')}`;
+    return `Head ${hp('head')}, body ${hp('body')}, limbs ${hp('limb')}`;
+  }
   /** What a grenade does, in a line. */
   static nadeFact(id) {
     const w = WEAPONS[id];
     if (id === 'flash') return `Blinds all who see it, you too. ${w.fuse} s fuse`;
-    if (w.shatters) return `Fire for ${FIRE.time} s: ${FIRE.inside} HP every half second, through any suit`;
+    if (w.shatters) return `${FIRE.time} s of fire, ${FIRE.inside} HP every ${FIRE.beat} s in any suit`;
     return `Kills within ${w.deadly[0]} m, ${w.deadly.at(-1)} m in the best suit. ${w.fuse} s fuse`;
   }
 
@@ -47343,9 +47725,7 @@ class Menus {
    */
   gunCard(id, i) {
     const w = WEAPONS[id],
-      hit = zone => Math.round(w.damage[zone] * this.game.player.edge.damage),
       bar = (label, v) => el('span', {}, label, el('i', { style: `--v:${Math.round(clamp01(v) * 100)}%` })),
-      n = w.pellets || 1,
       card = {
         id,
         cost: el('span', { class: 'cost num' }),
@@ -47364,13 +47744,7 @@ class Menus {
       el('b', {}, el('kbd', {}, String(i + 1)), w.name),
       card.cost,
       Pictures.img(id, true),
-      el(
-        'span',
-        { class: 'fact' },
-        w.lethal
-          ? 'One hit kills, wherever it lands'
-          : `Head ${hit('head')}, body ${hit('body')}, limbs ${hit('limb')}${n > 1 ? `, x${n}` : ''}`,
-      ),
+      el('span', { class: 'fact' }, Menus.gunFact(id, this.game.player)),
       card.have,
       el(
         'span',
@@ -47493,7 +47867,7 @@ class Menus {
             ),
           ),
         ),
-        el('div', { class: 'extras' }, this.again, service('repair', 'Repair armor'), this.wear, this.shopNote),
+        el('div', { class: 'extras' }, this.again, service('repair', 'Repair suit'), this.wear, this.shopNote),
       ),
     );
     this.refreshShop();
@@ -47510,11 +47884,12 @@ class Menus {
     for (const { node, item, cost } of this.shopItems) {
       const q = Shop.quote(m, me, item),
         suit = item.startsWith('suit:') ? +item.slice(5) : 0,
-        broken = q.owned && Armor.left(a, suit) <= 0;
-      node.disabled = q.owned ? broken : !q.ok;
-      setClass(node, 'owned', q.owned);
-      setClass(node, 'poor', q.reason === 'Not enough coins');
-      setText(cost, q.owned ? 'Owned' : q.price ? money(q.price) : '');
+        broken = q.owned && Armor.left(a, suit) <= 0,
+        mend = broken && Shop.quote(m, me, `repair:${suit}`);
+      node.disabled = broken ? !mend.ok : !q.owned && !q.ok;
+      setClass(node, 'owned', q.owned && !broken);
+      setClass(node, 'poor', (mend || q).reason === 'Not enough coins');
+      setText(cost, broken ? money(mend.price) : q.owned ? 'Owned' : q.price ? money(q.price) : '');
       node.title = q.ok || q.owned ? ARMOR_SUITS[suit]?.note || '' : q.reason;
       if (/zone/.test(q.reason)) blocked = q.reason;
       const have = me.kit[item] ?? w.nades[item];
@@ -47522,7 +47897,15 @@ class Menus {
       if (suit)
         setText(
           node.querySelector('.have'),
-          !q.owned ? '' : broken ? 'Broken' : a.suit !== suit ? 'Click to wear' : a.stowed ? 'Taken off' : 'Worn',
+          !q.owned
+            ? ''
+            : broken
+              ? 'Broken: repair'
+              : a.suit !== suit
+                ? 'Click to wear'
+                : a.stowed
+                  ? 'Taken off'
+                  : 'Worn',
         );
     }
     for (const { id, node, face, cost, have, pack, take } of this.gunCards) {
@@ -47542,7 +47925,7 @@ class Menus {
       take.disabled = w.id === id;
       setText(take, w.id === id ? 'In hands' : 'Equip');
     }
-    // What was used up since the last round would cost this much now.
+    // What was used up since the last round, and the damage of the suit, would cost this much now.
     const missing = Shop.missing(m, me),
       sum = missing.reduce((t, item) => t + Shop.quote(m, me, item).price, 0);
     this.again.disabled = !missing.length || !m.canBuy(me);
@@ -47556,7 +47939,7 @@ class Menus {
         (a.suit
           ? `Wearing ${ARMOR_SUITS[a.suit].name}, ${Math.ceil(a.dur)} of ${Math.round(Armor.full(a))} durability left.`
           : m.armorOn
-            ? 'No armor worn. What you buy stays yours for the whole match.'
+            ? 'No armor worn. What you buy here is yours, after the match as well.'
             : ''),
     );
   }
@@ -47584,7 +47967,7 @@ class Menus {
   /** Final sheet with the player's statistics and the scoreboard. */
   showResult(match, me, stats) {
     const r = match.result,
-      won = r.combatant ? r.combatant === me : r.team === me.team,
+      { won } = r,
       s = me.score,
       fact = (label, value) => el('div', {}, el('dt', {}, label), el('dd', { class: 'num' }, String(value))),
       facts = [
@@ -47611,17 +47994,51 @@ class Menus {
             `${r.reason}. ${match.rules.name} on ${match.map.spec.name}, ${match.difficulty.name} bots, ${clock(match.time)}.`,
           ),
         ),
+        this.payout(match, me),
         el('dl', { class: 'facts' }, ...facts),
         ...this.game.hud.table(match, me),
         el(
           'div',
           { class: 'actions' },
           el('button', { class: 'btn go', type: 'button', onclick: () => this.game.deploy() }, 'Play again'),
+          el(
+            'button',
+            { class: 'btn', type: 'button', onclick: () => this.game.toggleBag() },
+            'Inventory ',
+            el('kbd', {}, 'E'),
+          ),
           el('button', { class: 'btn', type: 'button', onclick: () => this.game.leave() }, 'Change match'),
         ),
       ),
     );
     this.open('over');
+    if (won) audio.play('coin', { gain: 0.6, bus: 'ui', reverb: 0, delay: 0.35 });
+  }
+
+  /** What the match brought, line by line, and what is in the wallet now. */
+  payout(match, me) {
+    const { result, offer, target, rules, difficulty } = match,
+      n = me.score.kills,
+      line = (text, coins, cls = '') =>
+        el('div', { class: cls }, el('dt', {}, text), el('dd', { class: 'num' }, coins)),
+      wallet = line('Your wallet', money(me.coins), 'sum');
+    if (!result.won)
+      return el(
+        'dl',
+        { class: 'payout none' },
+        line(`A defeat pays nothing. A victory was worth ${money(Payout.settle(offer, n).total)}`, money(0)),
+        wallet,
+      );
+    return el(
+      'dl',
+      { class: 'payout' },
+      line(
+        `${targetText(rules.id, target)} against ${offer.enemies} ${difficulty.name} ${offer.enemies === 1 ? 'bot' : 'bots'}`,
+        `+${money(offer.win)}`,
+      ),
+      line(`${n} ${n === 1 ? 'kill' : 'kills'} of yours at ${money(offer.kill)}`, `+${money(offer.kill * n)}`),
+      wallet,
+    );
   }
 }
 
@@ -47837,6 +48254,265 @@ class SightsSheet {
 
 
 /* ============================================================================
+ * §30d  INVENTORY BETWEEN MATCHES
+ * ----------------------------------------------------------------------------
+ * What E opens in the lobby and after a match: the wallet, everything the
+ * player owns, and everything they could own. This is where they buy, sell,
+ * repair and choose what to go in with. Deploy takes all of it along.
+ * ========================================================================== */
+
+/** The sheet itself. The rules behind every button are those of Shop, at the counter of the Depot. */
+class StashSheet {
+  static WIDE = 1700; // from this many pixels on there is room for the soldier beside the sheet
+
+  constructor(game) {
+    this.game = game;
+    this.root = $('stash');
+    this.sure = null; // a sale that was clicked once and waits for the second click
+    this.last = ''; // the button that was clicked last
+    this.at = 0; // and when
+  }
+  /** The stand-in who carries the player's things while no match is running. */
+  get me() {
+    return this.game.owner;
+  }
+
+  /* ----------------------------------------------------------- buttons ---- */
+
+  /**
+   * A button on a card, with the coins it costs or brings. `key` finds it again after the sheet was drawn anew. A quick
+   * second click must not hit whatever has taken the place of the first button, nor answer its question.
+   */
+  action(key, text, coins, run, { off = false, why = '', kind = '' } = {}) {
+    const click = () => {
+      const now = performance.now(),
+        quick = now - this.at < 300;
+      if (quick && (key !== this.last || this.sure)) return;
+      this.last = key;
+      this.at = now;
+      run();
+    };
+    return el(
+      'button',
+      { class: `btn ${kind}`, type: 'button', disabled: off, title: why, 'data-act': key, onclick: click },
+      text,
+      coins ? el('span', { class: 'cost num' }, money(coins)) : null,
+    );
+  }
+  /** Buy something: a gun, a suit, a repair, ammunition, a grenade, a stim. */
+  buy(item, text = 'Buy') {
+    const { price, ok, reason } = Shop.quote(Depot, this.me, item),
+      key = `buy ${item}`;
+    return this.action(key, text, price, () => this.deal(key, 'buy', () => Shop.buy(Depot, this.me, item)), {
+      off: !ok,
+      why: ok ? '' : reason,
+      kind: reason === 'Not enough coins' ? 'poor' : '',
+    });
+  }
+  /** Sell something. A gun or a suit asks once more, because buying it back would cost more than it brought. */
+  sell(item, ask = true) {
+    const key = `sell ${item}`,
+      sure = this.sure === key,
+      run = () => {
+        if (!ask || sure) this.deal(key, 'coin', () => Shop.sell(Depot, this.me, item));
+        else this.draw(key, key);
+      };
+    return this.action(key, sure ? 'Sell now' : 'Sell', Shop.resale(this.me, item), run, {
+      kind: sure ? 'sell sure' : 'sell',
+    });
+  }
+
+  /** Do something, let it be heard, store the result, and show it with the focus where it was. */
+  deal(key, sound, act) {
+    const done = act();
+    audio.play(done ? sound : 'deny', { gain: done ? 0.55 : 0.45, bus: 'ui', reverb: 0 });
+    if (done) this.game.keep();
+    this.draw(key);
+  }
+
+  /* ------------------------------------------------------------- cards ---- */
+
+  /** Card of a gun: its picture, what is loaded or what it does to a body, and what can be done with it. */
+  gun(id) {
+    const { me } = this,
+      w = me.weapon,
+      def = WEAPONS[id],
+      own = w.owns(id),
+      held = w.id === id,
+      key = `take ${id}`;
+    return el(
+      'div',
+      { class: `good own${held ? ' on' : ''}${own ? '' : ' ware'}`, 'data-item': id, tabindex: '-1' },
+      el('b', {}, def.name),
+      own ? el('span', { class: 'state' }, InventorySheet.place(w, id)) : null,
+      own ? Pictures.own(id) : Pictures.img(id, true),
+      el(
+        'span',
+        { class: 'fact num' },
+        own ? `${w.ammo[id].mag} loaded, ${w.ammo[id].reserve} in reserve` : Menus.gunFact(id, me),
+      ),
+      el(
+        'div',
+        { class: 'acts' },
+        own
+          ? [
+              this.action(key, 'Take', 0, () => this.deal(key, 'equip', () => w.hold(id)), {
+                off: held,
+                why: held ? 'In your hands already' : 'Into your hands',
+              }),
+              this.buy(`ammo:${id}`, `+${def.pack[0]}`),
+              def.price ? this.sell(id) : null,
+            ]
+          : this.buy(id),
+      ),
+    );
+  }
+
+  /** Card of a suit: who wears it, what it stops, how much of it is left. */
+  suit(n) {
+    const { me } = this,
+      a = me.armor,
+      { name, awp, note } = ARMOR_SUITS[n],
+      own = a.owned.has(n),
+      left = Armor.left(a, n),
+      full = Armor.full(a, n),
+      on = a.suit === n && !a.stowed && left > 0,
+      key = `wear ${n}`;
+    return el(
+      'div',
+      {
+        class: `good own suit${on ? ' on' : ''}${own ? (left > 0 ? '' : ' broken') : ' ware'}`,
+        'data-item': `suit:${n}`,
+        title: note,
+        tabindex: '-1',
+      },
+      el('img', { src: Pictures.suits[this.game.menus.sideShown][n], alt: '' }),
+      el('b', {}, name),
+      own ? el('span', { class: 'state' }, InventorySheet.wear(a, n)) : null,
+      el('span', { class: 'fact' }, `${percent(Armor.resist(a, n))} less damage`),
+      el('span', { class: 'fact' }, awp ? `Hit by an AWP: −${awp} HP` : 'Hit by an AWP: deadly'),
+      own ? el('span', { class: 'bar' }, el('i', { style: `width:${(left / full) * 100}%` })) : null,
+      el(
+        'span',
+        { class: 'fact num' },
+        own ? `${Math.ceil(left)} of ${Math.round(full)} durability` : `${Math.round(full)} durability`,
+      ),
+      el(
+        'div',
+        { class: 'acts' },
+        own
+          ? [
+              this.action(key, on ? 'Take off' : 'Wear', 0, () => this.deal(key, 'cloth', () => Shop.wear(me, n)), {
+                off: left <= 0,
+                why: left <= 0 ? 'Broken: repair it first' : '',
+              }),
+              left < full ? this.buy(`repair:${n}`, 'Repair') : null,
+              this.sell(`suit:${n}`),
+            ]
+          : this.buy(`suit:${n}`),
+      ),
+    );
+  }
+
+  /** Card of a grenade or a stim: how many are in the pockets. What is still there is unused, so it can go back. */
+  goods(id) {
+    const { me } = this,
+      { name, short, carry, note } = WEAPONS[id] || CONSUMABLES[id],
+      n = me.kit[id] ?? me.weapon.nades[id];
+    return el(
+      'div',
+      {
+        class: `good own goods${n ? '' : ' ware'}`,
+        'data-item': id,
+        title: WEAPONS[id] ? name : note,
+        tabindex: '-1',
+      },
+      el('img', { src: Pictures.shaded[id], alt: '' }),
+      el('b', {}, short),
+      el('span', { class: 'state num' }, `${n} of ${carry}`),
+      el('span', { class: 'fact' }, WEAPONS[id] ? Menus.nadeFact(id) : note),
+      el('div', { class: 'acts' }, this.buy(id), n ? this.sell(id, false) : null),
+    );
+  }
+
+  /* ------------------------------------------------------------- sheet ---- */
+
+  /** Everything that was used up in the last match, and the repair of the suit that is on, in one click. */
+  restock() {
+    const list = Shop.missing(Depot, this.me);
+    if (!list.length) return null;
+    const names = list.map(item => (item === 'repair' ? 'repair' : (WEAPONS[item] || CONSUMABLES[item]).short)),
+      sum = list.reduce((t, item) => t + Shop.quote(Depot, this.me, item).price, 0);
+    return this.action('restock', 'Restock', sum, () => this.deal('restock', 'buy', () => Shop.rebuy(Depot, this.me)), {
+      why: `As before the last round: ${names.join(', ')}`,
+    });
+  }
+
+  /** Draw the sheet. The focus goes back to the button `key`, or to its card; `sure` is the sale that waits. */
+  draw(key = '', sure = null) {
+    const { game, root } = this,
+      top = root.scrollTop,
+      column = (title, cls, cards) => el('section', {}, el('h3', {}, title), el('div', { class: cls }, ...cards));
+    this.sure = sure;
+    root.replaceChildren(
+      el(
+        'div',
+        { class: 'sheet', tabindex: '-1' },
+        el(
+          'div',
+          { class: 'head' },
+          el('h2', {}, 'Inventory'),
+          el('output', { class: 'money num', 'aria-label': 'Your coins' }, money(this.me.coins)),
+          this.restock(),
+          el(
+            'button',
+            { class: 'btn shut', type: 'button', onclick: () => game.toggleBag() },
+            'Close ',
+            el('kbd', {}, 'E'),
+          ),
+          el('button', { class: 'btn go', type: 'button', onclick: () => game.deploy() }, 'Deploy'),
+        ),
+        el(
+          'div',
+          { class: 'cols' },
+          column(
+            'Guns',
+            'kept-guns',
+            Shop.guns.map(id => this.gun(id)),
+          ),
+          column(
+            'Armor',
+            'kept-suits',
+            ARMOR_SUITS.slice(1).map((_, i) => this.suit(i + 1)),
+          ),
+        ),
+        column(
+          'Grenades and stims',
+          'kept-goods',
+          Object.keys(Shop.keys).map(id => this.goods(id)),
+        ),
+        el(
+          'p',
+          { class: 'help' },
+          'All of this comes along when you deploy, and what you do not use up stays yours. Coins come only from ' +
+            'matches you win. Guns and armor sell for 90% of their price, unused grenades and stims for 95%. ' +
+            'Damage lowers what a suit brings.',
+        ),
+      ),
+    );
+    root.scrollTop = top;
+    if (!key) return;
+    // Never on a button that sells: whoever presses Enter twice means to buy twice.
+    const [, item] = key.split(' '),
+      card = [...root.querySelectorAll('[data-item]')].find(node => item?.endsWith(node.dataset.item));
+    (root.querySelector(`[data-act="${key}"]:not(:disabled)`) || card || root.firstChild).focus({
+      preventScroll: true,
+    });
+  }
+}
+
+
+/* ============================================================================
  * §31  GAME
  * ----------------------------------------------------------------------------
  * Owns the life of a match and the frame loop:
@@ -47849,18 +48525,19 @@ class SightsSheet {
  * at high speed. A fallen player may skip ahead: then more ticks run per frame.
  * ========================================================================== */
 
-/** Lobby scenery: a soldier kitted out for the selected mode, standing on the selected map. */
+/** Lobby scenery: the player's soldier with the gun and the suit they would go in with, standing on the selected map. */
 class Backdrop {
-  static KIT = { tdm: ['ak47', 3], gungame: ['nova', 1], ctf: ['mp5', 2], survival: ['awp', 5] };
-
-  constructor(view) {
+  constructor(view, owner) {
     this.view = view;
+    this.owner = owner;
     this.rig = new SoldierRig(view.scene, TEAM_CT);
     this.pose = new Pose();
     this.anim = animState();
     this.time = 0;
     this.still = matchMedia('(prefers-reduced-motion: reduce)').matches;
     this.camera = { yaw: 1.35, dist: 2.75, height: 1.38, look: 1.22 };
+    this.aside = false; // the inventory is open: on a wide screen the soldier stands beside it
+    this.shift = 0; // 0 beside the menu of the lobby, 1 beside the inventory
     this.place();
     this.dress();
   }
@@ -47876,20 +48553,22 @@ class Backdrop {
     this.view.level.probes.sample(b.x, this.ground + 1.3, b.z, light);
     light.set(...b.fill.map((least, i) => Math.max(least, light.getComponent(i))));
   }
-  /** Match the outfit to the lobby choices. */
+  /** Match the outfit to the inventory and the side. */
   dress() {
     const S = Settings.data,
-      [gun, suit] = Backdrop.KIT[S.mode],
+      { weapon, armor } = this.owner,
+      gun = weapon.def.isGun ? weapon.id : weapon.best(),
       team = MODES[S.mode].teams && S.mode !== 'survival' ? S.team : TEAM_CT;
     this.rig.setTeam(team);
     this.rig.setLod(0);
-    this.rig.equip(gun, S.armorSystem ? suit : 0);
+    this.rig.equip(gun, S.armorSystem && Armor.worn(armor) ? armor.suit : 0);
     this.anim.id = gun;
   }
 
   /** Show the lobby soldier and take over the camera. */
   enter() {
     this.rig.group.visible = true;
+    this.aside = false;
     this.view.cinema = (cam, dt) => this.shoot(cam, dt);
     this.place();
     this.dress();
@@ -47926,8 +48605,9 @@ class Backdrop {
     cam.lookAt(s.x, this.ground + c.look, s.z);
     cam.fov = tall ? 46 : 36;
     // Slide the picture so the soldier stands beside the menu, not behind it.
+    this.shift = this.still ? +this.aside : damp(this.shift, +this.aside, 9, dt);
     if (tall) cam.setViewOffset(W, H, 0, H * 0.22, W, H);
-    else cam.setViewOffset(W, H, -W * 0.2, H * 0.05, W, H);
+    else cam.setViewOffset(W, H, lerp(-0.2, W >= StashSheet.WIDE ? 0.36 : -0.2, this.shift) * W, H * 0.05, W, H);
   }
 }
 
@@ -47937,6 +48617,8 @@ class Game {
     this.state = 'boot';
     this.match = null;
     this.player = null;
+    this.owner = null; // carries the player's things while no match is running
+    this.away = false; // the player's things are out in a match and not with the stand-in
     this.shopOpen = false;
     this.wantShop = false; // open the armory with the next frame
     this.bagOpen = false; // the inventory is open and the match stands still
@@ -48015,7 +48697,10 @@ class Game {
     });
     this.hud = new Hud(this);
     this.cues = new SoundCues(this);
-    this.backdrop = new Backdrop(this.view);
+    Profile.load();
+    this.owner = new Combatant(0, Settings.get('name'), TEAM_CT, false);
+    Profile.dress(this.owner);
+    this.backdrop = new Backdrop(this.view, this.owner);
     this.menus = new Menus(this);
     this.inventory = new InventorySheet(this);
     this.menus.mapProgress(this.map.spec.id, 1);
@@ -48126,19 +48811,43 @@ class Game {
     bus.on('kill', ({ victim }) => {
       if (victim === this.player && this.shopOpen) this.closeShop();
     });
-    // The armory opens by itself with every buy phase and closes when the round starts.
+    // What the player owns is stored whenever it has changed for good.
+    for (const type of ['bought', 'armorToggle', 'armorBreak'])
+      bus.on(type, ({ c }) => {
+        if (c === this.player) this.keep();
+      });
+    bus.on('kill', ({ victim }) => {
+      if (victim === this.player) this.keep();
+    });
+    for (const type of ['roundOver', 'matchOver'])
+      bus.on(type, ({ match }) => {
+        if (match === this.match) this.keep();
+      });
+    window.addEventListener('pagehide', () => this.keep());
+    // E opens and closes the inventory in the lobby and after a match, too. In a match the key belongs to Input.
+    window.addEventListener('keydown', e => {
+      if (e.code !== 'KeyE' || e.repeat || e.ctrlKey || e.altKey || e.metaKey) return;
+      if (this.state !== 'lobby' && this.state !== 'over') return;
+      if (!['sights', 'settings', 'controls'].every(id => $(id).hidden)) return;
+      e.preventDefault();
+      this.toggleBag();
+    });
+    // The armory opens by itself with a buy phase if the player lacks something, and closes when the round starts.
     bus.on('buyPhase', ({ match }) => {
-      if (match === this.match) this.wantShop = Settings.get('autoShop');
+      if (match === this.match) this.wantShop = this.mayShop();
     });
     bus.on('roundLive', ({ match }) => {
       if (match !== this.match) return;
       this.wantShop = false;
       if (this.shopOpen) this.closeShop();
     });
-    bus.on('matchOver', ({ match }) => {
+    bus.on('matchOver', ({ match, result }) => {
       if (match === this.match) {
         if (this.shopOpen) this.closeShop();
         this.endAt = 2.4;
+        Profile.data.played++;
+        if (result.won) Profile.data.won++;
+        Profile.save();
       }
     });
     bus.on('freeLook', () =>
@@ -48149,6 +48858,7 @@ class Game {
     );
     bus.on('contextLost', () => Boot.lost());
     document.addEventListener('visibilitychange', () => {
+      if (document.hidden) this.keep();
       if (document.hidden && this.state === 'playing') this.pause();
     });
     window.addEventListener('beforeunload', e => {
@@ -48206,9 +48916,34 @@ class Game {
     this.view.effects.clear();
     this.backdrop.enter();
     this.menus.syncLobby();
-    for (const id of ['pause', 'over', 'shop', 'bag']) this.menus.close(id);
+    for (const id of ['pause', 'over', 'shop', 'bag', 'stash']) this.menus.close(id);
+    this.menus.returnTo.length = 0;
     this.showTouch();
     this.menus.open('lobby', $('deploy'));
+  }
+
+  /* ---------------------------------------------------------- belongings ---- */
+
+  /** Store what the player owns now: what is left of it on the fighter in the match, or what the lobby shows. */
+  keep() {
+    if (!Profile.data) return;
+    const m = this.match;
+    if (!this.away) Profile.take(this.owner);
+    else if (m) Profile.take(this.player, { guns: m.rules.guns, armor: m.armorOn });
+    Profile.save();
+    if (!this.away) this.menus.syncBag();
+  }
+  /** The match is history: from now on the stand-in in the lobby carries everything. */
+  bringHome() {
+    if (!this.away) return;
+    this.keep();
+    this.away = false;
+    Profile.dress(this.owner);
+    this.menus.syncBag();
+  }
+  /** Should the armory open by itself? Only if the player wants that and lacks something they can pay for. */
+  mayShop() {
+    return Settings.get('autoShop') && Shop.lacks(this.match, this.player);
   }
 
   /**
@@ -48246,7 +48981,8 @@ class Game {
   begin() {
     const S = Settings.data;
     this.endMatch();
-    for (const id of ['lobby', 'pause', 'over', 'bag']) this.menus.close(id);
+    for (const id of ['lobby', 'pause', 'over', 'bag', 'stash']) this.menus.close(id);
+    this.menus.returnTo.length = 0;
     this.backdrop.leave();
     const match = (this.match = new Match({
         map: this.map,
@@ -48254,13 +48990,14 @@ class Game {
         mode: S.mode,
         bots: S.bots,
         difficulty: S.difficulty,
-        funds: S.funds,
+        outfit: c => Profile.dress(c, { guns: MODES[S.mode].guns, armor: S.armorSystem }),
         target: S[`limit_${S.mode}`],
         armor: S.armorSystem,
         team: S.team,
         name: S.name,
       })),
       me = (this.player = match.player);
+    this.away = true;
     // Sights and lasers are a matter of taste, so they live in the settings and not in the rules.
     me.weapon.fit = (gun, part) => S[`${part}_${gun}`];
     this.view.attach(match, me);
@@ -48273,7 +49010,7 @@ class Game {
     this.input.active = true;
     this.input.menu = false;
     this.shopOpen = this.bagOpen = false;
-    this.wantShop = Settings.get('autoShop');
+    this.wantShop = this.mayShop();
     this.speed = 1;
     this.skipped = 0;
     this.accumulator = 0;
@@ -48288,6 +49025,7 @@ class Game {
   /** Take the current match apart. */
   endMatch() {
     if (!this.match) return;
+    this.bringHome();
     this.cues.detach();
     this.hud.detach();
     this.hud.scoreboard(false);
@@ -48369,8 +49107,23 @@ class Game {
     audio.play('dry', { gain: 0.3, rate: 1.5, bus: 'ui', reverb: 0 });
   }
 
-  /** E: open the inventory over the frozen match, or close it and carry on. */
+  /**
+   * E: in a match, open the inventory over the frozen fight, or close it and carry on. In the lobby and after a match,
+   * the inventory where things are bought, sold and repaired as well.
+   */
   toggleBag() {
+    if (this.state === 'lobby' || this.state === 'over') {
+      const { menus } = this;
+      if (!$('stash').hidden) menus.back('stash');
+      else {
+        setClass($('stash'), 'beside', this.state === 'lobby');
+        menus.stash.draw();
+        menus.showOver('stash', $('stash').firstChild);
+      }
+      this.backdrop.aside = !$('stash').hidden;
+      audio.play('cloth', { gain: 0.6, bus: 'ui', reverb: 0 });
+      return;
+    }
     if (this.bagOpen) {
       this.resume();
       return;
@@ -48569,6 +49322,7 @@ class Game {
         this.showTouch();
         this.input.unlock();
         this.hud.scoreboard(false);
+        this.bringHome();
         this.menus.showResult(m, this.player, this.hud.stats);
       }
     }
