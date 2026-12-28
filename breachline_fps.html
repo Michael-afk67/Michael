@@ -463,7 +463,9 @@ input[type=range]::-moz-range-thumb { width: 14px; height: 26px; background: var
 #stash .sheet { width: min(1280px, calc(100vw - 24px)); padding-top: 0; }
 #stash .sheet:focus { outline: none; }
 #stash .head { position: sticky; top: 0; z-index: 2; align-items: center; flex-wrap: nowrap; margin: 0 -24px 14px; padding: 14px 24px 12px; background: #1b1812; border-bottom: 1px solid var(--line); border-radius: 6px 6px 0 0; }
-#stash .money { flex: 1; font-size: 38px; }
+#stash .money { font-size: 38px; }
+#stash .record { flex: 1 1 0; color: var(--mute); }
+#stash .money + .btn { margin-left: auto; }
 #stash .head .btn { flex: none; }
 #stash .cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0 22px; margin-bottom: 14px; }
 #stash h3 { margin-bottom: 8px; }
@@ -505,6 +507,7 @@ input[type=range]::-moz-range-thumb { width: 14px; height: 26px; background: var
   #stash .head { gap: 8px; margin: 0 -10px 10px; padding: 8px 10px; }
   #stash .head .btn { padding: 0 14px; font-size: 18px; }
   #stash h2, #stash .money { font-size: 27px; }
+  #stash .record { visibility: hidden; }
   #stash h3 { margin-bottom: 5px; font-size: 19px; }
   .kept-guns, .kept-suits, .kept-goods { gap: 6px; }
   #stash .own { padding: 7px 9px 8px; }
@@ -518,10 +521,10 @@ input[type=range]::-moz-range-thumb { width: 14px; height: 26px; background: var
   .own .acts .btn { padding: 0 6px; gap: 5px; font-size: 16px; }
   .own .acts .cost { font-size: 16px; }
 }
-@media (max-height: 520px) {
+@media (max-height: 520px), (max-height: 690px) and (min-width: 761px) {
   /* Little height: the inventory shares a row with Deploy */
   #lobbyBag { flex: 1 1 58%; order: 1; min-height: 46px; padding: 0 12px; }
-  #lobbyBag kbd, #lobbyGear { display: none; }
+  #lobbyGear { display: none; }
   #lobbyBag .money { grid-column: 3; font-size: 24px; }
   #offer { font-size: 15px; }
   #lobby .actions .btn:not(.go):not(#lobbyBag) { order: 2; flex: 1 1 auto; }
@@ -591,6 +594,7 @@ input[type=range]::-moz-range-thumb { width: 14px; height: 26px; background: var
 .payout.none { border-color: var(--line); background: rgba(239, 231, 214, .06); }
 .payout.none div:first-child dd { color: var(--mute); }
 .actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+#over .actions { position: sticky; bottom: 0; z-index: 1; margin: 14px -24px -22px; padding: 12px 24px 18px; background: #1b1812; border-top: 1px solid var(--line); border-radius: 0 0 6px 6px; }
 #toast { position: absolute; z-index: 60; left: 50%; bottom: 25%; transform: translateX(-50%); max-width: min(560px, 92vw); padding: 9px 18px; background: rgba(18, 16, 12, .92); border: 1px solid var(--line); border-radius: 4px; text-align: center; opacity: 0; pointer-events: none; transition: opacity .25s; }
 #toast.on { opacity: 1; }
 body:has(.screen:not([hidden])) #toast { bottom: 14px; } /* menus: out of the way of the cards */
@@ -693,6 +697,8 @@ body:not(.watching) #touch .t-next, body:not(.watching) #touch .t-skip { display
   #watch strong { font-size: 21px; }
   .arc { width: 230px; height: 230px; margin: -115px; }
   .sheet { padding: 14px 14px 16px; }
+  #over .actions { gap: 6px; margin: 10px -14px -16px; padding: 10px 14px 12px; }
+  #over .actions .btn { flex: 1 1 auto; padding: 0 10px; font-size: 18px; }
   .field { grid-template-columns: 96px minmax(0, 1fr); gap: 2px 10px; }
   .seg span { font-size: 16px; padding: 0 4px; }
   #sights .cols { gap: 10px 20px; }
@@ -790,7 +796,21 @@ body:not(.watching) #touch .t-next, body:not(.watching) #touch .t-skip { display
   #over h2 { font-size: 58px; }
   #over .facts { margin: 8px 0; }
   #over .facts dd { font-size: 27px; }
-  #over .actions { margin-top: 10px; }
+  #over .actions { margin-top: 10px; padding: 9px 24px 11px; }
+}
+@media (max-height: 745px) and (min-width: 761px) and (pointer: fine) {
+  /* A laptop window under the bars of the browser: with a mouse the rows can be lower, so that all of them show */
+  #lobby .col { gap: 5px; padding-top: 10px; }
+  #lobby h1 { font-size: 48px; }
+  #modes label { padding: 1px 0 2px 16px; }
+  #modes b { font-size: 23px; }
+  #options { gap: 2px; }
+  #lobby .field { min-height: 35px; }
+  #lobby .seg span, #lobby .range, #lobby .switch { min-height: 33px; }
+  #lobby .range input { height: 33px; }
+  #lobby .stepper button { min-height: 38px; }
+  #deploy, #lobby .actions .btn:not(.go) { min-height: 44px; }
+  #lobby .actions { gap: 6px; padding: 6px 0 12px; }
 }
 @media (max-height: 620px) {
   #lobby { background: linear-gradient(90deg, rgba(17, 15, 11, .95) 0, rgba(17, 15, 11, .88) 56%, rgba(17, 15, 11, 0) 86%); }
@@ -800,6 +820,7 @@ body:not(.watching) #touch .t-next, body:not(.watching) #touch .t-skip { display
   .table td, .table th { padding: 1px 8px; }
   .table caption { font-size: 20px; padding: 4px 8px 1px; }
   #board .sheet, #over .sheet { margin: 8px auto; padding: 6px 14px 10px; }
+  #over .actions { margin: 8px -14px -10px; padding: 8px 14px 9px; }
   #over h2 { font-size: 40px; }
   #over .facts dd { font-size: 22px; }
 }
@@ -1816,7 +1837,7 @@ const MODES = {
     limit: 15,
     pays: 1,
     purse: [0.5, 0.3, 0.15],
-    blurb: 'Your kills hand you the next weapon: pistol, shotgun, MP5, AK-47, sniper. The last kill takes the knife.',
+    blurb: 'Your kills hand you the next weapon, from pistol to sniper rifle.',
   },
   ctf: {
     id: 'ctf',
@@ -1833,7 +1854,7 @@ const MODES = {
     limit: 15,
     pays: 3,
     purse: [1, 0.5, 0.4],
-    blurb: 'Bring their flag home while yours is safe. Reinforcements arrive as long as someone on the team stands.',
+    blurb: 'Bring their flag home while yours is safe. The fallen return.',
   },
   survival: {
     id: 'survival',
@@ -1848,7 +1869,7 @@ const MODES = {
     limit: 25,
     pays: 1,
     purse: [0.35, 0.22, 1.5], // of the first wave, what every further one adds, and the most
-    blurb: 'You alone against up to fifteen hunters, on three lives. Every wave arrives bigger and better equipped.',
+    blurb: 'You alone against wave after wave of hunters, on three lives.',
   },
 };
 
@@ -35174,7 +35195,7 @@ class FireView {
 /** One beam and one dot, stretched and placed by uniforms. */
 class LaserBeam {
   static COLORS = { red: [1, 0.05, 0.03], green: [0.1, 1, 0.22] };
-  static REACH = 160; // metres, farther than any map is long
+  static REACH = 160; // meters, farther than any map is long
 
   constructor(scene) {
     const quad = new THREE.PlaneGeometry(2, 2),
@@ -41185,6 +41206,7 @@ const Payout = {
 /** The player's belongings between matches, and the way they are stored. */
 const Profile = {
   KEY: 'breachline.profile.v1',
+  kept: true, // did the browser take the last save?
   data: null,
 
   /** A new player: a few coins, and the pistol that everybody gets for free. */
@@ -41251,8 +41273,9 @@ const Profile = {
   save() {
     try {
       localStorage.setItem(this.KEY, JSON.stringify(this.data));
+      this.kept = true;
     } catch {
-      /* storage blocked: it lasts as long as the page */
+      this.kept = false; // storage blocked: it lasts as long as the page, and the inventory says so
     }
   },
 
@@ -47396,8 +47419,8 @@ class Menus {
       this.fLimit,
       {
         tdm: 'Kills of your side. Rounds last up to five minutes.',
-        gungame: 'Kills to win. They are shared out over the ladder, and the last one takes the Golden Knife.',
-        ctf: `Points to win the match. A captured flag is worth ${m.worth}. Rounds last up to five minutes.`,
+        gungame: 'Shared out over the ladder. The last kill takes the knife.',
+        ctf: `A captured flag is worth ${m.worth}. Rounds last up to five minutes.`,
         survival: 'Kills to win. Every wave has five minutes.',
       }[m.id],
     );
@@ -47437,7 +47460,8 @@ class Menus {
       { guns } = MODES[Settings.get('mode')],
       stims = CONSUMABLE_IDS.reduce((n, id) => n + kit[id], 0),
       some = (n, one, many) => (n ? [`${n} ${n === 1 ? one : many}`] : []),
-      suit = !Settings.get('armorSystem') || !a.suit || a.stowed ? 'no armor' : ARMOR_SUITS[a.suit].name;
+      suit = !Settings.get('armorSystem') || !a.suit || a.stowed ? 'no armor' : ARMOR_SUITS[a.suit].name,
+      bare = guns && !w.primary && Shop.guns.some(id => Shop.quote(Depot, owner, id).ok);
     setText($('lobbyCoins'), money(owner.coins));
     setText(
       $('lobbyGear'),
@@ -47448,7 +47472,7 @@ class Menus {
         some(stims, 'stim', 'stims'),
       ]
         .flat()
-        .join(', '),
+        .join(', ') + (bare ? '. Buy something before you deploy' : ''),
     );
     backdrop?.dress();
   }
@@ -48319,6 +48343,7 @@ class StashSheet {
       };
     return this.action(key, sure ? 'Sell now' : 'Sell', Shop.resale(this.me, item), run, {
       kind: sure ? 'sell sure' : 'sell',
+      why: Shop.guns.includes(item) ? 'Its ammunition goes with it' : '',
     });
   }
 
@@ -48454,6 +48479,10 @@ class StashSheet {
       top = root.scrollTop,
       column = (title, cls, cards) => el('section', {}, el('h3', {}, title), el('div', { class: cls }, ...cards));
     this.sure = sure;
+    const { played, won } = Profile.data,
+      rules = MODES[Settings.get('mode')],
+      guns = rules.guns ? 'Guns' : `Guns: ${rules.name} hands out its own`,
+      armor = Settings.get('armorSystem') ? 'Armor' : 'Armor: switched off for the next match';
     root.replaceChildren(
       el(
         'div',
@@ -48463,6 +48492,7 @@ class StashSheet {
           { class: 'head' },
           el('h2', {}, 'Inventory'),
           el('output', { class: 'money num', 'aria-label': 'Your coins' }, money(this.me.coins)),
+          played ? el('p', { class: 'record' }, `${won} of ${played} ${played === 1 ? 'match' : 'matches'} won`) : null,
           this.restock(),
           el(
             'button',
@@ -48476,12 +48506,12 @@ class StashSheet {
           'div',
           { class: 'cols' },
           column(
-            'Guns',
+            guns,
             'kept-guns',
             Shop.guns.map(id => this.gun(id)),
           ),
           column(
-            'Armor',
+            armor,
             'kept-suits',
             ARMOR_SUITS.slice(1).map((_, i) => this.suit(i + 1)),
           ),
@@ -48496,15 +48526,16 @@ class StashSheet {
           { class: 'help' },
           'All of this comes along when you deploy, and what you do not use up stays yours. Coins come only from ' +
             'matches you win. Guns and armor sell for 90% of their price, unused grenades and stims for 95%. ' +
-            'Damage lowers what a suit brings.',
+            'Damage lowers what a suit brings.' +
+            (Profile.kept ? '' : ' This browser blocks storage: coins and gear last until the page is closed.'),
         ),
       ),
     );
     root.scrollTop = top;
     if (!key) return;
     // Never on a button that sells: whoever presses Enter twice means to buy twice.
-    const [, item] = key.split(' '),
-      card = [...root.querySelectorAll('[data-item]')].find(node => item?.endsWith(node.dataset.item));
+    const item = key.replace(/^\w+ (ammo:)?/, '').replace('repair:', 'suit:'),
+      card = root.querySelector(`[data-item="${item}"]`);
     (root.querySelector(`[data-act="${key}"]:not(:disabled)`) || card || root.firstChild).focus({
       preventScroll: true,
     });
