@@ -106,7 +106,7 @@ kbd { display: inline-block; min-width: 26px; padding: 1px 7px; border: 1px soli
 
 #tl { position: absolute; left: var(--safe-l); top: var(--safe-t); }
 #radar { width: 190px; height: 190px; display: block; border-radius: 50%; }
-.mapped #tl, .noradar #radar, .noradar #place { display: none; }
+.mapped #tl, .noradar #radar, .noradar #place, .noradar #half { display: none; }
 .noradar #status { top: calc(var(--safe-t) + 30px); }
 .mapped #status { visibility: hidden; }
 #bigmap { position: absolute; left: var(--safe-l); top: calc(var(--safe-t) + 78px); width: min(46vw, 840px, calc((100vh - 270px) * 1.5)); padding: 8px 8px 7px; background: rgba(18, 16, 12, .88); border-radius: 4px; }
@@ -117,6 +117,8 @@ kbd { display: inline-block; min-width: 26px; padding: 1px 7px; border: 1px soli
 #bigmap .foe i { border-radius: 0; transform: rotate(45deg); background: #ff4a30; }
 #bigmap .close { margin-left: auto; color: var(--mute); }
 #place { margin-top: 6px; width: 190px; text-align: center; font-size: 17px; text-shadow: 0 1px 2px #000, 0 0 4px #000; }
+#half { width: 190px; text-align: center; font-size: 16px; line-height: 1.2; font-weight: 600; color: #7fcfff; text-shadow: 0 1px 2px #000, 0 0 4px #000; }
+#half.theirs { color: #ff9a88; }
 #fps { font-size: 14px; color: var(--mute); text-align: center; width: 190px; text-shadow: 0 1px 2px #000; }
 
 #score { position: absolute; left: 50%; top: var(--safe-t); transform: translateX(-50%); display: grid; justify-items: center; gap: 3px; }
@@ -803,7 +805,7 @@ body:not(.watching) #touch .t-next, body:not(.watching) #touch .t-skip { display
   #prompt { bottom: calc(var(--safe-b) + 176px); }
 }
 @media (max-width: 760px), (max-height: 520px) {
-  #radar, #place, #fps { width: 116px; }
+  #radar, #place, #half, #fps { width: 116px; }
   #radar { height: 116px; }
   #place { font-size: 15px; }
   #score .cell { min-width: 48px; padding: 2px 8px 3px; }
@@ -1068,8 +1070,8 @@ body:not(.watching) #touch .t-next, body:not(.watching) #touch .t-skip { display
   <div id="arcs"></div>
   <div id="cross"></div>
   <svg id="hitmark" viewBox="0 0 44 44" aria-hidden="true"><path class="rim" d="M8.3 8.3l8.4 8.4M35.7 8.3l-8.4 8.4M8.3 35.7l8.4-8.4M35.7 35.7l-8.4-8.4"/><path d="M9 9l7 7M35 9l-7 7M9 35l7-7M35 35l-7-7"/><g class="crown"><path class="rim" d="M22 1v8M22 35v8M1 22h8M35 22h8"/><path d="M22 2v6M22 36v6M2 22h6M36 22h6"/></g></svg>
-  <div id="tl"><canvas id="radar" width="380" height="380" aria-label="Radar"></canvas><div id="place"></div><div id="fps" class="num" hidden></div></div>
-  <div id="bigmap" hidden><canvas id="mapCanvas" width="600" height="390" aria-label="Map of the whole place"></canvas><ul><li><i></i>Your side</li><li class="foe"><i></i>Enemy seen or firing</li><li class="close"><kbd>T</kbd>closes</li></ul></div>
+  <div id="tl"><canvas id="radar" width="380" height="380" aria-label="Radar"></canvas><div id="place"></div><div id="half" hidden></div><div id="fps" class="num" hidden></div></div>
+  <div id="bigmap" hidden><canvas id="mapCanvas" width="600" height="390" aria-label="Map of the whole place"></canvas><ul><li><i></i>Teammates</li><li class="foe"><i></i>Enemy seen or firing</li><li class="close"><kbd>T</kbd>closes</li></ul></div>
   <div id="score" class="num"></div>
   <ol id="feed" aria-label="Kill feed"></ol>
   <div id="banner" role="status"></div>
@@ -1150,6 +1152,9 @@ body:not(.watching) #touch .t-next, body:not(.watching) #touch .t-skip { display
  *                           d Neon Cyber Arena        e Arctic Cargo Port
  *                           f list of maps, light and weather
  *                           g terrain, rocks, plants  h buildings and their parts
+ *                           i open country            j places that every map can use
+ *                           k the desert              l bay and coast
+ *                           m the wide woods          n the city at night
  *    §08  Textures ........ GPU-generated PBR material textures
  *    §09  Light baking .... sky visibility / sun / lamps / bounce lightmap
  *    §10  Materials ....... shared shader patches (world, props, characters)
@@ -1177,7 +1182,8 @@ body:not(.watching) #touch .t-next, body:not(.watching) #touch .t-skip { display
  *    §19  Weapon control .. firing, spray patterns, spread, scope, reloads, charged throws, stims
  *    §20  Movement ........ acceleration/friction model, steps, crouch, jump, gaits
  *    §21  Navigation ...... auto-built nav graph, A*, cover queries
- *    §22  Bots ............ perception, behavior tree, gunfights, objectives
+ *    §22  Bots ............ a perception, behavior tree, gunfights, objectives
+ *                           b squads: who goes where, who covers whom, when to wait
  *    §23  Match ........... tick order, rounds, spawning, damage
  *    §24  Armory .......... a the player's belongings and what a match pays
  *                           b prices, purchases, upgrades, sales, repairs, how bots shop
@@ -2235,6 +2241,7 @@ const HEARING = {
   alert: 7, // seconds on edge afterwards: quicker eyes, gun up, no sprinting
   trail: 20, // seconds that a noise is worth a walk
   same: 10, // meters: shots closer together than this belong to one fight
+  most: 3, // so many of a side look into the same noise
   go: { enemy: 0.85, friend: 0.6, alone: 0.5 }, // who goes to see: shots of the other side, of the own side, in a free-for-all
 };
 
@@ -2242,7 +2249,8 @@ const HEARING = {
  * patches, and the ones nobody has looked at for the longest time come first. */
 const SEARCH = {
   cell: 14, // meters
-  stale: 90, // seconds after which a patch counts as unknown again
+  sight: 60, // so far away a glance still counts
+  stale: 170, // seconds after which a patch counts as unknown again
   around: [
     [0, 0],
     [9, 0],
@@ -2252,24 +2260,59 @@ const SEARCH = {
   ],
 };
 
-/* The player's teammates: healthier than the enemies and at least as clever, but they shoot a moment later, their
- * bullets stray a little farther, and with an AWP they are no masters. Left alone, three of them just about hold
- * their own against four enemies, so it is the player who decides who wins. */
+/* How a side shares out the map and how patient it is (see §22b). Depths are shares of the way from the own border to the
+ * enemy's, times are seconds, lengths are meters. */
+const SQUAD = {
+  front: { base: 50, each: 5, least: 60 }, // half the width of the ground that is fought over, and what every fighter adds
+  line: { hold: [0.38, 0.45], push: [0.45, 0.49], raid: [0.36, 0.46] }, // where the squads go first...
+  limit: { hold: 0.53, push: 0.68, raid: 0.88 }, // ...and how far as long as there are many enemies
+  dare: 0.12, // that much farther towards the end of a round
+  step: { hold: [0.035, 0.065], push: [0.04, 0.075], raid: [0.16, 0.25] }, // one bound forward
+  patience: { hold: [22, 46], push: [11, 24], raid: [4, 10] }, // how long they stay in between
+  pinned: { hold: 60, push: 35, raid: 7, guard: 0 }, // how much longer a fight keeps them there
+  guards: { share: 0.3, most: 3 }, // how many of a side stay with its flag
+  together: 22, // how long raiders close to a flag wait for another squad
+  storm: 35, // seconds that raiders have for the last way to the other one
+  shift: [20, 45], // how often somebody looks for another place nearby
+  voice: 70, // how far the others hear somebody call out
+  few: 5, // so many enemies left at most, or a third of them: time to search
+  restless: [65, 110], // with so few from the start, when the search begins
+  ahead: 1.6, // with so many times as many still standing, a side goes forward
+  late: 80, // seconds before the end of a round when the smaller side has to do something
+  reunite: 260, // how far the last one of a squad walks to join another
+};
+/* How often bots lie or kneel down where they wait, by the kind of gun; the rest stand. */
+const STANCES = {
+  sniper: { lie: 0.6, kneel: 0.8 },
+  mg: { lie: 0.6, kneel: 0.8 },
+  rifle: { lie: 0.33, kneel: 0.75 },
+  smg: { lie: 0.14, kneel: 0.75 },
+  pistol: { lie: 0.1, kneel: 0.7 },
+};
+/* A walk with the gun up, as a share of a run. */
+const WALK = 0.56;
+
+/* The player's teammates play with the same head as the enemies, but they recognize somebody a little later, shoot a moment
+ * later, and their bullets stray farther; with a sniper rifle they are no masters. Against a handful of enemies they are
+ * clearly the weaker ones, because there the player can turn a round with two or three kills. In a big battle, where nobody
+ * can do it all, they hold their own a little better. Left alone they take a good part of the other side with them, but it
+ * is the player who wins the round. */
 const ALLY = {
-  aim: 1.07, // error, wander and cone relative to the enemies'
-  sniper: 1.75, // the same once more on top, with an AWP
-  late: 0.1, // seconds added to the reaction time
-  spot: 1.15, // time to recognize somebody, relative to the enemies'
+  few: { aim: 1.24, spot: 1.3, late: 0.15 }, // against five or less
+  many: { aim: 1.1, spot: 1.16, late: 0.1 }, // against fifteen
+  sniper: 1.6, // stray once more on top, with a sniper rifle
   wits: 0.8, // how far their habits move towards those of the best bots
 };
 
-/** The skill sheet of one fighter: the match difficulty, or the teammates' version of it. */
-function skillFor(difficulty, ally) {
+/** The skill sheet of one fighter: the match difficulty, or the teammates' version of it against `them` enemies. */
+function skillFor(difficulty, ally, them = TEAM_SIZES.them) {
   if (!ally) return { ...difficulty, sniper: 1 };
   const best = DIFFICULTY.veteran,
-    sheet = { ...difficulty, sniper: ALLY.sniper, spot: difficulty.spot * ALLY.spot };
-  sheet.react = difficulty.react.map(t => t + ALLY.late);
-  for (const key of ['error', 'floor', 'cone']) sheet[key] *= ALLY.aim;
+    many = clamp01((them - 5) / (MAX_SIDE - 5)),
+    [aim, spot, late] = ['aim', 'spot', 'late'].map(key => lerp(ALLY.few[key], ALLY.many[key], many)),
+    sheet = { ...difficulty, sniper: ALLY.sniper, spot: difficulty.spot * spot };
+  sheet.react = difficulty.react.map(t => t + late);
+  for (const key of ['error', 'floor', 'cone']) sheet[key] *= aim;
   for (const key of ['strafe', 'cover', 'hear', 'wary', 'heal']) sheet[key] = lerp(sheet[key], best[key], ALLY.wits);
   return sheet;
 }
@@ -6867,7 +6910,7 @@ class MapBuilder {
   laneOf(x, z) {
     const lanes = this.spec.lanes,
       k = (x - this.bounds.x0) / (this.bounds.x1 - this.bounds.x0);
-    if (k < 0.2 || k > 0.8) return -1;
+    if (k < this.spec.baseDepth || k > 1 - this.spec.baseDepth) return -1;
     for (let i = 0; i < lanes.length; i++) if (Math.abs(z - this.laneZ(lanes[i], x)) < lanes[i].half) return i;
     return -1;
   }
@@ -14849,7 +14892,7 @@ const LOOKS = {
       skyline: 0,
     },
   },
-  /* A bright, cold day at the harbour; the sun is low and pale. */
+  /* A bright, cold day at the harbor; the sun is low and pale. */
   port: {
     sun: { dir: [0.55, 0.5, 0.62], color: [1.0, 0.87, 0.72], power: 6.2 },
     sky: { color: [0.64, 0.8, 1.04], power: 2.0 },
@@ -21499,7 +21542,7 @@ const SHARED_FLAGS = { reflect: { value: 0 } };
  *
  * What the horizon looks like is part of a map's look:
  *   0  desert town: flat roofs, minarets, water towers
- *   1  arctic harbour: snow-covered mountains, gantry cranes, the sea
+ *   1  arctic harbor: snow-covered mountains, gantry cranes, the sea
  *   2  forest: rows of tree-covered hills fading into the mist
  *   3  city at night: towers with lit windows
  * ========================================================================== */
@@ -21517,7 +21560,7 @@ const SKY_GLSL = /* glsl */ `
       else if (r > .87) h = max(h, .048 * step(abs(f - .5), .20)); }                                                       // tower blocks
     return h;
   }
-  /** Gantry cranes with their booms up, seen from across the harbour. */
+  /** Gantry cranes with their booms up, seen from across the harbor. */
   float craneLine(float u, float el){
     float n = 15., c = floor(u * n), f = fract(u * n), r = h11(c + 3.), on = step(.52, r), s = .8 + .5 * h11(c + 8.); f = (f - .5) / s; el /= s;
     float legs = step(abs(abs(f) - .10), .010) * step(el, .066), beam = step(abs(f + .04), .30) * step(abs(el - .068), .0035), mast = step(abs(f), .008) * step(el, .098);
@@ -52302,6 +52345,14 @@ class NavGraph {
           }
         }
       }
+    // Everything there is to hide behind, sorted into squares.
+    this.hides = new Map();
+    for (let i = 0; i < n; i++) {
+      if (!this.low[i]) continue;
+      const key = Math.floor(Z[i] / NAV.square) * 4096 + Math.floor(X[i] / NAV.square);
+      if (!this.hides.has(key)) this.hides.set(key, []);
+      this.hides.get(key).push(i);
+    }
     // Interesting places to visit: open spots with room around them, spread over the map and sorted into squares.
     this.spots = [];
     this.bins = new Map();
@@ -52827,6 +52878,25 @@ class NavGraph {
     return best;
   }
 
+  /** All nodes beside something to hide behind, in the squares that lie at most `r` meters from a point. */
+  shelters(x, z, r) {
+    const list = [],
+      s = NAV.square;
+    for (let v = Math.floor((z - r) / s); v <= Math.floor((z + r) / s); v++)
+      for (let u = Math.floor((x - r) / s); u <= Math.floor((x + r) / s); u++) {
+        const bin = this.hides.get(v * 4096 + u);
+        if (bin) for (const n of bin) list.push(n);
+      }
+    return list;
+  }
+  /** Is the ground around a node level enough to lie on? */
+  flat(n) {
+    if (this.room[n] < 5) return false;
+    for (let e = this.start[n]; e < this.start[n + 1]; e++)
+      if (Math.abs(this.y[this.to[e]] - this.y[n]) > 0.17) return false;
+    return true;
+  }
+
   /** All open spots closer than `radius` to a point. */
   spotsNear(x, z, radius) {
     const list = [],
@@ -52875,11 +52945,15 @@ function shuffleWith(rng, list) {
  * nothing in between, long enough to recognize somebody), or that enemy attacked
  * it. Nobody tells it where somebody is.
  *
- * It does hear guns and blasts. A shot within earshot puts it on edge, turns its
- * head and may send it off to have a look, but a noise is only a place, a rough
- * one, and never a target. Footsteps go unheard. Late in a round the last bots
- * are sent roughly towards each other, so that rounds come to an end, but never
- * towards the player: whoever stays quiet and out of sight stays unknown.
+ * It does hear guns and blasts, and the others of its squad when they call out. That
+ * puts it on edge and turns its head, but all it gets is a place, a rough one,
+ * and never a target. Footsteps go unheard.
+ *
+ * Most of the time a bot is where its squad wants it (§22b): in a place of its own
+ * behind something, on one knee or on its belly, with the gun resting on the corners
+ * where somebody could come out. When an enemy goes out of sight behind a rock, it
+ * aims beside the rock and waits. It leaves its place to go after somebody only when
+ * the squad is out searching anyway.
  *
  * A gunfight has a rhythm. Recognizing somebody takes a moment, the first shot
  * comes a reaction time later, and the aim settles while it is already firing.
@@ -53032,8 +53106,12 @@ const BURSTS = {
     [999, 3, 5],
   ],
 };
+/* How far bullets stray on one knee and on the belly, relative to standing. */
+const STEADY = { kneel: 0.68, lie: 0.5 };
+/* How much longer it takes to recognize somebody who keeps still, for every meter beyond thirty. */
+const SIGHT_STILL = 0.025;
 /* Guns that want a steady stand: whoever has one stops to shoot and goes down on one knee for long shots, this often. */
-const KNEEL = { sniper: 0.6, mg: 0.45, rifle: 0.3 };
+const KNEEL = { sniper: 0.7, mg: 0.6, rifle: 0.45, smg: 0.25, pistol: 0.25 };
 
 /* How far away an enemy has to be, in meters, for each grenade: far enough not to suffer from it, near enough to hit. */
 const NADE_RANGE = { frag: [11, 60], flash: [8, 50], molotov: [8, 50] };
@@ -53084,6 +53162,7 @@ class BotBrain {
     this.glimpse = new THREE.Vector3(); // where something moved that it has not recognized yet
     this.seed = rand() * 100;
     this.temper = randRange(0.85, 1.15); // no two bots are identical
+    this.squad = null;
     this.reset();
   }
 
@@ -53120,6 +53199,7 @@ class BotBrain {
     this.post = null; // place it fights from: { peek, hide, low, foe, out, turn, since, until, there }
     this.postRoll = 0;
     this.foot = -1; // node to keep to while in a post
+    this.dropUntil = 0; // on the belly in the open until then
     this.noise = null; // the last shots it heard
     this.edgy = -99; // on the alert until then
     this.holdUntil = 0;
@@ -53145,6 +53225,22 @@ class BotBrain {
     this.objective = null;
     this.objectiveUntil = 0;
     this.role = null;
+    this.place = null; // where it is to wait: { node, stance, duck, looks, yaw }, see Lookout.place
+    this.settled = null; // the place it has arrived at
+    this.asked = false; // waits for a place
+    this.dash = false;
+    this.pace = 1; // share of its speed that it uses
+    this.lying = false;
+    this.gaze = null; // the corner it has its gun on, until then
+    this.gazeUntil = 0;
+    this.heed = null; // somebody called out, or shots over there: { x, z, from, until, fresh }
+    this.ducked = false;
+    this.duckAt = 0;
+    this.stungAt = -99; // the last hit that it has thought about
+    this.corner = null; // the same while walking
+    this.cornerUntil = 0;
+    this.guess = null; // beside what an enemy should come out again
+    this.warned = -99;
     this.mark = { x: this.c.pos.x, z: this.c.pos.z, at: now, n: 0 };
     this.push = { node: -1, near: 0, time: 0 }; // walking against something low: how long without getting closer
     this.unstick = 0;
@@ -53158,7 +53254,7 @@ class BotBrain {
       cmd = c.cmd,
       now = this.match.time;
     cmd.forward = cmd.right = 0;
-    cmd.jump = cmd.sprint = cmd.fire = cmd.ads = cmd.reload = false;
+    cmd.jump = cmd.sprint = cmd.fire = cmd.ads = cmd.reload = cmd.lie = false;
     cmd.slot = 0;
     cmd.weapon = null;
     cmd.item = null;
@@ -53177,14 +53273,19 @@ class BotBrain {
       this.pickTarget();
       this.manageWeapon();
       this.shun = this.flashInTheAir();
+      this.lying = false;
+      this.pace = 1;
       BEHAVIOR(this);
+      this.watchCorners(now);
       this.useItems(cmd, now);
     }
     this.look(now);
     this.walk(cmd, now);
     this.evade(cmd, now);
     this.trigger(cmd, now);
-    cmd.crouch = this.crouch;
+    // One press of the key gets down, the next one gets up again.
+    cmd.lie = this.lying !== c.prone && !c.lieHeld && c.onGround;
+    cmd.crouch = this.crouch && !this.lying;
     cmd.yaw = this.yaw;
     cmd.pitch = this.pitch;
     if (this.askReload) {
@@ -53247,9 +53348,31 @@ class BotBrain {
       now - this.hurtAt < 5 ||
       !!this.post ||
       !!this.throwing ||
+      (this.mode === 'path' && this.pace < 1) ||
       (!!k && (k.visible || now - k.last < 5))
     );
   }
+  /** Is it free to go after somebody? A squad that holds its ground stays together. */
+  get loose() {
+    const s = this.squad;
+    return !s || s.phase === 'sweep' || this.match.time < this.storm;
+  }
+  /** Has it arrived where its squad wants it? */
+  get settledIn() {
+    return !!this.place && this.settled === this.place;
+  }
+  /** Stay as low as it is. */
+  keepDown() {
+    this.lying = this.c.prone;
+  }
+  /** Call out to the others of the squad. */
+  callOut(at, blur) {
+    const now = this.match.time;
+    if (!this.squad || now - this.warned < 2.5) return;
+    this.warned = now;
+    this.squad.warn(this, at, blur, now);
+  }
+
   /** Share of the magazine that is left. */
   mag() {
     const w = this.c.weapon;
@@ -53267,14 +53390,14 @@ class BotBrain {
 
   /**
    * How hard it is to make out somebody, relative to a person walking in plain view 20 m away: near is easy; the corner
-   * of the eye, distance, standing still and partial cover make it take longer.
+   * of the eye, distance and partial cover make it take longer, and so does keeping still, above all far away.
    */
   effort(dist, off, exposed, moving) {
     return (
       (dist < 20 ? 0.35 + dist * 0.0325 : 1 + (dist - 20) * 0.035) *
       (1 + 1.5 * clamp01((off - 0.35) / 0.6)) *
       (1.6 - 0.6 * exposed) *
-      lerp(1.3, 0.9, moving)
+      lerp(1.3 + Math.max(0, dist - 30) * SIGHT_STILL, 0.9, moving)
     );
   }
 
@@ -53330,6 +53453,7 @@ class BotBrain {
             // Somebody who was only out of sight for a moment does not come as a surprise again.
             k.delay = randRange(...d.react) * (now - k.seen < 1.2 ? 0.4 : 1);
             k.lead.set(0, 0, 0);
+            this.callOut(e.pos, 4 + dist * 0.07);
           }
           k.pos.copy(e.pos);
           k.seen = now;
@@ -53381,12 +53505,25 @@ class BotBrain {
       dist,
       foe: c.isEnemy(source), // everybody knows where their own people are
       turn: now + this.d.react[0] + randRange(...HEARING.turn),
-      go: rand() < will * (1.15 - (0.5 * dist) / reach) * (c.weapon.def.kind === 'sniper' ? 0.35 : 1),
+      go:
+        this.loose &&
+        rand() < will * (1.15 - (0.5 * dist) / reach) * (c.weapon.def.kind === 'sniper' ? 0.35 : 1) &&
+        this.lookouts(x, z) < HEARING.most,
       node: -1,
       there: 0,
       done: 0,
     };
     this.edgy = now + HEARING.alert;
+  }
+
+  /** How many of its own side are already on their way to look into a noise at this place? */
+  lookouts(x, z) {
+    let n = 0;
+    for (const o of this.match.combatants) {
+      const m = o.alive && o !== this.c && !this.c.isEnemy(o) && o.brain?.noise;
+      if (m && m.go && !m.done && Math.hypot(m.x - x, m.z - z) < 25) n++;
+    }
+    return n;
   }
 
   /** Somebody attacked this bot: turn that way and remember roughly where it came from. */
@@ -53400,6 +53537,7 @@ class BotBrain {
     k.visited = false;
     k.pos.set(at.x + randGauss() * blur, at.y, at.z + randGauss() * blur);
     this.from.copy(k.pos);
+    this.callOut(k.pos, 9);
   }
 
   /** A bullet went past, or hit: somebody is shooting this way. */
@@ -53466,8 +53604,12 @@ class BotBrain {
   /** New opponent: roll how far off the first aim is and whether to try for the head. */
   onNewTarget(k) {
     this.engagedWith = k.since;
-    const d = this.d;
-    this.error = d.error * this.touch * clamp(1.25 - k.dist / 60, 0.6, 1.2) * this.temper; // a turn towards somebody close is a wide one
+    const d = this.d,
+      { pos } = this.c,
+      turn = Math.abs(angleDelta(this.yaw, yawTowards(k.pos.x - pos.x, k.pos.z - pos.z)));
+    // A turn towards somebody close is a wide one; whoever had the gun on that corner already hardly has to move it.
+    this.error =
+      d.error * this.touch * clamp(1.25 - k.dist / 60, 0.6, 1.2) * lerp(0.6, 1.05, clamp01(turn / 0.45)) * this.temper;
     this.aimHead = rand() < d.head;
     this.pause = 0;
     this.burstEnd = 0;
@@ -53497,15 +53639,7 @@ class BotBrain {
       this.askWeapon = w.pistol;
       return;
     }
-    const options = [w.primary].filter(usable);
-    let best = options[0] || (usable(w.pistol) ? w.pistol : w.knife);
-    if (options.length > 1 && k) {
-      const fit = id => {
-        const [lo, hi] = COMBAT_RANGE[WEAPONS[id].kind];
-        return Math.max(0, lo - k.dist, k.dist - hi);
-      };
-      if (fit(options[1]) < fit(options[0])) best = options[1];
-    }
+    const best = usable(w.primary) ? w.primary : usable(w.pistol) ? w.pistol : w.knife;
     if (w.id === w.pistol && k && now - k.last < 2.5 && w.mag > 0) return; // finish what the sidearm started
     if (best !== w.id && w.state !== 'equip') this.askWeapon = best;
   }
@@ -53529,7 +53663,16 @@ class BotBrain {
   /** Shots nearby that nobody has looked into yet, and nothing more important to do? */
   curious() {
     const n = this.noise,
+      now = this.match.time,
       mode = this.match.mode;
+    // Whoever has a place to hold stays there and only looks that way.
+    if (n && !n.done && this.place && !this.loose) {
+      if (now < n.turn) return false;
+      n.done = now;
+      if (!this.heed || this.heed.fresh === false)
+        this.heed = { x: n.pos.x, z: n.pos.z, from: now, until: now + randRange(3, 7), fresh: true };
+      return false;
+    }
     return (
       !!n &&
       !n.done &&
@@ -53570,6 +53713,8 @@ class BotBrain {
       k = this.target;
     if (this.inCover()) return true;
     if (!k || w.def.kind === 'melee' || c.carrying || this.post?.there) return false;
+    // Whoever only has to duck where they are does not run anywhere.
+    if (this.settledIn && this.place.hides && k.dist > 8) return false;
     if (now < this.coverRoll) return false;
     const dry = w.def.isGun && (w.mag === 0 || w.state === 'reload'),
       hot = now - this.hurtAt < 0.9;
@@ -53669,7 +53814,9 @@ class BotBrain {
     if (!this.match.pathBudget()) return !!this.path; // over budget this tick: retry next thought
     const path = this.nav.path(this.here, node, { route, lane: this.lane, variety, fear });
     if (!path) {
+      // No way there: whoever sent it has to think of something else.
       this.stop();
+      this.objective = this.place = null;
       return false;
     }
     this.path = this.nav.smooth(path);
@@ -53716,6 +53863,15 @@ class BotBrain {
       def = this.c.weapon.def,
       [near, far] = COMBAT_RANGE[def.kind],
       now = this.match.time;
+    const errand = this.c.carrying || this.match.mode.urgent(this);
+    if (this.settledIn && k.dist > 8 && !errand && this.arrived(this.place.node, 1.2)) return this.fightFromPlace();
+    // Flat on the floor there is nothing better to do than to shoot, unless they come close.
+    if ((this.c.prone || now < this.dropUntil) && k.dist > 9 && !errand) {
+      this.stop();
+      this.crouch = false;
+      this.lying = true;
+      return RUNNING;
+    }
     // On an errand: shoot on the move, keep going.
     if ((this.c.carrying && k.dist > 6) || (this.match.mode.urgent(this) && k.dist > (this.pushy ? 9 : 22))) {
       this.post = null;
@@ -53725,14 +53881,17 @@ class BotBrain {
     if (this.posted()) return this.holdPost();
     if (now > this.postRoll) {
       this.postRoll = now + randRange(1.4, 2.8);
-      if (k.dist > 6.5 && k.dist < far * 1.15 && rand() < this.d.cover && this.findPost(k)) return this.holdPost();
+      if (k.dist > 6.5 && rand() < lerp(this.d.cover, 1, this.loose ? 0 : 0.5) && this.findPost(k))
+        return this.holdPost();
     }
     if (!k.visible) {
+      // Just stepped out of view.
       this.mode = 'strafe';
-      this.crouch = false;
+      this.crouch = !this.loose;
       return RUNNING;
-    } // just stepped out of view
-    if (k.dist > far * 1.15) {
+    }
+    // Too far away for this gun: somebody who is out searching gets closer, everybody else stays where they are.
+    if (k.dist > far * 1.15 && this.loose) {
       this.crouch = false;
       this.goTo(this.nav.nearest(k.pos.x, k.pos.y, k.pos.z, 3), { variety: 0 });
       return RUNNING;
@@ -53741,8 +53900,37 @@ class BotBrain {
     // Settle for long shots: crouch now and then, more so with precision weapons.
     if (now > this.crouchRoll) {
       this.crouchRoll = now + randRange(0.9, 2.2);
-      this.crouch = k.dist > 13 && rand() < (KNEEL[def.kind] ?? 0.1);
+      this.crouch = k.dist > 13 && rand() < (KNEEL[def.kind] ?? 0.1) * (k.dist > 25 ? 1.4 : 1);
+      // Nothing to hide behind, and they are far away: down on the belly.
+      if (k.dist > 25 && this.here >= 0 && this.nav.flat(this.here) && rand() < (STANCES[def.kind]?.lie ?? 0) * 0.7)
+        this.dropUntil = now + randRange(4, 9);
     }
+    return RUNNING;
+  }
+
+  /**
+   * Fight from the place it has been waiting in: that is what the place is for. After a hit, or to reload, it gets out of
+   * sight for a moment, as far as there is something to hide behind.
+   */
+  fightFromPlace() {
+    const now = this.match.time,
+      w = this.c.weapon,
+      p = this.place,
+      gun = w.def.isGun,
+      dry = gun && (w.mag === 0 || w.state === 'reload'),
+      stung = now - this.hurtAt < 0.3 && this.stungAt !== this.hurtAt;
+    this.stop();
+    if (stung) this.stungAt = this.hurtAt;
+    if (p.hides && !this.ducked && (dry || (stung && rand() < 0.35 + 0.65 * this.d.cover))) {
+      this.ducked = true;
+      this.duckAt = now + randRange(0.7, 1.7) * (this.c.hp < 45 ? 1.6 : 1);
+    } else if (this.ducked && now > this.duckAt && !dry) {
+      this.ducked = false;
+      this.duckAt = now + randRange(4, 8);
+    }
+    this.lying = p.stance === 'lie' || (this.ducked && p.stance === 'crouch');
+    this.crouch = !this.lying && (p.stance === 'crouch' || this.ducked);
+    if (this.ducked && gun && w.state === 'ready' && this.mag() < 0.6 && w.reserve > 0) this.askReload = true;
     return RUNNING;
   }
 
@@ -53882,6 +54070,13 @@ class BotBrain {
     this.watch.copy(this.from);
     this.watch.y += 1.3;
     this.watching = this.match.time + 0.4;
+    const { pos } = this.c;
+    // From the belly only if it is not far to turn.
+    if (this.c.prone && Math.abs(angleDelta(this.yaw, yawTowards(this.from.x - pos.x, this.from.z - pos.z))) < 1.6) {
+      this.stop();
+      this.lying = true;
+      return RUNNING;
+    }
     this.mode = 'strafe';
     this.crouch = false;
     return RUNNING;
@@ -53893,8 +54088,10 @@ class BotBrain {
     this.watch.y += 1.3;
     this.watching = this.match.time + 0.3;
     this.sprint = false;
-    if (dist2D(this.glimpse, this.c.pos) > 24) this.stop();
-    this.crouch = false;
+    this.pace = WALK;
+    this.keepDown();
+    if (this.settledIn || dist2D(this.glimpse, this.c.pos) > 24) this.stop();
+    else this.crouch = false;
     return RUNNING;
   }
 
@@ -53904,34 +54101,77 @@ class BotBrain {
     return this.followObjective();
   }
 
-  /** Wait for the enemy to come back into view, from behind something if possible. Snipers do this most. */
+  /**
+   * Somebody went out of sight: wait for them with the gun beside whatever they went behind, from behind something if
+   * possible. Out searching, only some have the patience, snipers most of all.
+   */
   holdAngle() {
     const k = this.target,
       now = this.match.time,
-      w = this.c.weapon.def,
-      age = now - k.last;
+      w = this.c.weapon.def;
     if (now < this.storm) return FAIL;
     if (this.holding !== k.seen) {
       this.holding = k.seen;
-      const p = w.kind === 'sniper' ? 0.85 : w.kind === 'melee' ? 0 : 0.25 + 0.3 * this.d.cover;
+      this.guess = null;
+      const waits = !this.loose || rand() < (w.kind === 'sniper' ? 0.85 : 0.25 + 0.3 * this.d.cover);
       this.holdUntil =
-        now - k.seen < 2 && rand() < p && !this.c.carrying && !this.match.mode.urgent(this)
-          ? now + randRange(1.5, 4)
+        now - k.seen < 2 && waits && w.kind !== 'melee' && !this.c.carrying && !this.match.mode.urgent(this)
+          ? now + (this.loose ? randRange(1.5, 4) : randRange(4, 6.8))
           : 0;
-      if (this.holdUntil && rand() < this.d.cover && this.findPost(k)) return this.holdPost();
+      if (this.holdUntil && !this.c.prone && !this.settledIn && rand() < this.d.cover && this.findPost(k))
+        return this.holdPost();
     }
-    if (now > this.holdUntil || age > 7) return FAIL;
+    if (now > this.holdUntil) {
+      // Nobody came. Then it is not worth staying for this one any longer; some look for another place after a fight.
+      if (this.loose) return FAIL;
+      k.visited = true;
+      if (this.settledIn && rand() < 0.3) this.squad.renew(this);
+      return FAIL;
+    }
     this.stop();
-    this.crouch = this.nav.low[Math.max(0, this.here)] !== 0 || w.kind === 'sniper';
-    this.watch.set(k.pos.x, k.pos.y + 1.35, k.pos.z);
+    this.keepDown();
+    if (!this.lying) this.crouch = this.nav.low[Math.max(0, this.here)] !== 0 || w.kind === 'sniper';
+    if (!this.guess || now > this.guess.until) this.guess = this.guessAt(k, now);
+    this.watch.copy(this.guess.at);
     this.watching = now + 0.3;
     return RUNNING;
+  }
+
+  /**
+   * On which side of the rock will they come out again? Nobody can know. The gun goes to the edge that is closer to where
+   * they were seen last, and after a while perhaps to the other one.
+   */
+  guessAt(k, now) {
+    const e = this.c.eye(new THREE.Vector3()),
+      dx = k.pos.x - e.x,
+      dz = k.pos.z - e.z,
+      way = Math.hypot(dx, dz) || 1,
+      yaw = yawTowards(dx, dz),
+      { world } = this.match.map,
+      at = new THREE.Vector3(k.pos.x, k.pos.y + 1.3, k.pos.z),
+      open = a => Lookout.free(world, e.x, e.y, e.z, yaw + a, way) > way - 1;
+    let side = 0;
+    if (!open(0)) {
+      const edge = s => {
+        for (let a = 0.03; a < 0.6; a += 0.03) if (open(s * a)) return a;
+        return 9;
+      };
+      const left = edge(1),
+        right = edge(-1);
+      if (Math.min(left, right) < 9) {
+        side = left < right ? 1 : -1;
+        if (Math.max(left, right) < 9 && rand() < (this.guess ? 0.5 : 0.2)) side = -side;
+        const a = yaw + side * ((side > 0 ? left : right) + 0.35 / way);
+        at.set(e.x - Math.sin(a) * way, k.pos.y + 1.3, e.z - Math.cos(a) * way);
+      }
+    }
+    return { at, side, until: now + randRange(1.6, 3.6) };
   }
 
   /** Go and look where the enemy was last known to be. */
   chase() {
     const k = this.target;
-    if (this.match.mode.urgent(this) && k.dist > 12) return FAIL;
+    if (!this.loose || (this.match.mode.urgent(this) && k.dist > 12)) return FAIL;
     if (this.c.weapon.def.kind === 'sniper' && k.dist < 18) return FAIL;
     const n = this.nav.nearest(k.pos.x, k.pos.y, k.pos.z, 4);
     if (n < 0) {
@@ -53965,6 +54205,7 @@ class BotBrain {
     this.crouch = false;
     if (now < n.turn + listen) {
       this.stop();
+      this.keepDown();
       this.crouch = !n.go && nav.low[Math.max(0, this.here)] !== 0;
       return RUNNING;
     }
@@ -53981,18 +54222,21 @@ class BotBrain {
     if (n.there || this.arrived(n.node, nav.burn[n.node] ? 6 : 1.6)) {
       if (!n.there) {
         n.there = now + linger;
-        this.watch.copy(this.match.mode.watchPoint(this));
+        const e = this.c.eye(_v1),
+          [l] = Lookout.corners(this.match, e.x, e.y, e.z, this.yaw, { half: 2.2, rays: 23, reach: 60, most: 1 });
+        this.watch.set(l.x, l.y, l.z);
       }
       this.stop();
       this.watching = now + 0.3;
       return RUNNING;
     }
     const far = Math.hypot(nav.x[n.node] - this.c.pos.x, nav.z[n.node] - this.c.pos.z);
-    this.goTo(n.node, { sprint: far > 38 && this.c.legSlow <= 0, variety: 0.5, fear: 0.25 });
+    this.goTo(n.node, { variety: 0.5, fear: 0.25 });
+    this.pace = far > 38 ? 1 : WALK;
     return RUNNING;
   }
 
-  /** Do what the game mode asks: run, guard, escort or patrol. */
+  /** Do what the game mode or the squad asks: go to a place and keep an eye on its corners, run, guard or escort. */
   followObjective() {
     const now = this.match.time,
       o = this.match.mode.objective(this, now);
@@ -54000,25 +54244,96 @@ class BotBrain {
       this.objective = null;
       return FAIL;
     }
-    this.crouch = false;
-    const near = (this.target && now - this.target.last < 3 && this.target.dist < 28) || now < this.edgy;
     if (this.arrived(o.node, o.radius || 0.9)) {
       this.stop();
-      this.crouch = !!o.crouch;
-      if (o.watch) {
-        this.watch.copy(o.watch);
-        this.watching = now + 0.4;
+      if (o.place) this.guard(o.place, now);
+      else {
+        this.crouch = !!o.crouch;
+        if (o.watch) {
+          this.watch.copy(o.watch);
+          this.watching = now + 0.4;
+        }
       }
-      if (o.onArrive) o.onArrive();
       return RUNNING;
     }
+    this.crouch = false;
+    // Nobody sprints with an enemy around, and nobody runs into a fight that they have just heard.
+    const near = this.target && now - this.target.last < 3 && this.target.dist < 28,
+      tense = near || now < this.edgy;
     this.goTo(o.node, {
-      sprint: !near && o.sprint !== false && this.c.legSlow <= 0 && this.match.mode.hurry(this),
+      sprint: o.pace === 'sprint' && !tense && this.c.legSlow <= 0,
       route: o.route ?? this.route,
       variety: o.variety ?? 0.6,
       fear: o.fear ?? 0.5,
     });
+    this.pace = o.pace === 'walk' ? WALK : tense && o.pace === 'run' ? 0.75 : 1;
     return RUNNING;
+  }
+
+  /**
+   * In its place: down as far as the place allows, with the gun on one of the corners where somebody could come out. After
+   * a while it moves on to another one, mostly between the two or three that matter. If somebody calls out, or there are
+   * shots, it takes the corner that lies in that direction.
+   */
+  guard(p, now) {
+    if (this.settled !== p) {
+      this.settled = p;
+      this.gaze = null;
+      this.gazeUntil = 0;
+      this.ducked = false;
+      this.duckAt = now + randRange(3, 8);
+    }
+    const h = this.heed && now < this.heed.until ? this.heed : null,
+      { pos } = this.c;
+    if (!h) this.heed = null;
+    if (now > this.gazeUntil || (h?.fresh && now > h.from)) {
+      const to = h && now > h.from ? yawTowards(h.x - pos.x, h.z - pos.z) : null;
+      let best = null,
+        score = -Infinity;
+      for (const l of p.looks) {
+        const s =
+          l.w * randRange(0.45, 1) -
+          (l === this.gaze ? 0.3 : 0) +
+          (to === null ? 0 : 2 * Math.max(0, 1 - Math.abs(angleDelta(l.yaw, to)) / 0.6));
+        if (s > score) {
+          score = s;
+          best = l;
+        }
+      }
+      // Nothing to see in the direction of the call from here: at least look that way.
+      if (to !== null && (!best || Math.abs(angleDelta(best.yaw, to)) > 0.6))
+        best = { x: h.x, y: pos.y + 1.3, z: h.z, yaw: to, w: 0 };
+      if (h) h.fresh = h.fresh && now <= h.from;
+      this.gaze = best;
+      this.gazeUntil = now + (to === null ? randRange(2.6, 7) : randRange(1.8, 4));
+    }
+    if (this.gaze) {
+      this.watch.set(this.gaze.x, this.gaze.y, this.gaze.z);
+      this.watching = now + 0.4;
+    }
+    if (p.duck && now > this.duckAt) {
+      this.ducked = !this.ducked;
+      this.duckAt = now + (this.ducked ? randRange(2, 5) : randRange(2.5, 6));
+    }
+    this.lying = p.stance === 'lie' && this.match.live;
+    this.crouch = !this.lying && (p.stance === 'stand' ? this.ducked : true);
+  }
+
+  /** Walking with the gun up: aim at the next corner instead of along the path. */
+  watchCorners(now) {
+    if (this.mode !== 'path' || this.sprint || !this.path || this.pace === 1) {
+      this.corner = null;
+      return;
+    }
+    if (now < this.cornerUntil) return;
+    this.cornerUntil = now + randRange(0.8, 1.9);
+    const e = this.c.eye(_v1),
+      nav = this.nav,
+      to = this.path[Math.min(this.step, this.path.length - 1)],
+      yaw = yawTowards(nav.x[to] - e.x, nav.z[to] - e.z),
+      looks = Lookout.corners(this.match, e.x, e.y, e.z, yaw, { half: 1.05, rays: 15, reach: 70, most: 4 });
+    // Now and then somebody has to look where they are going.
+    this.corner = rand() < 0.8 ? looks.reduce((a, l) => (l.w * rand() > a.w * rand() ? l : a), looks[0]) : null;
   }
 
   /* ------------------------------------------------------------ grenades ---- */
@@ -54035,15 +54350,24 @@ class BotBrain {
     return this.startThrow(n.pos, this.mateNear(n.pos, 12) ? ['flash'] : NADE_IDS);
   }
   /**
-   * Nobody in sight yet: once in a life something flies ahead, around the next corner on the way, before the bot
-   * follows. Not at home, and not before somebody can have got there from the other side.
+   * Nobody in sight yet. If somebody of the squad has just met an enemy, one of the others may throw something over there.
+   * And once in a life something flies ahead, around the next corner on the way, before the bot follows. Not at home, and
+   * not before somebody can have got there from the other side.
    */
   throwAhead() {
     const now = this.match.time,
       { nav, path } = this,
       { rules, map } = this.match,
       { spawns, world } = map,
-      ran = (now - this.match.roundStart) * MOVE.run; // how far anybody can have come by now
+      ran = (now - this.match.roundStart) * MOVE.run, // how far anybody can have come by now
+      h = this.heed;
+    if (h?.foe && now > h.from && now < h.until) {
+      h.foe = false; // one decision for every call
+      if (rand() < 0.4) {
+        this.point.set(h.x, map.groundAt(h.x, h.z), h.z);
+        return this.startThrow(this.point, this.mateNear(this.point, 12) ? ['flash'] : NADE_IDS);
+      }
+    }
     if (this.scouted || now < this.nextThrow || !path || this.mode !== 'path' || !this.c.weapon.grenades) return FAIL;
     this.nextThrow = now + 0.7; // no need to look for a corner ten times a second
     const eye = this.c.eye(new THREE.Vector3()),
@@ -54224,13 +54548,9 @@ class BotBrain {
 
   /* --------------------------------------------------------------- hands ---- */
 
-  /**
-   * How much worse this bot handles the gun in its hands than others: teammates are no masters with an AWP, and not at
-   * their best with the lighter sniper rifles either.
-   */
+  /** How much worse this bot handles the gun in its hands than others: teammates are no masters with a sniper rifle. */
   get touch() {
-    const { kind, lethal } = this.c.weapon.def;
-    return kind === 'sniper' ? lerp(1, this.d.sniper, lethal ? 1 : 0.3) : 1;
+    return this.c.weapon.def.kind === 'sniper' ? this.d.sniper : 1;
   }
 
   /**
@@ -54245,7 +54565,7 @@ class BotBrain {
       this.touch *
       this.temper *
       (1 + c.suppress * 0.6 + clamp01(c.speed2D / MOVE.run) * 0.4) *
-      lerp(1, 0.85, c.crouchT) *
+      lerp(lerp(1, STEADY.kneel, c.crouchT), STEADY.lie, c.proneT) *
       lerp(1, 0.62, w.adsT * clamp01(((this.aimed?.dist ?? 0) - 12) / 28)) *
       (w.scoped ? 0.4 : 1)
     );
@@ -54321,14 +54641,22 @@ class BotBrain {
       pitch -= w.punch.y * d.recoil;
       yaw += w.punch.x * d.recoil;
     } else if (now < this.watching) {
-      yaw = yawTowards(this.watch.x - ex, this.watch.z - ez);
-      pitch = Math.atan2(this.watch.y - ey, Math.hypot(this.watch.x - ex, this.watch.z - ez));
+      // Nobody holds a gun perfectly still for minutes.
+      yaw = yawTowards(this.watch.x - ex, this.watch.z - ez) + noise1(now * 0.4, this.seed + 5) * 0.022;
+      pitch =
+        Math.atan2(this.watch.y - ey, Math.hypot(this.watch.x - ex, this.watch.z - ez)) +
+        noise1(now * 0.33, this.seed + 9) * 0.008;
     } else if (now - this.alarmAt < 1.3) {
       yaw = yawTowards(this.from.x - ex, this.from.z - ez);
       ease = 8;
     } else if (this.noise && !this.noise.done && now > this.noise.turn && now < this.noise.turn + 1.1) {
       yaw = yawTowards(this.noise.pos.x - ex, this.noise.pos.z - ez);
       ease = 7;
+    } else if (this.corner && this.mode === 'path') {
+      yaw = yawTowards(this.corner.x - ex, this.corner.z - ez);
+      pitch = Math.atan2(this.corner.y - ey, Math.hypot(this.corner.x - ex, this.corner.z - ez));
+      ease = 5;
+      speed *= 0.7;
     } else if (this.path && this.mode === 'path') {
       // Look a few meters down the route and sweep a little, as people do.
       const n = this.nav,
@@ -54411,8 +54739,8 @@ class BotBrain {
           az = n.z[from] + (lz / l) * ahead - p.z;
         }
         const al = Math.hypot(ax, az) || 1;
-        wx = ax / al;
-        wz = az / al;
+        wx = (ax / al) * this.pace;
+        wz = (az / al) * this.pace;
         // The way leads up, but something low is in the way, like the steep edge of a snow bank or a rock:
         // hop onto it instead of pushing against it.
         const push = this.push;
@@ -54533,7 +54861,7 @@ class BotBrain {
     const c = this.c;
     if (!this.hop || now < this.hopAt) return;
     this.hop = false;
-    if (now - this.hopAt > 0.5 || !c.onGround || this.throwing || c.weapon.scoped) return;
+    if (now - this.hopAt > 0.5 || !c.onGround || this.throwing || c.weapon.scoped || c.prone || this.lying) return;
     this.nextHop = now + randRange(2.2, 5);
     cmd.jump = true;
     this.crouch = false;
@@ -54587,7 +54915,7 @@ class BotBrain {
       this.goal = -1;
       this.lane = rand() * 40;
       if (m.n >= 5) {
-        this.objective = null;
+        this.objective = this.place = null;
         this.objectiveUntil = 0;
       }
     }
@@ -54668,7 +54996,10 @@ class BotBrain {
       this.burstEnd = now + n * def.interval - 0.01;
       this.pause =
         this.burstEnd +
-        (def.recover * 1.2 + 0.05 + clamp01((dist - 6) / 40) * 0.3) * this.d.burst * randRange(0.75, 1.4);
+        (def.recover * 1.2 + 0.05 + clamp01((dist - 6) / 40) * 0.3) *
+          this.d.burst *
+          randRange(0.75, 1.4) *
+          (dist > COMBAT_RANGE[def.kind][1] * 2 ? 2.2 : 1); // too far to waste the magazine
       cmd.fire = true;
       if (this.d.tracking > 0.5 && rand() < 0.3) this.aimHead = rand() < this.d.head;
     } else if (on && now >= this.tap) {
@@ -54685,6 +55016,740 @@ class BotBrain {
     const table = BURSTS[def.kind] || BURSTS.rifle;
     const [, least, most] = table.find(row => dist < row[0]);
     return randInt(least, most);
+  }
+}
+
+
+/* ============================================================================
+ * §22b  SQUADS
+ * ----------------------------------------------------------------------------
+ * A side does not move as one crowd, and nobody runs off alone. When a round
+ * begins, each side is split into squads of three or four. They share out the
+ * ways across the map, about as many in the north as in the south, and go up to
+ * a line a little short of the middle.
+ *
+ * There everybody takes a place of their own: something to hide behind with a
+ * view towards the other side, some steps away from the next one. They kneel or
+ * lie down and rest the gun on the corners where somebody could come out: the
+ * edge of a rock, a doorway, the end of a street. All of that is worked out from
+ * the shape of the ground. Nobody is told where an enemy is, or whether there is
+ * one at all.
+ *
+ * A squad keeps its ground for as long as it has patience, and patience does not
+ * depend on what the other side does or fails to do. Then it goes forward by one
+ * bound: one half walks while the other half stays and covers. Some squads like
+ * to do that, others would rather wait.
+ *
+ * How many enemies are still standing is no secret, it is written at the top of
+ * the screen. When only a few are left, the squads leave their places and comb the
+ * map at a walk; when there is only one, they run.
+ * ========================================================================== */
+
+/** What can be seen from a place, and where somebody could come out: the shape of the map and nothing else. */
+const Lookout = {
+  tr: new Trace(),
+
+  /** Meters of free sight from a point in a direction, up to `reach`. */
+  free(world, x, y, z, yaw, reach) {
+    const t = this.tr;
+    world.trace(x, y, z, x - Math.sin(yaw) * reach, y, z - Math.cos(yaw) * reach, 0, 0, B_SIGHT, t);
+    return t.f * reach;
+  },
+
+  /**
+   * Places to rest the gun on, the best ones first: { x, y, z, yaw, far, w }. A fan of rays goes out from the eye; where
+   * one of them ends much sooner than the next, there is an edge that somebody could step out from. The point lies half a
+   * meter beside it, at the height of a chest. The far ends of long open lines count as well, a little less.
+   */
+  corners(match, x, y, z, yaw, { half = 1.25, rays = 27, reach = 110, most = 7 } = {}) {
+    const { map, nav } = match,
+      { world } = map,
+      step = (half * 2) / (rays - 1),
+      far = [],
+      list = [];
+    for (let i = 0; i < rays; i++) far.push(this.free(world, x, y, z, yaw - half + i * step, reach));
+    const note = (at, d, w) => {
+      const px = x - Math.sin(at) * d,
+        pz = z - Math.cos(at) * d,
+        floor = world.floorBelow(px, y + 1.2, pz, 14) ?? map.groundAt(px, pz);
+      // Straight ahead counts most, and a place where nobody can stand counts little.
+      w *= 1 - 0.45 * clamp01(Math.abs(angleDelta(yaw, at)) / half);
+      if (nav.at(px, floor, pz, 1.2) < 0) w *= 0.4;
+      // At chest height, unless something low is in the way; at the height of the eye there is nothing.
+      const chest = floor + 1.25;
+      list.push({ x: px, y: world.clear(x, y, z, px, chest, pz) ? chest : y, z: pz, yaw: at, far: d, w });
+    };
+    for (let i = 0; i + 1 < rays; i++) {
+      let a = yaw - half + i * step,
+        b = a + step,
+        da = far[i],
+        db = far[i + 1];
+      const near = Math.min(da, db),
+        gap = Math.abs(da - db),
+        left = da > db; // on which side of the edge it is open
+      if (near < 2.5 || near > 85 || gap < Math.max(3, near * 0.25)) continue;
+      for (let k = 0; k < 4; k++) {
+        const mid = (a + b) / 2,
+          d = this.free(world, x, y, z, mid, reach);
+        if (Math.abs(d - da) < Math.abs(d - db)) {
+          a = mid;
+          da = d;
+        } else {
+          b = mid;
+          db = d;
+        }
+      }
+      const beside = Math.min(0.09, 0.45 / near);
+      note(
+        left ? a - beside : b + beside,
+        near + 0.8,
+        (near < 8 ? 0.6 : near < 50 ? 1 : 0.6) * (0.5 + 0.5 * clamp01(gap / 14)),
+      );
+    }
+    for (let i = 1; i + 1 < rays; i++)
+      if (far[i] > 28 && (far[i] === reach ? i % 5 === 2 : far[i] >= far[i - 1] && far[i] >= far[i + 1]))
+        note(yaw - half + i * step, Math.min(far[i] - 1, 70), 0.5);
+    if (!list.length) note(yaw, Math.max(3, far[rays >> 1] - 1), 0.3);
+    list.sort((p, q) => q.w - p.w);
+    const out = [];
+    for (const l of list)
+      if (out.length < most && !out.some(o => Math.abs(angleDelta(o.yaw, l.yaw)) < 0.09)) out.push(l);
+    return out;
+  },
+
+  /**
+   * A place for one bot near `at`, at most `r` meters away: behind something, with a view in the direction `yaw`, not
+   * next to anybody in `taken`. Returns { node, stance, duck, hides, looks, yaw }: whether to stand, crouch or lie there,
+   * whether to duck now and then, whether getting down hides it, and what to keep an eye on. That takes some hundred rays, so the search pauses (yields) in between.
+   */
+  *seek(b, at, { r, yaw, taken = [] }) {
+    const { match, nav } = b,
+      { map } = match,
+      { world } = map,
+      { x: X, y: Y, z: Z, low, high } = nav,
+      { kind } = b.c.weapon.def,
+      taste = STANCES[kind] || STANCES.rifle,
+      lies = rand() < taste.lie,
+      kneels = rand() < taste.kneel,
+      ahead = { x: -Math.sin(yaw) * 40, z: -Math.cos(yaw) * 40 },
+      pool = [];
+    // A quick look at many spots: what is there to hide behind, how far is it, who else is there?
+    const weigh = n => {
+      const off = ((X[n] - at.x) ** 2 + (Z[n] - at.z) ** 2) / (r * r);
+      if (off > 1.4) return;
+      const { front, side } = nav.facing(n, { x: X[n] + ahead.x, z: Z[n] + ahead.z }),
+        wall = high[n] & front,
+        sill = !wall && low[n] & front,
+        edge = !wall && high[n] & side;
+      let v = rand() * 4 - off * 3 + (wall ? -8 : 0);
+      // Whoever wants to lie down needs level ground and nothing low in front, but likes to have something at the side.
+      if (lies) v += (nav.flat(n) ? 0 : -9) + (sill ? -5 : edge ? 5 : low[n] & side ? 3 : 0);
+      else v += sill ? 7 : edge ? 5.5 : 0;
+      if (nav.burn[n]) v -= 60;
+      if (Y[n] - map.groundAt(X[n], Z[n]) > 2) v += kind === 'sniper' ? 5 : 0.5;
+      for (const o of taken) {
+        const d = Math.hypot(o.x - X[n], o.z - Z[n]);
+        if (d < 9) v -= (9 - d) * 1.4;
+      }
+      pool.push({ n, v, sill });
+    };
+    const hides = nav.shelters(at.x, at.z, r),
+      open = nav.spotsNear(at.x, at.z, r);
+    for (let i = 0; i < 44 && hides.length; i++) weigh(hides[randInt(0, hides.length - 1)]);
+    for (let i = lies ? 26 : 8; i > 0 && open.length; i--) weigh(open[randInt(0, open.length - 1)]);
+    yield;
+    pool.sort((p, q) => q.v - p.v);
+    // A closer look at the best of them: what can be seen from there, on the belly, on one knee, on the feet?
+    let best = null,
+      score = -Infinity;
+    for (const { n, v, sill } of pool.slice(0, 11)) {
+      const view = h => {
+        let sum = 0;
+        for (const a of [-0.75, -0.35, 0, 0.35, 0.75])
+          sum += Math.min(1, this.free(world, X[n], Y[n] + h, Z[n], yaw + a, 75) / 60);
+        return sum;
+      };
+      let stance = null,
+        seen = 0;
+      if (lies && nav.flat(n) && (seen = view(PRONE.eye)) > 0.85) stance = 'lie';
+      else if ((kneels || !sill) && (seen = view(MOVE.crouchEye)) > 1.1) stance = 'crouch';
+      else if ((seen = view(MOVE.standEye)) > 1.1) stance = 'stand';
+      else continue;
+      // Some view is needed, but whoever sees everything is seen by everybody.
+      const s = v + 3.2 * Math.min(seen, 2.5) + (stance === 'lie' ? 5 : seen > 4 ? -2.5 : 0);
+      if (s > score) {
+        score = s;
+        best = { node: n, stance, duck: stance === 'stand' && !!sill, hides: stance !== 'lie' && !!sill, yaw };
+      }
+      yield;
+    }
+    if (!best) {
+      const n = pool.length ? pool[0].n : nav.nearest(at.x, map.groundAt(at.x, at.z), at.z, 12);
+      if (n < 0) return null;
+      best = { node: n, stance: 'crouch', duck: false, hides: false, yaw };
+    }
+    const n = best.node,
+      eye = best.stance === 'lie' ? PRONE.eye : best.stance === 'crouch' ? MOVE.crouchEye : MOVE.standEye;
+    best.looks = this.corners(match, X[n], Y[n] + eye, Z[n], yaw);
+    return best;
+  },
+};
+
+/** Three or four fighters who stay together: a piece of ground, a direction, and how much patience is left. */
+class Squad {
+  constructor(command, temper, size = 4) {
+    this.command = command;
+    this.match = command.match;
+    this.temper = temper; // 'hold' would rather wait, 'push' likes to go forward; 'raid' is after a flag, 'guard' stays with one
+    this.size = size; // how many it should have
+    this.members = [];
+    this.lane = 0;
+    this.depth = 0; // share of the way from the own border to the enemy's
+    this.at = { x: 0, z: 0 }; // middle of its ground
+    this.yaw = 0; // where the enemy should come from
+    this.phase = 'march'; // gather, march, hold, bound, sweep, storm
+    this.until = 0; // when its patience ends
+    this.latest = 0; // the same, no matter how much shooting there is
+    this.deadline = 0; // by when everybody should have arrived
+    this.first = []; // who goes first in a bound
+    this.rest = []; // who covers them, and follows
+    this.turn = 0; // when the rest follows at the latest
+    this.shiftAt = 0; // when somebody looks for another place
+    this.readyAt = 0; // since when raiders are close enough to the flag to go for it
+    this.call = null; // where one of them met somebody last
+    this.helpAt = 0;
+    this.strength = 0;
+  }
+
+  /** The brains of those who are still standing. */
+  get alive() {
+    return this.members.filter(b => b.c.alive);
+  }
+  /** Has one of them met somebody a moment ago? */
+  busy(now, span = 12) {
+    return !!this.call && now - this.call.at < span;
+  }
+
+  /** Take in somebody whose own squad is gone. */
+  join(b) {
+    if (b.squad) b.squad.members = b.squad.members.filter(o => o !== b);
+    this.members.push(b);
+    b.squad = this;
+    b.place = null;
+  }
+
+  /** Make a piece of ground on the lane its own, `depth` of the way across the map. */
+  claim(depth) {
+    const { map } = this.match,
+      { team } = this.command,
+      { x0, x1 } = map.bounds,
+      lane = map.spec.lanes[this.lane],
+      at = d => (team === TEAM_T ? lerp(x0, x1, d) : lerp(x1, x0, d)),
+      x = at(depth),
+      z = map.laneZ(lane, x),
+      on = at(depth + 0.09);
+    this.depth = depth;
+    this.at = { x, z: z + randRange(-0.4, 0.4) * lane.half };
+    this.yaw = yawTowards(on - x, (map.laneZ(lane, on) - z) * 0.6);
+  }
+
+  /** Stay around one point, a flag for example, with the enemy in the direction `yaw`. */
+  settle(p, yaw) {
+    this.depth = this.match.map.depth(p.x, this.command.team);
+    this.at = { x: p.x, z: p.z };
+    this.yaw = yaw;
+  }
+
+  /**
+   * Ask for places around the middle of the ground: side by side across the front, everybody with a sector of their own.
+   * Around a flag they form half a circle and look outwards.
+   */
+  spread(list) {
+    if (this.temper === 'guard' || this.phase === 'storm') {
+      list.forEach((b, i) => this.ring(b, this.yaw + (i - (list.length - 1) / 2) * 0.9));
+      return;
+    }
+    const n = list.length,
+      ux = Math.cos(this.yaw),
+      uz = -Math.sin(this.yaw);
+    list.forEach((b, i) => {
+      const slot = i - (n - 1) / 2,
+        sniper = b.c.weapon.def.kind === 'sniper',
+        back = sniper ? randRange(8, 24) : randRange(-3, 5),
+        // One in four keeps an eye on the side.
+        yaw = this.yaw - slot * 0.4 - (n > 3 && i === n - 1 ? 0.7 : 0),
+        side = slot * randRange(7, 11);
+      this.match.mode.ask(b, {
+        x: this.at.x + ux * side + Math.sin(this.yaw) * back,
+        z: this.at.z + uz * side + Math.cos(this.yaw) * back,
+        r: sniper ? 15 : 10,
+        yaw,
+      });
+    });
+  }
+  /** Ask for a place some steps away from the middle of the ground, in the direction `yaw`. */
+  ring(b, yaw) {
+    const d = randRange(7, 16);
+    this.match.mode.ask(b, { x: this.at.x - Math.sin(yaw) * d, z: this.at.z - Math.cos(yaw) * d, r: 9, yaw });
+  }
+
+  /** Go there: everybody at once, or in two halves, one after the other. */
+  go(now, phase, halves) {
+    const list = shuffle(this.alive),
+      cut = halves && list.length > 1 ? Math.ceil(list.length / 2) : list.length;
+    this.phase = phase;
+    this.first = list.slice(0, cut);
+    this.rest = list.slice(cut);
+    this.until = 0;
+    const way = list.length ? Math.max(...list.map(b => dist2D(b.c.pos, this.at))) : 0;
+    this.deadline = now + (this.temper === 'raid' ? way / 5 + 8 : way / 3 + 12);
+    this.turn = now + Math.min(18, way / 3 + 6);
+    for (const b of list) b.dash = rand() < 0.35;
+    this.spread(this.first);
+  }
+
+  /** Stay here for a while. */
+  hold(now) {
+    const { mood } = this.command;
+    this.phase = 'hold';
+    this.strength = this.alive.length;
+    this.until =
+      this.temper === 'guard'
+        ? Infinity
+        : now + randRange(...SQUAD.patience[this.temper]) * this.command.patience(now) * (mood === 'push' ? 0.4 : 1);
+    this.latest = this.until + SQUAD.pinned[this.temper];
+    this.shiftAt = now + randRange(...SQUAD.shift);
+  }
+
+  /** One step forward, or to the side for a squad that has come as far as it wants to. */
+  bound(now) {
+    const { command, temper } = this,
+      most = command.mood === 'push' ? 0.8 : SQUAD.limit[temper] + SQUAD.dare * command.age(now),
+      back = temper === 'raid' && this.match.mode.homeward(command.team);
+    if (back && this.depth < 0.34) return this.hold(now); // the flag is on its way: wait for it here
+    let to = this.depth + randRange(...SQUAD.step[temper]) * (back ? -1 : 1);
+    if (temper === 'raid' && !back && this.depth > SQUAD.limit.raid - 0.08) return this.strike(now);
+    if (to > most) {
+      to = temper === 'raid' ? most : this.depth - randRange(0, 0.04);
+      this.lane = command.beside(this) ?? this.lane;
+    } else if (rand() < (temper === 'raid' ? 0.4 : 0.2)) this.lane = command.beside(this) ?? this.lane;
+    this.claim(to);
+    this.go(now, 'bound', temper !== 'raid' || this.busy(now, 15));
+  }
+
+  /** Close to the flag: wait a little for another squad that is on its way, and then everybody goes at once. */
+  strike(now) {
+    this.readyAt ||= now;
+    const others = this.command.squads.filter(s => s !== this && s.temper === 'raid' && s.alive.length),
+      ready = SQUAD.limit.raid - 0.08;
+    if (now - this.readyAt < SQUAD.together && others.some(s => s.depth > 0.5 && s.depth <= ready)) {
+      this.hold(now);
+      this.until = this.latest = now + 3;
+      return;
+    }
+    this.storm(now);
+    for (const s of others) if (s.depth > ready && s.phase !== 'storm') s.storm(now);
+  }
+
+  /** The last way to the enemy's flag: two of them run for it, the others see to it that nobody disturbs them. */
+  storm(now) {
+    const { command, match } = this,
+      goal = match.mode.flags[1 - command.team].pos,
+      list = this.alive.sort((a, b) => dist2D(a.c.pos, goal) - dist2D(b.c.pos, goal));
+    this.settle(goal, command.team === TEAM_T ? -PI / 2 : PI / 2);
+    this.phase = 'storm';
+    this.readyAt = 0;
+    this.until = now + SQUAD.storm;
+    this.first = list.slice(0, 2);
+    this.rest = list.slice(2);
+    this.spread(this.rest);
+  }
+
+  /** Too many of them are gone: back to where they came from, and no more heroics. */
+  fallBack(now) {
+    if (this.temper === 'push') this.temper = 'hold';
+    this.claim(Math.max(0.2, this.depth - randRange(0.04, 0.09)));
+    this.go(now, 'bound', true);
+  }
+
+  /** The next piece of the map to comb: not seen for long, not far away, not where another squad is heading. */
+  sweep(now) {
+    const { match, command } = this,
+      { nav, map, mode } = match,
+      lead = this.alive[0],
+      p = lead.c.pos,
+      others = command.squads.filter(s => s !== this && s.phase === 'sweep' && s.alive.length),
+      near = mode.arena ? [] : nav.spotsNear(p.x, p.z, 120);
+    let best = -1,
+      score = -Infinity;
+    for (let i = 0; i < 28; i++) {
+      const n = mode.arena
+          ? nav.randomSpot(0, 0, mode.arena)
+          : near.length && i % 4
+            ? near[randInt(0, near.length - 1)]
+            : nav.randomSpot(),
+        x = nav.x[n],
+        z = nav.z[n],
+        way = Math.hypot(x - p.x, z - p.z);
+      let v =
+        match.unseenFor(lead.c, x, z) -
+        Math.abs(way - 50) * 0.5 +
+        mode.lure(map.depth(x, command.team), x, z) +
+        rand() * 20;
+      if (!command.solo) for (const s of others) v -= Math.max(0, 70 - Math.hypot(s.at.x - x, s.at.z - z)) * 0.7;
+      // Somebody was seen over there not long ago.
+      if (this.call && now - this.call.at < 45) v += Math.max(0, 60 - Math.hypot(this.call.x - x, this.call.z - z)) * 2;
+      if (v > score) {
+        score = v;
+        best = n;
+      }
+    }
+    this.settle({ x: nav.x[best], z: nav.z[best] }, yawTowards(nav.x[best] - p.x, nav.z[best] - p.z));
+    this.go(now, 'sweep', false);
+  }
+
+  /** Twice a second: has everybody arrived, is it time to go on, does somebody want another place? */
+  think(now) {
+    const list = this.alive,
+      { mood } = this.command;
+    if (!list.length) return;
+    if (this.phase === 'gather') {
+      if (now < this.until && list.length < this.size) return;
+      this.claim(randRange(...SQUAD.line[this.temper]));
+      this.go(now, 'march', false);
+      return;
+    }
+    if (this.phase === 'storm') {
+      // Somebody has it, or nobody gets through: see what comes next from here.
+      if (now > this.until || this.match.mode.homeward(this.command.team)) this.hold(now);
+      return;
+    }
+    const there = b => b.settledIn,
+      done = now > this.deadline || list.filter(there).length >= Math.ceil(list.length * 0.7);
+    if (mood === 'search' || mood === 'hunt') {
+      if (this.phase !== 'sweep') {
+        // Nobody jumps up at once because a number at the top of the screen has changed.
+        this.leaveAt ||= now + randRange(2, 9) * (this.temper === 'hold' && this.command.hunts ? 8 : 1);
+        if (now > this.leaveAt && !this.busy(now, 6)) this.sweep(now);
+      } else if (!this.until) {
+        // Have a good look around first; hunters are in a hurry.
+        if (done)
+          this.until =
+            now + (mood === 'hunt' ? randRange(0.6, 2) : this.command.hunts ? randRange(1.5, 5) : randRange(2, 6));
+      } else if (now > this.until && !this.busy(now, 6)) this.sweep(now);
+      return;
+    }
+    if (this.phase === 'hold') {
+      if (this.busy(now)) this.until = Math.min(this.latest, Math.max(this.until, now + 7));
+      if (list.length <= this.strength / 2 && this.depth > 0.36 && this.temper !== 'raid') this.fallBack(now);
+      else if (mood !== 'stand' && now > this.until) this.bound(now);
+      else if (now > this.shiftAt) this.shift(now, list);
+      return;
+    }
+    if (this.rest.length && (now > this.turn || this.first.every(b => !b.c.alive || there(b)))) {
+      this.spread(this.rest.filter(b => b.c.alive));
+      this.rest = [];
+      this.deadline = Math.max(this.deadline, now + 14);
+    } else if (!this.rest.length && done) this.hold(now);
+  }
+
+  /** Somebody gets restless and looks for another place a few steps away. */
+  shift(now, list) {
+    this.shiftAt = now + randRange(...SQUAD.shift);
+    const b = list[randInt(0, list.length - 1)];
+    if (b.settledIn && !b.engaged()) this.renew(b);
+  }
+  /** Another place for one of them, not far from where they are. */
+  renew(b) {
+    const { pos } = b.c;
+    if (this.temper === 'guard') this.ring(b, this.yaw + randRange(-1.3, 1.3));
+    else this.match.mode.ask(b, { x: pos.x, z: pos.z, r: 11, yaw: this.yaw + randRange(-0.5, 0.5) });
+  }
+
+  /**
+   * One of them met somebody, or is shot at from somewhere, and says so. The others within earshot look that way, but all
+   * they know is a rough place. One of those who cannot see it goes a few steps to where they can.
+   */
+  warn(from, at, blur, now) {
+    const x = at.x + randGauss() * blur,
+      z = at.z + randGauss() * blur;
+    this.call = { x, z, at: now };
+    let helper = null;
+    for (const b of this.alive) {
+      const p = b.c.pos;
+      if (b === from || b.engaged() || dist2D(p, from.c.pos) > SQUAD.voice) continue;
+      b.heed = { x, z, from: now + randRange(0.4, 1.3), until: now + randRange(7, 12), fresh: true, foe: true };
+      const way = Math.hypot(x - p.x, z - p.z),
+        free = Lookout.free(this.match.map.world, p.x, p.y + 1.5, p.z, yawTowards(x - p.x, z - p.z), way);
+      if (free < way * 0.6 && way > 14 && (!helper || rand() < 0.5)) helper = b;
+    }
+    if (!helper || now < this.helpAt || rand() < 0.4) return;
+    this.helpAt = now + randRange(12, 24);
+    const p = helper.c.pos,
+      way = Math.hypot(x - p.x, z - p.z),
+      step = Math.min(9, way * 0.25);
+    this.match.mode.ask(helper, {
+      x: p.x + ((x - p.x) / way) * step,
+      z: p.z + ((z - p.z) / way) * step,
+      r: 13,
+      yaw: yawTowards(x - p.x, z - p.z),
+    });
+  }
+
+  /** Is this one of those who run for the flag? */
+  runs(b) {
+    return this.phase === 'storm' && this.first.includes(b);
+  }
+
+  /** Is this raider on the way to the next halt, or to the flag? */
+  moving(b) {
+    return this.temper === 'raid' && this.phase !== 'hold' && !b.settledIn;
+  }
+
+  /** Where one of them should go now, and how fast. */
+  order(b) {
+    const p = b.place;
+    if (this.runs(b)) {
+      const { nav, mode } = this.match,
+        { pos } = mode.flags[1 - this.command.team];
+      return { node: nav.nearest(pos.x, pos.y, pos.z, 3), radius: 0.4, pace: 'run', route: -1, fear: 0.3 };
+    }
+    if (!p) {
+      if (!b.asked && this.phase !== 'gather') this.renew(b);
+      return null;
+    }
+    const { map } = this.match,
+      far = dist2D(b.c.pos, this.at),
+      here = map.depth(b.c.pos.x, this.command.team);
+    let pace = 'walk';
+    if (this.phase === 'march')
+      pace =
+        here < this.depth - (this.temper === 'raid' ? 0.08 : 0.15)
+          ? 'sprint'
+          : here < this.depth - 0.07 || this.temper === 'raid'
+            ? 'run'
+            : 'walk';
+    else if (this.phase === 'sweep')
+      pace =
+        this.command.mood === 'hunt'
+          ? far > 26
+            ? 'sprint'
+            : 'walk'
+          : far > (this.command.hunts ? 36 : 65)
+            ? 'run'
+            : 'walk';
+    else if (this.phase === 'bound')
+      pace = b.dash || far > 60 || (this.temper === 'raid' && here < SQUAD.limit.raid - 0.14) ? 'run' : 'walk';
+    else if (far > 30) pace = 'run';
+    return { node: p.node, place: p, radius: 0.55, pace, route: this.phase === 'march' ? this.lane : -1, fear: 0.4 };
+  }
+}
+
+/** Who leads one side: splits it into squads, hands out ways and places, and keeps count of what is left. */
+class Command {
+  /**
+   * `kind` is what the side is after: 'line' to win a round against another side, 'flags' to capture theirs and keep the
+   * own one, 'hunt' to find somebody from the start, and 'solo' if everybody does that on their own.
+   */
+  constructor(mode, team, kind = 'line') {
+    this.mode = mode;
+    this.match = mode.match;
+    this.team = team;
+    this.solo = kind === 'solo';
+    this.hunts = this.solo || kind === 'hunt';
+    this.raids = kind === 'flags';
+    this.squads = [];
+    this.mood = 'line'; // line, push, stand, search, hunt
+    this.nextThink = 0;
+    this.gate = 0; // the lane on which reinforcements arrive at the moment
+    this.gateUntil = 0;
+  }
+
+  /** Everybody with a brain who takes part in this round. */
+  get bots() {
+    return this.match.combatants.filter(c => c.alive && c.brain && (this.solo || c.team === this.team));
+  }
+
+  /** How to split `n` bots: a list of { temper, size }. */
+  plan(n) {
+    if (this.solo) return Array.from({ length: n }, () => ({ temper: 'push', size: 1 }));
+    const split = (n, tempers) => {
+      const count = n > 3 ? Math.max(2, Math.round(n / (this.hunts ? 2.6 : 3.7))) : 1,
+        list = shuffle(Array.from({ length: count }, (_, i) => tempers[i % tempers.length]));
+      return list.map((temper, i) => ({ temper, size: Math.floor(n / count) + (i < n % count ? 1 : 0) }));
+    };
+    if (!this.raids) return split(n, rand() < 0.5 ? ['push', 'hold'] : ['hold', 'push']);
+    const guards = clamp(Math.floor(n * SQUAD.guards.share), n > 2 ? 1 : 0, SQUAD.guards.most);
+    return [...split(n - guards, ['raid']), { temper: 'guard', size: guards }];
+  }
+
+  /** A new round: new squads on new ways. */
+  muster() {
+    const { match, team } = this,
+      now = match.time,
+      { us, them } = match.sides,
+      bots = shuffle(this.bots);
+    this.squads = [];
+    this.mood = this.hunts ? 'search' : 'line';
+    this.foes = this.solo ? 0 : match.standing(1 - team);
+    this.few = clamp(Math.round(this.foes / 3), 2, SQUAD.few);
+    // The fewer there are, the sooner they get restless.
+    this.calm = lerp(0.45, 1, clamp01((us + them - 4) / 20));
+    this.restless = randRange(...SQUAD.restless) * this.calm;
+    if (!bots.length) return;
+    this.squads = this.plan(bots.length).map(p => new Squad(this, p.temper, p.size));
+    if (this.hunts) {
+      // Hunters are all over the place: neighbors go together.
+      const { pos } = match.player;
+      bots.sort((a, b) => yawTowards(a.pos.x - pos.x, a.pos.z - pos.z) - yawTowards(b.pos.x - pos.x, b.pos.z - pos.z));
+      for (const s of this.squads) for (const c of bots.splice(0, s.size)) s.join(c.brain);
+    } else {
+      // Snipers first, so that no squad gets two of them before every squad has one.
+      const rank = c => ['sniper', 'support', 'close'].indexOf(c.forte) >>> 0,
+        order = shuffle([...this.squads]);
+      bots.sort((a, b) => rank(a) - rank(b));
+      while (bots.length)
+        for (const s of order) if (s.members.length < s.size && bots.length) s.join(bots.shift().brain);
+    }
+    this.lanes = this.ways();
+    const line = this.squads.filter(s => s.temper !== 'guard');
+    line.forEach((s, i) => this.send(s, i, line.length));
+    for (const s of this.squads) {
+      if (this.hunts) {
+        const { pos } = s.alive[0].c;
+        s.settle(pos, yawTowards(-pos.x, -pos.z));
+        s.go(now, 'bound', false);
+      } else if (s.temper === 'guard') this.post(s, now);
+      else s.go(now, 'march', false);
+    }
+  }
+
+  /** Give the i-th of n squads its way: everybody draws it from their own part of the front, from north to south. */
+  send(s, i, n) {
+    const { lanes } = this,
+      from = Math.floor((i * lanes.length) / n),
+      to = Math.max(from + 1, Math.floor(((i + 1) * lanes.length) / n));
+    s.lane = lanes[Math.min(lanes.length - 1, randInt(from, to - 1))];
+    s.claim(randRange(...SQUAD.line[s.temper]));
+  }
+  /** Send a squad to stay with the own flag. */
+  post(s, now) {
+    s.settle(this.mode.flags[this.team].home, this.team === TEAM_T ? -PI / 2 : PI / 2);
+    s.go(now, 'bound', false);
+  }
+
+  /** The lane on which reinforcements arrive. It changes now and then, and it is never the one that leads to the own flag. */
+  entrance(now) {
+    if (now > this.gateUntil) {
+      const { map } = this.match,
+        { home } = this.mode.flags[this.team],
+        away = map.spec.lanes
+          .map((l, i) => i)
+          .filter(i => Math.abs(map.laneZ(map.spec.lanes[i], home.x) - home.z) > 45);
+      this.gate = away.length ? away[randInt(0, away.length - 1)] : map.randomLane();
+      this.gateUntil = now + randRange(9, 16);
+    }
+    return this.gate;
+  }
+
+  /**
+   * Somebody comes back into the round. If the flag is short of guards they stay there; otherwise they wait a moment for
+   * others and leave with them.
+   */
+  enlist(b) {
+    const room = s => s.alive.length < s.size,
+      guards = this.squads.find(s => s.temper === 'guard');
+    if (this.solo) return;
+    if (guards && room(guards)) {
+      guards.join(b);
+      guards.ring(b, guards.yaw + randRange(-1.3, 1.3));
+      return;
+    }
+    let next = this.squads.find(s => s.phase === 'gather' && room(s));
+    if (!next) {
+      next = new Squad(this, 'raid', 3);
+      next.phase = 'gather';
+      next.until = this.match.time + randRange(6, 11);
+      next.lane = this.gate;
+      next.settle(b.c.pos, b.c.yaw);
+      this.squads.push(next);
+    }
+    next.join(b);
+    this.mode.ask(b, { x: b.c.pos.x, z: b.c.pos.z, r: 9, yaw: next.yaw + randRange(-0.6, 0.6) });
+  }
+
+  /** From 0 to 1 in the course of a round, after a quiet first minute. */
+  age(now) {
+    return clamp01((now - this.match.roundStart - 60) / 150);
+  }
+  /** Share of their usual patience that squads have now. */
+  patience(now) {
+    return this.calm * lerp(1, 0.5, this.age(now));
+  }
+
+  /**
+   * The lanes that this match is fought over, from north to south. Few fighters stay near the middle of the map; whoever is
+   * after a flag may come from anywhere.
+   */
+  ways() {
+    const { map, sides } = this.match,
+      { z0, z1 } = map.bounds,
+      wide = (z1 - z0) / 2,
+      half = this.raids
+        ? wide
+        : clamp(SQUAD.front.base + SQUAD.front.each * (sides.us + sides.them), SQUAD.front.least, wide),
+      all = map.spec.lanes.map((l, i) => ({ i, z: map.laneZ(l, 0) - (z0 + z1) / 2 })).sort((a, b) => a.z - b.z),
+      near = all.filter(l => Math.abs(l.z) <= half);
+    return (near.length ? near : all).map(l => l.i);
+  }
+  /** A way next to that of a squad which no other squad uses, or null. */
+  beside(s) {
+    const i = this.lanes.indexOf(s.lane),
+      free = [this.lanes[i - 1], this.lanes[i + 1]].filter(
+        l => l !== undefined && !this.squads.some(o => o !== s && o.lane === l && o.alive.length),
+      );
+    return free.length ? free[randInt(0, free.length - 1)] : null;
+  }
+
+  /** On every tick of a live round. */
+  tick(now) {
+    if (now < this.nextThink) return;
+    this.nextThink = now + 0.5;
+    this.judge(now);
+    this.merge();
+    for (const s of this.squads) s.think(now);
+  }
+
+  /** What is the situation? Only the numbers at the top of the screen and the clock count. */
+  judge(now) {
+    const m = this.match,
+      us = m.standing(this.team),
+      foes = m.standing(1 - this.team);
+    if (this.hunts || this.raids) return;
+    if (us * 2 < foes) this.mood = 'stand';
+    else if (foes <= this.few && (foes < this.foes || now - m.roundStart > this.restless))
+      this.mood = foes === 1 && this.foes > 1 ? 'hunt' : 'search';
+    else if (us > foes * SQUAD.ahead || (us < foes && m.mode.timeLeft() < SQUAD.late)) this.mood = 'push';
+    else this.mood = 'line';
+  }
+
+  /** Nobody stays alone: the last one of a squad goes to the nearest other one. */
+  merge() {
+    if (this.solo) return;
+    this.squads = this.squads.filter(s => s.alive.length || s.temper === 'guard');
+    const left = this.squads.filter(s => s.alive.length && s.temper !== 'guard' && s.phase !== 'gather');
+    if (left.length < 2) return;
+    for (const s of left) {
+      const [b, more] = s.alive;
+      if (more || b.engaged()) continue;
+      const to = left
+        .filter(o => o !== s && o.alive.length)
+        .sort((p, q) => dist2D(p.at, b.c.pos) - dist2D(q.at, b.c.pos))[0];
+      if (!to || dist2D(to.at, b.c.pos) > SQUAD.reunite) continue;
+      to.join(b);
+      this.mode.ask(b, { x: to.at.x, z: to.at.z, r: 14, yaw: to.yaw + randRange(-0.6, 0.6) });
+      return;
+    }
   }
 }
 
@@ -54759,7 +55824,7 @@ class Match {
       const foe = this.rules.teams ? i < them : i % 2 === 0,
         c = this.add(names[i], foe ? 1 - playerTeam : playerTeam, true),
         ally = this.rules.teams && !foe;
-      c.brain = new BotBrain(c, this, skillFor(this.difficulty, ally));
+      c.brain = new BotBrain(c, this, skillFor(this.difficulty, ally, them));
     }
     this.mode = new MODE_CLASSES[o.mode](this);
     this.startRound(o.buyTime ?? ROUND.first);
@@ -54922,6 +55987,7 @@ class Match {
       if (reinforce && c.isBot) {
         c.coins = this.mode.purse(true);
         BotShopper.run(this, c);
+        this.mode.joined(c);
       }
     }
     bus.emit('spawn', { c, reinforce });
@@ -55078,12 +56144,20 @@ class Match {
       w = Math.ceil((b.x1 - b.x0) / SEARCH.cell);
     return Math.floor((z - b.z0) / SEARCH.cell) * w + Math.floor((x - b.x0) / SEARCH.cell);
   }
-  /** A bot looked over the ground around it: its side need not search there again for a while. */
+  /**
+   * A bot looks around: for a while its side need not search the ground around it, nor what lies along one line of its
+   * view.
+   */
   markSearched(c) {
     const side = this.sideOf(c),
-      map = this.searched.get(side) || new Map();
+      map = this.searched.get(side) || new Map(),
+      { x, y, z } = c.pos,
+      yaw = c.yaw + randRange(-0.7, 0.7),
+      far = Lookout.free(this.map.world, x, y + c.eyeHeight, z, yaw, SEARCH.sight);
     this.searched.set(side, map);
-    for (const [dx, dz] of SEARCH.around) map.set(this.patch(c.pos.x + dx, c.pos.z + dz), this.time);
+    for (const [dx, dz] of SEARCH.around) map.set(this.patch(x + dx, z + dz), this.time);
+    for (let d = SEARCH.cell; d < far; d += SEARCH.cell * 0.7)
+      map.set(this.patch(x - Math.sin(yaw) * d, z - Math.cos(yaw) * d), this.time);
   }
   /** Seconds since somebody of this side was here, at most SEARCH.stale. */
   unseenFor(c, x, z) {
@@ -55675,6 +56749,9 @@ class GameMode {
   constructor(match) {
     this.match = match;
     this.rules = match.rules;
+    this.commands = []; // who leads the bots of either side, see §22b
+    this.queue = []; // bots that wait for a place
+    this.job = null; // the one whose place is being looked for
   }
   /** Who takes part in this round; the others stay off the field. */
   lineup() {
@@ -55688,14 +56765,61 @@ class GameMode {
       c.alive = false;
       c.respawnAt = Infinity;
     }
+    this.queue = [];
+    this.job = null;
     for (const c of list) m.spawn(c);
   }
-  /** The buy phase is over. */
-  live() {}
-  /** Runs once per simulation tick while the round is live; the base only watches the round clock. */
-  tick() {
+  /** The buy phase is over: everybody has a gun now, so the squads can form up. */
+  live() {
+    for (const c of this.commands) c.muster();
+  }
+  /** Somebody comes back in the middle of a round. */
+  joined(c) {
+    this.queue = this.queue.filter(q => q.b !== c.brain);
+    if (this.job?.b === c.brain) this.job = null;
+    if (c.brain) this.commands.find(o => o.solo || o.team === c.team)?.enlist(c.brain);
+  }
+  /** Runs once per simulation tick while the round is live: orders for the squads, and an eye on the clock. */
+  tick(now) {
+    this.serve();
+    for (const c of this.commands) c.tick(now);
     if (this.timeLeft() === 0) this.timeUp();
   }
+
+  /** A bot needs a place near { x, z }, within `r` meters, with a view in the direction `yaw`. */
+  ask(b, want) {
+    b.asked = true;
+    this.queue = this.queue.filter(q => q.b !== b);
+    this.queue.push({ b, want });
+  }
+  /** Look for places for those in the queue, a few steps per tick. */
+  serve() {
+    for (let i = 0; i < 3; i++) {
+      this.job ||= this.nextJob();
+      if (!this.job) return;
+      const { b, search } = this.job,
+        { done, value } = search.next();
+      if (!done) continue;
+      this.job = null;
+      b.asked = this.queue.some(q => q.b === b);
+      if (b.c.alive) b.place = value;
+    }
+  }
+  /** The search for the next one in the queue who is still alive, or null. */
+  nextJob() {
+    const next = this.queue.shift();
+    if (!next) return null;
+    const { b, want } = next,
+      { nav, combatants } = this.match,
+      taken = [];
+    for (const o of combatants) {
+      if (o === b.c || !o.alive || b.c.isEnemy(o)) continue;
+      const p = o.brain?.place;
+      taken.push(p ? { x: nav.x[p.node], z: nav.z[p.node] } : o.pos);
+    }
+    return { b, search: Lookout.seek(b, want, { ...want, taken }) };
+  }
+
   /** Seconds left of the five minutes that every round lasts at most. */
   timeLeft() {
     const m = this.match;
@@ -55735,11 +56859,6 @@ class GameMode {
   mayChase(b, k) {
     return !this.rules.teams || !this.match.map.isBase(k.pos.x, k.pos.z, 1 - b.c.team);
   }
-  /** Sprint through safe ground, walk (quieter, gun up) near the front. */
-  hurry(b) {
-    return this.match.map.depth(b.c.pos.x, b.c.team) < 0.42 || b.sprinter > this.match.time;
-  }
-
   /** Where a fighter appears: the safest of its team's spawn points. */
   spawnPoint(c) {
     return this.match.chooseSpawn(c, this.match.map.spawns[c.team]);
@@ -55772,96 +56891,16 @@ class GameMode {
     w.select(w.best(), true);
   }
 
+  /** Where should this bot be, and how fast should it get there? Its squad knows. */
+  objective(b) {
+    return b.squad?.order(b) || null;
+  }
   /**
-   * Default objective: search. Nobody knows where the enemy is, so a side works its way through the map and looks
-   * where none of them has been for a while, close enough together to help each other.
+   * How much a place attracts a searching squad, in seconds of not having looked: by its depth in the map (0 the own end,
+   * 1 the other one), or by where it is.
    */
-  objective(b, now) {
-    const nav = this.match.nav,
-      c = b.c;
-    if (!b.objective || now > b.objectiveUntil) {
-      b.objective = { node: this.patrolSpot(b), radius: 1.4 };
-      b.objectiveUntil = now + 45;
-      b.arrival = 0;
-      if (rand() < 0.35) b.route = this.match.map.randomLane();
-      b.lane = rand() * 40;
-    }
-    const o = b.objective;
-    if (!o.onArrive)
-      o.onArrive = () => {
-        if (!b.arrival) {
-          b.arrival = now;
-          b.objectiveUntil = this.match.time + randRange(0.8, 3.2) * (c.weapon.def.kind === 'sniper' ? 2.4 : 1);
-          o.watch = this.watchPoint(b);
-          o.crouch = nav.low[o.node] && rand() < 0.4;
-        }
-      };
-    return o;
-  }
-
-  /** The next place to look: not searched lately, not across the whole map, and on the way forward if there is a choice. */
-  patrolSpot(b) {
-    const m = this.match,
-      { nav, map } = m,
-      p = b.c.pos,
-      here = map.depth(p.x, b.c.team);
-    // Where the rest of the squad is heading. Whoever has not moved for a while is not part of the advance.
-    const mates = this.rules.teams
-      ? m.combatants.filter(o => o !== b.c && o.alive && o.team === b.c.team && (o.brain || o.speed2D > 1))
-      : [];
-    const squad = mates.map(o => {
-      const to = o.brain?.objective?.node ?? -1;
-      return to >= 0 ? { x: nav.x[to], z: nav.z[to] } : o.pos;
-    });
-    let best = -1,
-      score = -Infinity;
-    for (let i = 0; i < 16; i++) {
-      const n = nav.randomSpot(),
-        x = nav.x[n],
-        z = nav.z[n],
-        there = map.depth(x, b.c.team),
-        way = Math.hypot(x - p.x, z - p.z),
-        apart = squad.length ? Math.min(...squad.map(q => Math.hypot(q.x - x, q.z - z))) : 0,
-        v =
-          m.unseenFor(b.c, x, z) -
-          Math.abs(way - 38) * 0.5 -
-          Math.max(0, apart - 18) * 0.6 -
-          Math.max(0, 6 - apart) * (squad.length ? 1.5 : 0) +
-          this.lure(there, here) +
-          (nav.lane[n] === b.route ? 8 : 0) +
-          rand() * 14;
-      if (v > score) {
-        score = v;
-        best = n;
-      }
-    }
-    return best;
-  }
-  /** How much a depth of the map attracts a searching bot, in the same unit as seconds since the last look. */
-  lure(there, here) {
-    return (there > here + 0.04 ? 22 : 0) - (there < 0.1 || there > 0.9 ? 26 : 0);
-  }
-
-  /** Look towards open ground or the side enemies come from. */
-  watchPoint(b) {
-    const p = b.c.pos,
-      world = this.match.map.world,
-      t = this.match.ballistics.tr;
-    let best = null,
-      score = -1;
-    const face = this.rules.teams ? (b.c.team === TEAM_T ? -PI / 2 : PI / 2) : rand() * TAU;
-    for (let i = 0; i < 10; i++) {
-      const a = (i / 10) * TAU,
-        dx = -Math.sin(a),
-        dz = -Math.cos(a);
-      world.trace(p.x, p.y + 1.5, p.z, p.x + dx * 30, p.y + 1.5, p.z + dz * 30, 0, 0, B_SIGHT, t);
-      const v = t.f * (1.2 + 0.6 * Math.cos(angleDelta(a, face)));
-      if (v > score) {
-        score = v;
-        best = [t.x, p.y + 1.4, t.z];
-      }
-    }
-    return new THREE.Vector3(...best);
+  lure(there) {
+    return there > 0.45 ? 15 : 0;
   }
 }
 
@@ -55872,6 +56911,10 @@ class GameMode {
  * nobody left. When the clock runs out the side with more fighters standing takes the round.
  */
 class TeamDeathmatch extends GameMode {
+  constructor(match) {
+    super(match);
+    this.commands = [new Command(this, TEAM_T), new Command(this, TEAM_CT)];
+  }
   /** Count the kill, then see whether it was the last one. */
   onKill(victim, killer) {
     if (killer && this.addScore(killer.team)) return;
@@ -55898,13 +56941,16 @@ class GunGame extends GameMode {
   constructor(match) {
     super(match);
     this.steps = ladderSteps(match.target);
+    // A few people would never meet on a map like this: they fight over a circle in the middle, wider with each of them.
+    this.arena = 55 + 14 * Math.sqrt(match.combatants.length);
+    this.commands = [new Command(this, TEAM_T, 'solo')];
   }
-  /** Anywhere on the map, away from enemies. */
+  /** Anywhere in the circle, away from enemies. */
   spawnPoint(c) {
     const { nav, map } = this.match,
       list = [];
     for (let i = 0; i < 30; i++) {
-      const n = nav.randomSpot();
+      const n = nav.randomSpot(0, 0, this.arena);
       if (map.outdoors(nav.x[n], nav.y[n], nav.z[n]))
         list.push({ x: nav.x[n], y: nav.y[n], z: nav.z[n], yaw: yawTowards(-nav.x[n], -nav.z[n]) });
     }
@@ -55964,13 +57010,9 @@ class GunGame extends GameMode {
       true,
     );
   }
-  /** About a third of the bots run rather than walk. */
-  hurry(b) {
-    return b.lane % 1 < 0.35;
-  }
-  /** There is no front line; the middle of the map is where people meet. */
-  lure(there) {
-    return 40 - Math.abs(there - 0.5) * 120;
+  /** One place in the circle is as good as another. */
+  lure() {
+    return 0;
   }
 }
 
@@ -55993,6 +57035,7 @@ class CaptureTheFlag extends GameMode {
       returnAt: 0,
     }));
     this.nextRoles = 0;
+    this.commands = [new Command(this, TEAM_T, 'flags'), new Command(this, TEAM_CT, 'flags')];
     this.lockedAt = 0; // since when both flags have been stolen
     this.taken = [0, 0]; // captures of each team in this round
   }
@@ -56003,6 +57046,28 @@ class CaptureTheFlag extends GameMode {
     this.taken = [0, 0];
     super.startRound();
   }
+  /**
+   * Reinforcements arrive on one of the roads at their edge of the map and not beside their flag, where they would guard it
+   * without wanting to. Those of the same moments come in together.
+   */
+  spawnPoint(c) {
+    const { map, nav, live, time } = this.match,
+      list = [];
+    if (!live) return super.spawnPoint(c);
+    const lane = this.commands[c.team].entrance(time);
+    for (let i = 0; i < 24; i++) {
+      const p = map.laneSpot(lane, c.team, randRange(0.1, 0.17)),
+        n = nav.randomSpot(p.x, p.z, 14);
+      if (n >= 0 && map.outdoors(nav.x[n], nav.y[n], nav.z[n]))
+        list.push({ x: nav.x[n], y: nav.y[n], z: nav.z[n], yaw: c.team === TEAM_T ? -PI / 2 : PI / 2 });
+    }
+    return list.length ? this.match.chooseSpawn(c, list, { minDist: 40 }) : super.spawnPoint(c);
+  }
+  /** The armory is far away from there, so it opens for a moment after every return. */
+  shopAnywhere(c) {
+    return c.spawnTime > this.match.roundStart && this.match.time - c.spawnTime < 10;
+  }
+
   /** Out of time: the round goes to whoever brought home more flags in it. */
   timeUp() {
     const [a, b] = this.taken;
@@ -56106,21 +57171,22 @@ class CaptureTheFlag extends GameMode {
     bus.emit('flagDropped', { c: victim, flag: f });
   }
 
+  /** Is somebody of this team on the way home with the other flag? */
+  homeward(team) {
+    return this.flags[1 - team].state === 'carried';
+  }
+
   /**
-   * Who does what. Re-evaluated every second; keeps previous roles where possible. Uses only what everybody can
-   * know: whether a flag is home, stolen or lying somewhere, and where the own runner is. Never where a thief is.
+   * Who has something more urgent to do than what their squad is after. Re-evaluated every second; keeps previous roles
+   * where possible. Uses only what everybody can know: whether a flag is home, stolen or lying somewhere, and where the own
+   * runner is. Never where a thief is.
    */
   assign(team) {
-    const m = this.match,
-      own = this.flags[team],
+    const own = this.flags[team],
       theirs = this.flags[1 - team],
-      bots = m.teamOf(team).filter(c => c.alive && c.brain),
-      free = [];
-    let carrier = theirs.carrier;
-    for (const c of bots) {
-      if (c === carrier) c.brain.role = 'carry';
-      else free.push(c);
-    }
+      { carrier } = theirs,
+      free = this.match.teamOf(team).filter(c => c.alive && c.brain && c !== carrier);
+    if (carrier?.brain) carrier.brain.role = 'carry';
     const take = (role, n, p) => {
       // Whoever already has the job keeps it unless somebody else is much closer; swapping would make both turn round.
       const far = c => dist2D(c.pos, p) - (c.brain.role === role ? 25 : 0);
@@ -56131,54 +57197,39 @@ class CaptureTheFlag extends GameMode {
           c.brain.objective = null;
         }
     };
-    if (own.state === 'carried')
-      take('intercept', Math.max(1, Math.ceil(free.length * (carrier ? 0.6 : 0.7))), own.home);
+    if (own.state === 'carried') take('intercept', Math.max(1, Math.ceil(free.length * 0.55)), own.home);
     else if (own.state === 'dropped') take('return', Math.min(2, free.length), own.pos);
     if (carrier) take('escort', Math.min(2, free.length), carrier.pos);
-    else if (theirs.state === 'dropped') take('attack', Math.ceil(free.length * 0.7), theirs.pos);
-    const defenders = free.filter(c => c.brain.role === 'defend'),
-      want = own.state === 'home' ? Math.max(bots.length >= 3 ? 1 : 0, Math.floor(bots.length * 0.3)) : 0;
-    for (const c of free) {
-      const d = defenders.indexOf(c);
-      if (d >= 0 && d < want) continue;
-      const role = defenders.length < want ? 'defend' : 'attack';
-      if (role === 'defend') defenders.push(c);
-      if (c.brain.role !== role) {
-        c.brain.role = role;
-        c.brain.objective = null;
-      }
-    }
+    else if (theirs.state === 'dropped') take('fetch', Math.min(2, free.length), theirs.pos);
+    for (const c of free) c.brain.role = c.brain.squad?.temper === 'guard' ? 'defend' : 'attack';
   }
 
-  /** Roles that should not stop for a fight they can avoid. */
+  /** Those who should not stop for a fight they can avoid: everybody on an errand, and raiders on their way. */
   urgent(b) {
-    return b.role === 'carry' || b.role === 'return' || b.role === 'escort' || b.role === 'attack';
+    return ['carry', 'return', 'escort', 'fetch'].includes(b.role) || (b.role === 'attack' && !!b.squad?.moving(b));
   }
   /** Defenders stay near their flag. */
   mayChase(b, k) {
     return b.role !== 'defend' || dist2D(k.pos, this.flags[b.c.team].home) < 40;
   }
-  /** Should this bot sprint? */
-  hurry(b) {
-    return b.role !== 'defend' && (b.role !== 'attack' || b.pushy || super.hurry(b));
-  }
 
-  /** Where a bot should go for its role: carry, escort, attack, return or defend. */
+  /** Where a bot should go for its role: carry, escort, fetch, return or intercept. The others do what their squad does. */
   objective(b, now) {
-    const nav = this.match.nav,
+    const { nav, map } = this.match,
       c = b.c,
       own = this.flags[c.team],
       theirs = this.flags[1 - c.team],
-      near = (p, r = 3) => nav.nearest(p.x, p.y, p.z, r);
+      near = p => nav.nearest(p.x, p.y, p.z, 3);
     switch (b.role) {
       case 'carry':
-        if (own.state === 'home') return { node: near(own.home), radius: 0.7, fear: 1.2 };
+        if (own.state === 'home') return { node: near(own.home), radius: 0.7, pace: 'sprint', fear: 1.2 };
         // Our flag is out: wait behind cover near home until it is back.
-        if (!b.objective || b.objective.kind !== 'wait')
+        if (b.objective?.kind !== 'wait')
           b.objective = {
             kind: 'wait',
             node: this.guardSpot(own.home, 9),
             radius: 1,
+            pace: 'run',
             crouch: true,
             watch: new THREE.Vector3(own.home.x * 0.75, own.home.y + 1.4, own.home.z),
           };
@@ -56194,64 +57245,40 @@ class CaptureTheFlag extends GameMode {
         return {
           node: nav.nearest(lead.pos.x + ux * 3 - uz * side, lead.pos.y, lead.pos.z + uz * 3 + ux * side, 4),
           radius: 1.8,
+          pace: 'sprint',
           variety: 0,
         };
       }
+      case 'fetch':
+        if (theirs.state === 'dropped') return { node: near(theirs.pos), radius: 0.4, pace: 'run', variety: 0.2 };
+        break;
       case 'return':
-        if (own.state === 'dropped') return { node: near(own.pos), radius: 0.5, variety: 0.2 };
+        if (own.state === 'dropped') return { node: near(own.pos), radius: 0.5, pace: 'run', variety: 0.2 };
         break;
       case 'intercept':
         // Nobody knows which way the thief went, only where the flag is being taken: every third bot waits there,
         // the others comb the lanes in that direction.
         if (own.state === 'carried') {
-          if (!b.objective || b.objective.kind !== 'comb' || now > b.objectiveUntil) {
+          if (b.objective?.kind !== 'comb' || now > b.objectiveUntil) {
             const goal = theirs.home,
               at =
                 c.id % 3 === 0
                   ? null
-                  : this.match.map.laneSpot(
-                      this.match.map.randomLane(),
-                      c.team,
-                      clamp(this.ahead(c) + randRange(0.08, 0.3), 0.2, 0.92),
-                    );
+                  : map.laneSpot(map.randomLane(), c.team, clamp(this.ahead(c) + randRange(0.08, 0.3), 0.2, 0.92));
             b.objective = {
               kind: 'comb',
               node: at ? nav.nearest(at.x, at.y, at.z, 9) : this.guardSpot(goal, 11),
               radius: 2,
+              pace: 'run',
               variety: 0.3,
               watch: at ? null : new THREE.Vector3(goal.x * 0.7, goal.y + 1.4, goal.z + randRange(-12, 12)),
             };
-            b.objectiveUntil = now + (at ? randRange(6, 10) : 25);
+            b.objectiveUntil = now + (at ? randRange(20, 30) : 40);
           }
-          if (c.id % 3 && b.arrived(b.objective.node, 3)) b.objectiveUntil = now;
+          if (c.id % 3 && b.arrived(b.objective.node, 3)) b.objectiveUntil = Math.min(b.objectiveUntil, now + 3);
           return b.objective;
         }
         break;
-      case 'defend':
-        if (!b.objective || now > b.objectiveUntil) {
-          const node = this.guardSpot(own.home, 12);
-          b.objective = {
-            node,
-            radius: 0.9,
-            sprint: false,
-            watch: new THREE.Vector3(own.home.x * 0.72, own.home.y + 1.4, own.home.z + randRange(-9, 9)),
-            crouch: rand() < 0.3,
-          };
-          b.objectiveUntil = now + randRange(8, 18);
-        }
-        return b.objective;
-      case 'attack': {
-        // Approach by a chosen lane, regroup short of the base, then go for the flag.
-        if (!b.objective || b.objective.kind !== 'raid') {
-          const at = this.match.map.laneSpot(b.route, 1 - c.team, randRange(0.28, 0.42));
-          b.objective = { kind: 'raid', via: nav.nearest(at.x, at.y, at.z, 9), done: theirs.state !== 'home' };
-        }
-        const o = b.objective;
-        if (!o.done && (b.arrived(o.via, 4) || dist2D(c.pos, theirs.home) < 18)) o.done = true;
-        return o.done
-          ? { node: near(theirs.pos), radius: 0.4, variety: 0.2 }
-          : { node: o.via, radius: 0.5, variety: 0.8 };
-      }
     }
     return super.objective(b, now);
   }
@@ -56278,6 +57305,7 @@ class CaptureTheFlag extends GameMode {
 class Survival extends GameMode {
   constructor(match) {
     super(match);
+    this.commands = [new Command(this, TEAM_T, 'hunt'), new Command(this, TEAM_CT)];
     this.wave = 0;
     this.lives = this.rules.lives;
     this.size = 0;
@@ -56322,6 +57350,7 @@ class Survival extends GameMode {
   }
   /** The hunt begins. */
   live() {
+    super.live();
     bus.emit('waveStart', { wave: this.wave, count: this.size, boss: this.isBossWave });
   }
 
@@ -56358,9 +57387,9 @@ class Survival extends GameMode {
   }
 
   /** The wave is cleared once nobody hunts any more. */
-  tick() {
+  tick(now) {
     if (this.left === 0) this.clearWave();
-    else super.tick();
+    else super.tick(now);
   }
   /** Whoever is still hunting after five minutes gives up. There is no bonus for that, and the next wave is bigger. */
   timeUp() {
@@ -56395,17 +57424,14 @@ class Survival extends GameMode {
   mayChase() {
     return true;
   }
-  /** Run at the start of a wave, then search at a walk. */
-  hurry(b) {
-    return this.match.time - this.match.roundStart < 12 || b.pushy;
-  }
   /**
-   * Hunters do not know where the player is either. They know where the player's base is, start there, and comb the
-   * map from that side.
+   * Hunters do not know where the player is either. They know where the player's base is and how long ago the wave began, so
+   * they comb a circle around it that gets wider with time.
    */
-  lure(there) {
-    const early = clamp01(1 - (this.match.time - this.match.roundStart) / 45);
-    return there * (14 + early * 46);
+  lure(there, x, z) {
+    const { map, time, roundStart } = this.match,
+      [home] = map.spawns[TEAM_CT];
+    return -0.7 * Math.max(0, Math.hypot(x - home.x, z - home.z) - 55 - 1.3 * (time - roundStart));
   }
 }
 
@@ -57358,6 +58384,10 @@ class Hud {
       this.updateBelt(who);
       this.updateSlots(w);
       setText($('place'), this.areaName(who.pos));
+      const half = Radar.half(m, me, who.pos);
+      setShown($('half'), half !== null);
+      setText($('half'), half === 'ours' ? 'Our side' : 'Their side');
+      setClass($('half'), 'theirs', half === 'theirs');
       this.updateStatus(who);
       this.updatePrompt(m, me, me.weapon);
     }
@@ -57695,9 +58725,10 @@ class Hud {
         aimed = c === this.aimedAt;
       if (c.stun > 0 && d < 90 && this.tagStunned(m, me, c, s, cam)) continue;
       if (!me.isEnemy(c)) {
-        if (d < 70)
+        // The farther away, the fainter.
+        if (d < 170)
           this.tag(p, 'mate', icon('mate'), aimed || d < 9 ? c.name : '', TEAMS[c.team].color, {
-            opacity: scoped ? 0.5 : 0.92,
+            opacity: (scoped ? 0.5 : 0.92) * lerp(1, 0.4, clamp01((d - 60) / 110)),
           });
       } else if (aimed) this.tag(p, 'mate', '', c.name, '#ff8a70');
     }
@@ -58046,14 +59077,14 @@ class Hud {
 }
 
 
-/* Plans of the four maps at one cell per meter, drawn on the lobby cards and the loading screen (see MapPlan.decode).
+/* Plans of the four maps at one cell for two meters, drawn on the lobby cards and the loading screen (see MapPlan.decode).
  * Generated from the maps themselves; regenerate after changing one. */
 const PLANS = {
-  dust: '200x128:z1z1z1z1z1z1z11Y31l3F1z3k31^3F1O31C3F1c3F1W34B14L3F1w31O3F1H3F1O31C3F1O3B21B2N3F1W3D4L3F1P32f31O3F1H3F1O31C31T3B21B2l3D4M3E1P31B2H31B2X31O3F1M3C2M34z3z3E32B1B2J32M34N3B2T32M34z3z3E3B2M32M34M32e34z332z3R32M34s34z3i32s34s34z3i32s34s34M32z3z3K3F1C34s31s3C2^32y3F1C31s31z3Y32y31H31s31R3G4z3Q3E2m31s31R3G4z3Q3E2m31t3L1D3I41J43B231E4B2L421C3Q1D3F121J2H1Q3G4323I1^3C1I3B2I3L12C3I41J43B23F4B2L421C3Q132B3F121J2H1M3B2B1B4B2C4B23I1I3B2I3B1H3B1I312I3L1M41J4D3U41C3Q1D3F1L2H1M3B2B1G4C3I1I321I3B1H3B1H3B1J3L1M41H4B1D3V4C3Q1D3F1L2H1Q3G4C3I1J3B1H3B1H3B1H3B2J3L1V4B1D3K42J4C3Q1D3F1L2H1Q3G4C3I1J3B2H3B1H3B1H3B2F32C3L1V4B1D3J412I41C3Q1D3F1L2H1[3I1C32F3B2H3B1H3B1T3L1M41H4B2D3U41C3Q1D3F1L2H1M3B2L3I1C32P3C1Y31C3L1M41J4D3U41C3Q1D3F1L2H1[3I1C31q3L1C3242G41J4D3R42B412B3Q1D3F1J212H1B32X3I1u3L1D3I41J4D31T41C3Q1D3F1L2H1[3I1t31i3F1L3B2G3L1I32C3R2g31s31C3F1`3F1G32D3B2G3L1M3R2d32B31s31C3F1`3F1U3L1K3T2g31s31C3E1m32N3L1K3T2O3B21T31s34_31B2c3L1K3T2G32G32B1B2R34s34z3J3L132K3C21N2S32R34m32E34W31`32J32L132K3C21N2g34E32g32E34W3C1h3B2M31K3C2C1N2e34E32m34W3C1z3I3J2C1G2e34s34W3C1z3G3N21G2H32[34`341Q31W3C1T3B2h32B3V2H3B2Z31V31C34F1Q31W3B1J32J3232[32M3T2^3F1C31Q3F14B34F1Q31W3B1J32C32u321D2B1G2B12^3F1C31Q3F14Z31z3d3F2B1J2g31t3H1E2D3F2E3V1D3E1D4M1F3C1D4W1D3B4C12H41D4M1u3H1Q3C4V1D3E1D4M1F3C1D4W1B32342C12H4H3J1u3H1Q3B42V1D3E1D5M1F3C1D5W1D3N42G3J1u3H1B31J32C3C4V1D3E1D5M1E32C1D5W1D3N4F3B2J1u3H1B3H1G3C4V12C3E1D5M1F3C1D5W1D3N4F3B2J1u3H1D3F1G3C4V1D3E1D5O1D3C1D5W1D3N4F3L1]3E4S3H1D3F1G3C4V1D3V1B4D3_1D3N4F3L1S3E4D31D4S3H1E3F1F3C4V1D3V1B4D3_1D3N4B3B2B3L1S3D41D31D4S3H1E3F1F3C4V1D3X1D3_1D3N4B3B2B3B4J1S3D41D31D4S3H1E3F1F3C4V1D3X1D3_1D3H1B4D1F3B4J1S3D41D31D4M3212C3H1M32C3C4V1D3V1B2D3_1D3N4H3J1C31B2M3D41D31D4S3H13212I32C3C4V1D3V1B2D3_1D3N4H3J1S3D41D3E4S3H1M32C3B42V12C3V1F3_1D3N42G3J1S3E4O3D2I3H1Q3C4V1D3V1F3_12C3L424B2F3J1I3D2h3H1B3E2D3D2E3V1D3V1F3_1D3N4C1C4L1[32W31V32P3C2B1^4B1C4K3E5H3C4C3232H3I4T31W32B32W31E3232T3B2I3C2B1^4B1C4K3E5P32H3I4T31W32Z31h3C2B1^4B1C4K3E5w31Y32X31W3C2P3B2^3B1]323B2j31X3B2X31Y32p3B4K31c3E1M32H31X32Y34G32W32N31Z3B4W32P32D3F1M32H34s34G32G3B21^3B2X3B4G32O32Q32C3F1V34s34G32G32B1B2d32H32H3B1z3P34s34R3B2d32H3C2C3B23B1w3B2Q34s34z3P3B13B2C3C2H32e3B2Q34s34z3P3B1H32H32p32G34s34V3F1C32Q32O32G3B4X3B2h32G34s34H32M3F1D32P32W3B4Z31N32W32G34Y32X31H32M3E1c31K3B4p32Y31X3B2X31j3B232]3B1^3B2P3C2W31X32Y31w3E5K3C4B1^4B1C2h31Z32W31T3I4H32P3E5K3C4B1^4B1C2I3C2T3C2D31W32B32W31T3I4H3232C3C4H3E5K3C4B1^4B1C2P32V31W32[3L1C4C1N4D3_1F3V1D3V1E3D2D3E2B3H1h3D2I3J1F3B242L4C32_1F3V1D3V1C4Q3H1I3D2O3E4S3J1G32N4D3_1F3V1C32V1C4C32J32B3H1S3E4D31D4S3J1H3N4D3_1D3B2V1D3V1C4B3B2J32B3H1S3D41D31D4M3B21C3J1H3N4D3_1D3B2V1D3V1C4N32B3H1C3212M3D41D31D4S3J1B4F3D1B4H1D3_1D3X1D3V1C4G3232G3H1S3D41D31D4S3J1B4B3B2B3N4D3_1D3X1D3V1C4F3E2C32B3H1S3D41D31D4S3L1B3B2B3N4D3_1D3B4V1D3V1C4F3B212D32B3H1S3D41D3E4S3L1F3N4D3_1D3B4V1D3V1C4G3D2C32B3H1S3E4]3L1F3N4D3W1D5C1D3O1D5E1D3V1C4H3B2G3H1u3J1B2F3N4D3W1D5C1F3M1D5E1C32V1C4N32B3H1u3J1B2F3N4D3W1D5C12E3M1D5E1D3V1C4C3C2H32B3H1u3J1G32N4D3W1D5C1F3M1D5E1D3V12B4J3B2B32B3H1u3J1H3H42C12432B3W1D4C1F3M1D4E1D3V1C4K32E3H1u3M1D41H42C1B4D3W1D4C1F3M1D4E1D3V1E3F2D3E2H1t31g3J2B1F2z3d31[3F1Q31C3F1^32B1G2B1D212N3C2d32C32J3B1W31Q3F1D3F1Q31C3F1^3T2M32[3232J32J3B1W31Q3F1D31V31Z3B2H3V2B32h3B2T3C1W31Q31a34[32H3G21N2z3G3C1W34s34e3G2C1J2z3I3C1W34m32E34e3N2C1C2K31M3B2h3C1W34E32g32E34g3N21C2K323L12J32`31W34E32m34R32S3N21C2K323L1z3J34s34R3B2B12G32G3T2K3L1c3B21_34s31T31B2O3T2K3L1N32m3E1C31s31g3T2K3L1U3F1`3F1C31s31B32d3R2M3L1H3C23C2F3F1`3F1C31s31g3R2M3L1U3F1i31t3I1[3H1L2F1D3Q1C31T41D3J41I4D3L1u3I1X32B3H121J2F1D3Q1B321B42R4D3J41G4242C3L1q31C3I1[3H1L2F1D3Q1C31U4D3J41M4L1C31Y3C1P32C3I1L3B2M3H1L2F1D3Q1C31U4D3B2H41M4L1T3B1H3B1H3B2F32C3I1[3H1L2F1D3Q1C31I421J4D3B1V4L1C32F3B2H3B1H3B1H3B2J3I1C3G4Q3H1L2F1D3Q1C3J42K4D3B1V4L1J3B2H3B1H3B1H3B1J3I1C3G4Q3H1L2F1D3Q1C3V4D3B1H41M4L1J3B1H3B1H3B1I312I3I1C3G4B1B2M3H1L2F1D3Q1C31U4D3J41M4L1I321I3B1H3B1I3B2I3I13B2C4B2B4B1B2M3H1J212F1B323Q1C312L4B2F43B23J41I4C32L1I3B2I3C1^3I1323G4Q3H1J212F1D3Q1C312L4B2E413B23J41I4D3L1t31m3E2z3Q3G4R31s31m3E2z3Q3G4R31s31H31y32z3Y31s31C3F1y32^3C2s31s34C3F1z3z3K32M34s34s32z3i34s34s32z3i34s34M32z3R32z334e32M34M32M3B2z3z3E34M32T3B2N34M32J3B2B12z3z3E34M3C2M3F1O31X3B21H3B21P3E1M3D4l3B21B2T31C31O3F1H3F1O31f32P3F1L3D4W3F1N3B21B2O3F1C31O3F1H3F1O31w3F1L34B14W3F1c3F1C31O3F1^31z3k3F1l31Y3z1z1z1z1z1z1z11',
-  port: '210x128:l1z3z3J3z1^1L3B2z3h32M3z1^1z3z3J3z1^1z3z3J3z1^1O32L1B2B32C32L12F321H412F32L12C32B3B2L12O3z1^1O32L1B2B32C32L12D3D12F12D1D32L12C32B3B2L12O3z1^1O32L1B2B32C32L12D3142J4241D32L12C32B3B2L12O3z1^1O32M12F32L12D31N41D32L12F32M12O3z1^1G32G32M12F32L12D31N41D32L12F32M12G32G3z1^1G32G32M12F32L12D3P4D32L12F32M12G32G3z1^1O32M12F3M12D3P4D32M1F32M12O3z1^1O32M12F3M12D31N41D32M1F32M12O3z1^1O32L1B2F3N2D31N41D3N2F3B2L12O3z1^1O32L1B2F321J212D312L421D321J212F3B2L12O3z1^1C32H32B32L1B2F3N2X3N2F3B2L12B32H32C3z1^1z3z3J3z1^1K3B2z3j3B2K3z1^1K3B2z3j3B2K3z1^1b3B2w3B2b3z1^1P2B3V2B3i2B3V2B3P2l1u3B23F4V3F43B2Z3B23F4V3F43B2z3z3z3z3z3K3I2X3212J3212m3212J3212X3I2d3L1E31O3I2z3z3J3I2O31E3L1B3L1D3G1C32z3z3i32C3G1D3L1R3F1D32T32J3B1b3F1J3F1b3B1J32T32D3F1h31X32K3D1U32I3F1J3F1I32U3D1K32X31j32N32X3F1S32I3F1J3F1I32S3F1X32N32v32F3B1R3D1I323B2w3B232I3D1R3B1F32z3C3C1L3B1T31z3Y31T3B1L3C1^32V3C1L3C1z3z3H3C1L3C1V32F32O31B2B1B3C1L3C1J3B2L32z3O32L3B2J3C1L3C1B3B1B21O32K3L1B2B1B3C1L3C1J3B2K3B2R3B21_31B2Q3C2K3B2J3C1L3C1B3B1B2L1P3L1B2B1B3C1L3C1K32b32_32b32K3C1L3C1B3B1B2L1P31Q3C1B32z3L3B2D3B2z3L32B3C1Q31c3C1g3212J3212m3212J3212g3C1u3C1]3B2X4m3X4B2]3C1u3C1[32D1Z4e3Z4D12[3C1u3C1g3T4e3T4g3C1u3O13X13B4B3L13M1C31B2D1B21C3M13L1B3B43X13O1u3O13X13B4B3L13M1C3B2F4B2C3M13L1B3B43X13O1^3E4R3O13X13B4B3L13M1C3D4B1D4C3M13L1B3B43X13O1R3E4F31D4R3O13X13B43M1B3L1C3D4B1D4C3L1B3M13B43X13O1R3D41F31D4R3O13X13B43M1B3L1C3D4B2D4C3L1B3M13B43X13O1R3D41F31D4J3231E3O13X1c3J4c3X13O1E3132J3D41F31D4R3C1z3B2L3J4L3B2z3C1R3D41F31D4R3C1z3N3J4z3N3C1R3D41F3E4R3C1G3L1C3M1E3M1B323M13J43M132B3M1E3M1C3L1G3C1R3E4^3C4G3L1323M1B3B23M1B323M13J43M132B3M13B2B3M1323L1G3C4q32C3C4G3L1C3M1E3M13B23M13J43M13B23M1E3M1C3L1G3C4C32m32C3121z3N3J4Z32m3121C32m32z3z3s32z3C3B2C32U32J3J1g3J1J32U32C3B2z3X32U32J3M12B1Z3B12M1J32U32z3t32J3L1B2B1Z3B1B2L1J32z3z3z3z3z3z3z3z3z3z3M32L32z3z3T32H3B1N2G3B2]32L32]3B2G3N2B1H32z3O32H3B1N2F3C2]32L32]3C2F3N2B1H32z3z3T32L32z3z3F32O3B2z3z3P32P32m32z3z3s32W32T32C3C13L1D3L1G3M1B2C3L1T3L1C3B2M1G3L1D3L13C1C32T32[3C13L12C3L1C3B2B3M1B2C3L1T3L1C3B2M1B3B2C3L1C32L13C1u3C1r32u32r3C1u3C1z3z3g3C1u3C1z3z3g3C1u3C1L3L1H3L1E3L1_3L1E3L1H3L1L3C1m3F1B3C1L3L13F43L1E3L1D3B2R3B2D3L1E3L13F43L1L3C1B3F1e3F1B3C1G32D3L13F43L1E3L1C3C2R3C2C3L1E3L13F43L1D32G3C1B3F1e3F1B3C1E3B21W3M1D3M1_3M1D3M1W31B2E3C1B3F1m3C1`3M1D3M1_3M1D3M1`3C1u3C1z3z3g3C1u3C1K32z3z3N32K3C1u3C1L32O3B1z3d3B1O32L3C1u3C1z3I32Q3B2z3I3C1Z31M4L3C1z3H3B2z3]3C1L3M4B12L4L3C1R3o4X3o4R3C1L3L42B1M4L3C1R342J42b4X3b42J424R3C1L3M4B1M4L3C1R342J42b4X3b42J424R3C1L3M4B1M4L3C1R3D42Y41C41B41C41D4X3D41C41B41C41Y42D4R3C1L3M4B1M4L3C1R3D42Y41C41B41C41D4B3B2E3F1E3B2B3D41C41B41C41Y42D4R3C1L3M4B1M4L3C1R3_41C41B41C41D4C32E3F1E32C3D41C41B41C41_4R3C1L3M4B1M4L3C1R3_41C41B41C41D4C32D3H1D32C3D41C41B41C41_4R3C1L3M4B1M4L3C1R3_41C41B41C41D4H3H1H3D41C41B41C41_4R3C1L3M4B1M4L3C1R3_41C41B41C41D4H3H1H3D41C41B41C41_4R3C1L3M4B1M4L3C1R3_41C41B41C41D4H3H1H3D41C41B41C41_4R3C1L3M4B14C1B2E4B2b3o4I3F1I3o4b3B2E4B2C14B14C1B2F42b3o4K3B1K3o4b32F4B2C141p3D4F1e4K3B2K3e4F1D4z3f3D4F1M421U4J3D1J3U412M4F1D4z3M32W3I41e4D32E3D1E32D3e41I4W32o32W3N4C1^4J3D1J3^4C1N4W32o32W3N4C1M41C41B41C41D4K3B2K3D41C41B41C41M4C1N4W32Z3M1`3N4C1M41C41B41C41D4J3D1J3D41C41B41C41M4C1N4`3M1F3M1`3N4C1M41C41B41C41D4I3F1I3D41C41B41C41M4C1N4`3M1F3M1`3N4C1M41C41B41C41D4H3H1H3D41C41B41C41M4C1N4`3M1s3N4C1M41C41B41C41D4H3H1H3D41C41B41C41M4C1N4z3H3B1[3C4242M4B1I41C41B41C41D4H3H1H3D41C41B41C41I4B1M4242C4[3B1e3B1F3C1R3C42O41J41C41B41C41D4H3H1H3D41C41B41C41J41O42C4R3C1F3B1U32N3B1F3C1R3C42Z41C41B41C41D4I3F1I3D41C41B41C41Z42C4R3C1F3B1N32F32N3B1F3C1R3o4B32G3D1G32B3o4R3C1F3B1N32F32M3C1F3C1R3o4X3o4R3C1F3C1M32T3C1F3C1R3I42e4X3e42I4R3C1F3C1e31F3C1R3o4X3o4R3C1F31X3F4O3C1R3Z42K42g42K42Z4R3C1O3F4J3F4O3C1R3z4z4B4R3C1O3F4`3C1R3L421a4X3a412L4R3C1o3B2D3C1R3L421a4X3a412L4R3C1D3B2o3C1z3z3g3C1u3C1z3z3g3C1z3z3z3z3z3b32G3B2K32B32K3B2G32z3g3B2z3R3B2Z3B2z3R3B2s3C2L3L1D32J1B2C3C1J2P3J2C1C3B2J12D3L1L3C2z3a3L1D32J1B2C3C1G2B12P32B1G2C1C3B2J12D3L1z3p3L1D3M2C31J212P321J21C3M2D3L1z3z3]3B2Z3B2z3z3V3B2z3B32w3B2z3W32^3B2z3U3B2^32z3K32^3B2z3U3B2^32m3N1R32L1D321J2D32J12D3M1B3M1D32J12D3J212D3L12R3N1T3N1R32L1D3J212D32J12D3M1B3M1D32J12D321J2D3L12R3N1T3B2C1I2R3M2D3L2D3L2D3M1B3M1D3L2D3L2D3M2R3I2C1B2z3Q3B2z3U3B2z3q3D2J3B2N32P32a32P32N3B2K3C2z3z3z3z3W3',
+  dust: '260x180:R37T3B7L3D7y37K37G37r37^3B7D3C7D3B7C37W37V37U37I3C7S32i37J3C7E37g3B72I37H3D7P37H3B7D37B37X37T327V3B7C3E7D32E36F31I3C41`37F32C3B73C7C37e3B7B327H37D3B237D1O37J3B7C3C7L37L37T37X3D7E31Z3C41L36G36C36C36B37G32C37C3E7d37E372G37H3D4N372K37D3B7K371L3732I32G37c32U36D34121`37J327B32d3B1B3732E3B7F37D36B3E4N372K37S32J37L32F37M32X32R3212f37J37F32H32W312B12B37B2C37E37H3E4N37L3B7J32R37R37d32I32u37J3721i32B37B1C372E37H3E4M37N37I371R37Q37i3B2Y36X36F3B7F3232721B3B2K3B4D32B3C4L3B7B37B1B3217E37I3D4M3B7M37M32O37P37K3B2V32F32C31L31C4Q3L23E2C37H37E312T3C4K323732E3217C327]37M37J32J32G37O37L31G32S32S31C4g37D3B2B37B3B2F32O32J32E3B7D32B37C3237F36E37J3B2C37I36B37J371R37M3B7Z36Q32P32C4^31H37G37l316I7E37E3C7C3712N3B7K37_37B32C3G7t32L3C4V36O3C73D763B2C3B2c31J3236B37E37C14T3C7D32B3B7`37E37o32X3C4E36c3B7K3B1n32D37E371C4E36P3H7O37Q37a32R32H323B2M3212C3B2[3C4z3L37D32371C4L37`371Q37p3V71[3236B36C36E3C4z3J3B7E32Q3212`37P371g3C1E37U3717f3212z3M37z3371Q37_313C2J37X3B7z3c3C4N37w37W3B7m37Y37g32u3C4M37]37G3732D37J3712W37l37Z3B7F31L32E32]3F4C31E3B4K31D4C3C4E3C4E37D3D7S371C37B371E371e37k37E3I2B3G232C37F31R32N32M3F4C31E3B4K31D4K3C4E37C37D1F32F3B2D371B371B371E371V32M3B7E31^3F7X371C37F31B31B3B2G3C131M31N3F4C31R32D4G36C3C4E37D3D4E371L371B371B371E37137d37V32K37F37X32C37I31G32C3C131M32Z32`3C4E37D3D4F32M37B371C37B37D371d3B7U31J37C3F7E3I23G2E37H3B1G32G31E3B132B32B36F312z37C37B141S371B3C7371371E32e3B7M36Q37B37E37T3737D37F31G31P3B131L32c32L32J37I3B2I3B7E37137C1371371Z32P373H7V37B37E37S37141D36F31R31L3B2N3B4Y32K321K37S3737E371B37B1371371C37T37[3D7S37B37E37D3I2B3C2371B4D37I3F1B4F1S321J3B4a32Q37S3737E371C37I371S371O32N3B7H32G3637B3732C37S37141D37I31L41H32C3B2E321J3B4H3C1h37M3C7C3737D3271B371E3C7371Q32D3C432I32M3237H32D32D37B3B7D37[37I3B4C1D4C141U32N32F3C14Z32B1421D37L37C1C37372B37171B371D37C1371V3C4[37H3B4H3B7B3C737F3I23G2E37I3N4L32C32S31G3C4M3E4H3E42D37S3737D32D371C37F37u3B7E323B4C32E37D3B7^37I31D4C1C42B4L32Q3B4L3C4M3E4H3E42D37S3737E3C7B37B371B37B371[32Y37R37d37I3141J41R3212I3D42I3C4C31I3E4H3E41D37S3737D37C1371B371371B371v37O32B37H32C3I2B3G2E37I31L41K32G31i3E1H3F1D37E37M3B7J371B371371B371Q32E3B4]37R37G3B2Z37G3631H42C41z3B36W3D7371M3B7J371E371[3B4]37G3C4H37d37z3u3B72N737p32U32F37E323C4D32C37d37z3z3E3C1E3B7l3B232]37K32F37d37z3z3G31F3B72f36d37R37c37z3z3C32L3B7B372z3L37J32G37L3W7z3z3D32D312C3213B721E7z3H37R37J3B7z3z3q3B7k372S37S37I37z3z3t37c3H73D7P37S37I37S32B1J36z3Q312J32^32O37B3L7R3B72K3B7O37S37I37C31421B4H3E4K31E32a32U3632V32n3737K36M7D37B31L37O37S37I37C31E4H3E4z3U31R323D1C3C1B3D1N3N737Y3B7C37I36E3B7L3B7T37H37D32E4H3E4N32B32I32B1q31R323D1B3D1B3D1M37K32C37Z3E7P37C3I7K32J3B7B3E7E32E4G36O31M3F4B323632J3B4C3B4B2V32B32O323D1C3B1C3D1M37O37p3B7G32Z3C7L3C4b3B2C31E4B31N3B4C3B4d32G32B3B1I3D132B32G37P37g32I37z3U3B232H32E4B32K32B3B4^31R32R32J37P37q37y3B1P31C32F32z3T32C3E2B3E2C32J3B7C37K37N36G36Y3B7O32_36E3212Q362f32g32K32P3212K37B371C4G367R36_37z3C32f3C4R32p3B1G31D32K37C3D4G371r37z3T32F32D32H31B4l31R3C13C1E3C1C32K37B371C4H37r37L32c3C4J36D41H3B2E32B32D32H31B4K32D32Z32R31B43C1E3C1C32K37O37K36B36G36T312Q31c3C4D36F3D42Y36F3121H36D32^32R3141E32123B1D32K37O37z3i3C4K3D41z3F3B2S36_32J327G32B3E42Y32z3N3C4E3C4C3B1B21K31z3z312F371B3E41z3q3C4S32z3t32F3B7B32B32C3E41G36F36C36C36z3r3z4X4V54K37E36B37B12B37z3B32z3L34P1C4a1D4Z1B4S14K3L7C37T3C1d321z3L34P1C4a1D4Z1B4S14V3C737E32N3C4w32t3B1P3B1P3C1z3F3B1X3B7F32H3632123C4P32e32U32_3B1B3C1J3C1G3212U3B4F3C1H31Z3C1B3B1z3w36m3B1E32e32_312S32E3B1z3z3`3121H3B1z3l3B1z3z3Z32D3C4H3B1z3[3B1N3B1I313B21C36i3B2z3]3C4H3B1g32O32V32E3C1N3B1z3M32z3C32M3C4H3B1V3D4f3B2d3B1L32C32R32B32F36z3C32X32H3212M3B1B31D32E3F1232D42D4B34242F42B3H123D1D2E1I3C423D1E32D31B3B1Z32z3R32]32X3B1B31D31E3F1L4B3K4B3H1B3C1F2D1I3C4B3D1E31D31B3B1t32z3p3B4B31D32E3F1K41B3E42E4B3H1B3C1F2D1I3C4B3D1E32D31B3B4F32d32l32J32^3B4K3D4L3B4B31H323F1K42B3K4B3H1B3C1F2D1N3D131H31B3B4F31c3B1z3[324K3E4K3B4M3F1B32I4B3I4B2B3H1B3C1E2E132L3D1M3B4D3B232K36`3B2z3O323B4K3E4K3B1b3C1F32C3G1D323I2Q32N3B1H313C21L36C32z3f32D32I3D4L3B1N3C1^3G1E3J2a3B1H32G31R32B36E32c3K1D3J1U32N3D4D36G3B1]32Q3G1E3J2H312V3B1H32D32B3132Q32I32E3J1D3K1w32H3D1B312H3B1Y31[32E32B1F2a3B1H313B231B31L3B2K32z3`32X3B1Y31a3F21D2K32S3B1H31G31k32V3C4B3F4g32X3B13C1U31J3B2T3K2M3D1J3C13B1H31D31L32F3B4B32B32C3632L32C3F4B3C4H3C4B3F4z3F3B13B1^32Z3C21E2N3D1J3B1B3B1b3B4]3F4B3C4H3C4B3F4B32z3C3B1M3D1H314K1B3C14G1C3B14L13B212C42D3E1M3B1Z32C4C3B4J32L32D3F4B3C4H3C4B3F4B31^323B4G32L36F3D1B4D1B4G1H3B4K1B3C15G1C3B15L1B3G4C32H1B4D1B4D1[32B4]31D3F4B3C4U32P321K323B4[3B1M3D13D1C3B4K1B3C15G1C3B15L1B3G4C3F1M3B1]32F32V32W3C4i32S32J3B1314J3D1H3B4K1B3K14B3O1B3G4C3F1J3413B1z3K32B3C4H3C4B32f3B1R32J3B1314J3D1B3C1C3B4K1B3L1B3O1B3G43234E1J3413B1z3N3C4H3C4M32D4d32J32F3B1314J3D1H3B4K1B3K12B3O1B3G4D3E1J3413B1v3D42M3C4H3C4P3B4v3B1M3D1H3B4K1B3K1C3O1B3G42C3E1M3B1v3B4P3C4z3Y3B12L3D1J3K1B4K14B3O1B314F1B4F1L32B1l32z3x3B1O32Q321N4B14E32B5i3B1z3Z3C1m3C1W3B1Y32W3B4`32Q3B1U31q3C1z3K32N3B4]32G31L3B4C32O3B23C1F32J3B1E3B4z3z3N312C31V3B4E31O312V32B32B1Z3B2O31E3B4K3B2B3212C3212z3v32C312C312K3B4E31l3B12B32V3B2O31E3B4Z321z3z3N3B4E3B1J32F3C13B2O32C3B4L31G32]3B4z3Z3C1z3M3B1Q32`3B4W32Y3B1N32H3C1m3C1z3Z3B1i3B52E34B1N412E32K32O3B1z3x32l3B12L3F1B4F141B3O1B34K1B4K1J3D1L32B1z3Y3C4P3B4v3B1M3E1C32G4B3O1C3K1B3K1B4H3D1M3B1v3B4P3C4H3C4M32D4v3B1314J3E1D3G4B3O1B32K1B3K1B436F3D1J3413B1F32J32d3D42M3C4H3C4z3N3B1314J3E14323G4B3O1B3L1B3K1B4C3B2C3D1J3413B1J32R3B1f32B3C4H3C4B32f32_3B1314J3F1C3G4B3O1B34K1B3K1B4C3B2C3D1J3413B1J32S32i3C4W32V32d3B1H36D3F1C3G4B3L15B1C3G15C1B3K1B4H3D1E36G3B1[3B432K312P32U3C4B3F4D31U326E3B4]3D1B4D1B4H12C3G4B3L15B1C3G15C1B3K1B4E32B3G1B4D1B4D1S32G3B432^31B3F4B3C4H3C4B3F4D32W3B4C3C42Z3B1M3E1D32C421B23L14B1C3G14C1B3K141E36B3D1M3B1G36u32B3F4B3C4H3C4B3F4S32H3B4b3B1B3B1J3D1N3E21C2G32R32^3B13B1z3F3F4B3C4H3C4B3F4C32R32E3B4S31D31H3B13C1J3D1M3K2T3B2J31U3C13B1X32g3F4B3C4V32k31B32D32H3B1S32K3D21F2a31Y3B1X32B3B2z3h3B2L31362D31H3B136_3F2B12E32[31X36B1H3B2B3D1H32C32s3K1D3J1U32B32H3232B31D32H3B1V321H3J2E3G1Q32]3B1L3D4N32U3J1D3K1l32F32S32H3B1a3J2E3G1^3C1N3B1K3E4I32D32z3W312E36F32M31C32B3B1H3B1N32F36H363I2F3G1J3C1J36V3B1K3E4K3B432z3M31p3C2D3B4M3D1L323E1E2C1B3H1B3B2I4B3I42B3F1M3B4L3D4K342z3z3E32G3B4B31H313D1N3D1F2C1B3H1B3K4B32K4F132H31B3B4L3D4K3B4^32J32l31c32G3B4B31D32E3D1B3C4I3D1F2C1B3H1B3E42E4B31K4F1E32D31B3B4z3t36p3B1B31D31E3D1B3C4I3D1F2C1B3H1B3K4B3L4F1E31D31B3B1H36O32]32t32W32Z3B1B31D32D36D132C4I3E1D2D132H1B32F42424B3D42D4232F136C32D31B3B1M321I32X32z3J32B32R32P3B1d3B2f3D4V3B1G312B1D32H32z3C32z3M3B1N3C1E32V32O32X36M3B1G32C4E36z3V3B2m31C31I3B1N3B1z3[3B1G31C4z3z3N36P3B1z3l3B1O32z3z3Z3B1E32S321_32e32E3B1z3z3P37Y3B1B3C1Z31H3C1F3B4U3212G3C1J3C1B3B1_32N36F32e32P3C43212J32E3D7W3B1W36T36R3C136N3B1P3B1t32w3414B36P37C3L7L34S1B4Z1D4a1C4P14z3L312d3B14J36B36E37D3B7H37L34S1B4Z1D4a1C4P14z3L32z337C32B1H3B7K34V5z4X4z3z3N372E4B3236B2B37G32z3t32S3C4z3Z36C36G36B36F31E4371F3721z3z31K312C1C3C4E3C4z3N32X37F4B32F3732J32s3B2z3F31D4K3C4z3h37O37L326C3B13212E3141M36D31^32c32M3E4K3C4c31K37E321k37I37E37L32C3C1E3C13B42O32B31`32C36F31C4G36O32H31D4G36C3C4c32K37]36C36C36C36H37H371B4C37L32C3C1B32B3C13141z3D31C4H32C3B1F32C32M36z337r372G371B4C37L32D31G3B1p3232O31C4L3B2C32S32z3B3B7q372H32B4C3B7K32R32s31R3B4G36B32F32R3212e32O37[36G36B31I37B36D367121D37K32C3E2B3E2C32u32N3E41D3B1E32C32P3B1I36n37`36P37P37K32R32R31V32F3C4M32B3E41D3B1D32D32f3B7c3B7I32f37P37H32B323D1I3B1B32G32J32X3B4C3C4M31B3E41C3B2b3C4G3E73B7W3C72D7C37Q3D7Z37O37N3D1C3B1C3D132O32B32V32C4F32L32B3E41E3B2F32W3E42D37G37K32I3B7K3B7O37C3B7Y37B3B72K7N3D1B3D1B3D132R31a36K36R32N3E436F3E42C37H37T37N37O37D3N7L3737]3D1B3C1C3D132R31Y32k3B1H3E4H3E41B37I37S37O3B7F36E31B7Q3M737o32V32y32D32B3B1H3E4H3B41241B37I37S37P3D7B3G72U36K37P32^32J3212L36z3M36B12R37I37S37S3C7j3B7z3z3r3B7I37S37T32l3F7327G321z3z3I3W7K37R37z3M3213B7312H3212z3z3B37c37D36C3B2H37z3Q3B7z3z3O37c37F32K37z3P371B7H31z3z3D37d37I3B436E37^32G36g37B3D7C1I7z3u37d37I3B4G37G32U32D32W37F37J3737M372D7z3r37d37I3B4G37^3B4Z371E371C37F3B7M371D37z3[31C42H41H37[3B2F37C32J32C37^3B4Z371C32371B371F3B7S37E3F1H3E136k32O31L41B36E37F3G2B3I2C32G37C32J32C37c32S32B371B3B2371B371E3737S37E31E4H3E4I31C3C4B36F32D4_31J4241H37D32Y37D37F32K3B7e32T37I371E3737S37E32E4H3E4M3C4G32D3B4I32F3B2L3F4C1D41H37^3D7B3B7I3B4G37v37B371E3C7B3732C3737D3C7I36B37E32E4H3E4M3C4G31W32L3D42I4H37F3G23I2E37C3B7B37I3B4G37]3C4U371B371C327C137171C3237C37C1G32D37E312C12Z32B1G32N3B21H3B2I314C1D4C1B4H37[37E37B37E32D34G3B732M32I323C4D32P371B371L32C3737S37i3C1H3B4J31232C32D32H31L41H37E3B4T37D327B37G32B32H3D7L32O32S371C37B37C3B7B37E3737S37R32a3B4`3F1B4F1H37E3B4C3C2B3I2C37E37B37V3H737O36W3C7371371B37B1371E3C7S37E36E321L32Y3B4S32H31R31E37E3B4T37E37B37`3B7Q32S37C137137137C1371Q3B2373B7C37M32_3B2M32B3232G31[31E3736Y3B73D7B37a3B7U36N327B1371371C37B371S3712B1C37z3321H32B36I31G32B32D3B1G37F3G23I2E3B7F37K31G36M37d37137I371C37M32F3D4C37F3C4`32Z3B2E32F313C1C32G31H37D32Y3F7L32U3B7e371I371B371L371F3D4C37F3C4J36D42R31C3F4N31B3236H313C1G3B2B31B31E37C371X37d31E37N32U371G32371B371E3B2F32E37D1C37F3C4D36F3D41K3B4E31C3F4O32L32R31E3B7C323G2B3I2D37k37Y37J371M371[37F3C4E3C4C3D41K3B4E31C3F4]3236O361F37Z37l3B7W321P32f37N3C4^36V32f3B7X37n37z3U37O3C4z3c3C7V37K312C1^3B7L36D32a37X3B7z3N3212g31V7G312g31P371`3212F32G37B32D37z3L3C4N32[31z3K37Q371O3G7R32D3C41B32C37z3F37F3C4B36C36C36B36M3B2C3B14M3B232E31232R32`37H32W3B7F3C7U3C42E37G31n3B2E3G7h3C4T32O3B2Z3G7E37`37D32E3B7O367B37D1E37E3E7B27n327F37h3C4z3E3B7J3237S37J37L37O3212J37D3B1G3B731c3136E37G37h3C42O32m37N37R371J37L37D3B2V37B323B1H37F32J32O3232C132B3B7G37I36C36B36V3C41S31C32K36K31K37O37H32I371I37E36G3B7M37M3732B373B2E32B7M3C4T321D371G3B7C3E2B3K2Q3C41K3B1c32J37P37P32371I37N37L371C4I37E372D327C37M3C4C32C3B4K3B2B327J37z33B2h37Q37R371I3B7M37L371C4I37E37D37B1B37B2c32D327C37F37E36v36C32c37R37S32J37L37N32C4I37E3B7C3B2C37[32N37B371F37h312O32C32W32L37G32K37K327L37D37L32O3C4H37G3B732B3237d3D7C3732D3B2C37a312B1a3C7Y37H32I327L371K3C7C3B7K32O3C4E36B37H327C3B7d37C3C73B7J37a32C4E36M321F372C7B3B7W37T37M32K3737D3B7I37P3412D32C37I3D7f37E3B737J37D36C36C36F36L31C4I31N3C7H37V3732S37X37B3B7D3C7E3B7]37J32h37F3B7J37z3D7K3B7T37z3z3z3w32v3',
+  port: '270x180:z3z3z3z3z3z3F32n32T3B2z3z3r32Q32z3S32v37U32Q32z3o32Q32z3r371P32z3a32D73B7o37G32z3l32o37B3D72r376B7C3B7B17U3B2U371j32z3_37X37127C3D76m3B7K3C7E37J372B3232S371z3z3M32713C27Q3B7K3C7i3B7M363C7B37137G3712F3237J32C371Q3D2E3C2L32Z32L3C2E3D2V32J32712D321I32E3B7C36K3C7e3B732F32J3C7B37127J32D371237_32W32Z3B7V32_37B32E32F3C7C32C3B7R32C7b37W3B7B3B2123B2N371K32T3B4D32B3424J372X32B1I3424B32D3B4`371N32C13232B37W3B7U32I37Y3B7d32T3B4C32C3C4I3712G3J7G32K3C4C32C3B4y37Y3B7I32L32F37[3B7K3H7U32j3D7C32B32B3E7B371f32U3H7K37[37^37]37H3C7G3D7Q37W32O3C7Q3D72N32W37Q3C7G3D7G37]3B7[37^37F3B732K3C7I3272B371S3C2F3C2G37W3B7G3C2F3C2R371E32I3B7L32C7E37^37[37E3T1D3B7D32I32G3B7H37B1B321f37L3C6H3B27f3712M37H32H372D37E3T1D37[37G3G4B31E3B4F37C37S37u37Y37u37S3B7B37G3B4E31B3G4F3B7Y37E36B3G4B31B32D4F37B37T3B7g32L37Y37M32g37T37B37G3D42B31B3G4C36C37Y37H3G4B31E3B4F37B37U37t37Y37t37U3B737G3B4E31B3G4G37Y37H3G4P3C7I32B1J37t37Y3B7s37V3B7R3G4G37Y37^36E32D32E4C326B2C37F37D32g37S31B41D37h37D37E37E32362B3E41K36[37Y37O3B2L36J31E4B31F3272D371I3232J32T37S31B41D37U32J3232C371C371E3232F31B3E41K36[37Y37H3B4E312W3F4B32G37F32H3B2L32T37M3B1D31B41D37U32L3B2D32C32E37H32B3E41W3B2E3B4G37Y3732F3B4o37K32C32c373B2I3D1C31B41B3217d32C371I3B7J3E41_3B4G37Y373126D3B4n37q32B37312H3F1H3217C32G32h37K3B4b3B4E3637Y37R3C1]31B4C37f32D32H37B32H3F1H3237N32e37C31C4]3C1Q37Y372L31G3D4G3B7F32H31B4C37t37E31B41C3D1K37t37C31C4H32F3B7G3D4G31L372X37M32G3D4F372B7E32H31B4C37Q3D4N32F3B4B2E37E31B41D3B1L37F3B2B4F32N3D4P37C31C4H31E3732G3D4G32L3732W32G3D42I3D4F37B37G36D363C1C37E3D4H3C42O3C4C3B4G37E31B41Q327H3B4C3C4O3D4H3D4D37I36D36E37B37G3D4I32D4F3721W3B7F3B4L3C14B3B6B37B37T37E3D4H3C41O3C4L3B7D31B41R37M3C4N371C4H3D4D37T37B3B7C3B6342B1L3B4F37V3C237E3I1B3I1D37C3B7S37u37Y37G32H37d37T37C37E3I1B3I1D37B3C2V37^37D3B7R37N327D32O32K32C37Y37D32J371O32D372M3B7R37D37^37[3B7]37E3C7B32K3B7O371S32F32I37Y37K32E32R371O3C7N372E3B7]373B2Y3B71O36I37B32B32B372B7H3C7R32I32Z3B7X37[32I32Q3D7H3C7B3232C3B7J36N317Z32C3B7K32F32C3C7C3B232E3C76E7a32J32D32J3B7V37C32G32D32J32`3G767B32I3D7J32K37R32H32D3D7O313B7G32I32o36E32E36G3E7N3D7I36K36n327B2M3C732O3C7N32U3F7H3D7R371R3C4I3B4g3C7J3B7h3B4I3C4Q37B1Q3E7H3E7E32Z32K3I7k3C437G3B4i3B7H37j3B4G373C4j3I7I371k327q3212F3B4j37G37k3B4F3212q372c32U321y3E2h3I7i3E2x371N32G32z3z3z3z3a371[32G3C7z3z3z3k37H3C7E371[32F37C1H32S32I32v37I32P32I37v3B2[371G37C1F3B2Z372I37G3237V32m3C2J371d371z3X3732L37E32Y371D3B2C3712C37C371W3D72f32E32C37u3232E3B2F37[32D7V321C37E37C3212_371I32D3212D32Q3E4D1C72W3237E32J3271F37c37H32L32C3712W32C7D1E4U3212C321f32g37L1Y37132B3B2J3271E371b371H32L32323B21W37L1^32I32g32Z37L1F32U32H3B2F32W3B2_3B2I32T32E37L1z3r3E4D1z3z3`37D1E4q32r32G32D32C32z3z3c32L32z3u3B4z3z3X3B4z3z3K32B3B4z3T32z3C3B4I32z3^32U32z3z3o32U32z3v37X32z3E32z3z3i32V3D412z3z3B37U32z3E32E32W32H34C32R32D4z3z3C371`32W32E32[32W32c3B4z3z37f32W32z3J37O32G3B4V3J7E42i72E4M7P321D4F32O3B7z3D32g371N371C32C3B4T3B7E1z3D37H17Q3D4B32B371L3237B1g32r37L3B2N32G3B4R3B7G1H3F7D3G7L3G7D3F7G37I1R3B4G32N3B2z3J3E7C3B76C7G371L3B2V3B4Q37I1G32F12327G1C32D42B37G13232F12F37I1R3B4V3B2L32H3D767C3E7T32F3E716B3D7E3I72L3B2F3H7Y3B7J1G3H2323G2B342D424B3G2323H2F37I1]3H7F3B2M3H7E3D7D316D7K3K7E36T3M73B2C3C7G3G7B3B2N37L1C32C32F12B37G1B3H437G1C32F12C32B37I1R3B2B3F7G3D7C3B23L7V36C3K7I32i3G7P3C7B2E7J37K1G32F12B37F12B3H4B32F1C32F12F37I1M3E7B2B7P3G7j32L32D31V36q3B7J37J1G32F12B371F2B3H4B3F21C32F12F37I1L37s36U31D32H32o32_3B7J37I1z3D37I1K37z3U32t32d37L37G1z3D37H1K37e32z3R36]32Y3C7M37D1z7E7H1J3B7Z32^36z3_32T3B1B3D7S3B2C4K3C4B2L3B2C4K3C4B2S3C7C3B1T32z3z3F323C1D3B1D3B1D3H1K7D2L7B2D7B2V7B2D7B2L7D2K7H1D3B1D3B1D3C132z3`32X32F323D1B3D1B3D1C3H1B3C1z3Y3C1B3H1C3D1B3D1B3D132F32I32N32u36B3B1L32R323D1B3D1B3D1C3B1^3B1O3C1F3C1O3B1^3B1C3D1B3D1B3D132M32Q3B1C36s32a323D1D31C3D1C3B1T31J31i31J31T3B1C3D1C31D3D132a32z3I32F3B4B2J32N3B1B323B432K31F31z3E31F31K323B432B3B1N32J32C4C3B432z3V3C4C3B4L32R323B4C3I131F31V32P32V31F313I1C3B432R32L3B4C3B4z3X3C4Q32R323B1M31S3B2D3B2I32B32I3B2D3B2S31M3B132R32J32F3B4B32z3S32g32323B1M31N32L4V3L42N31M3B132z3z3E32X3C1B32B3C1C323B1M31S34H34R34H34S31M3B132C3C1B32B3C1X32z3V32H32L31413C1E3C1C323B13B4J3M13F143F13F131D413F13F134F13M1J3B43B132C3C1E3C13141N32x3C4B3F4C32f32B43B1C3123C1C323B1324J3M13F143F13F131D413F13F134F13M1J3423B132C3C1B31C3B13B42f32C3F4B3C4R3C4B3F4a32H3141O323B1324F31C31d31D41d31C31F3423B132G32G3141H32J32U3F4B3C4R3C4B3F4R36E32E36_3B1324J31d3F4d31J3423B1`36D3B2E36Q3F4B3C4R3C4B3F4B32z33B1L3B4C3G12F1C3F1323G1D4G1323F1C3F12G1C3B4L3B1T31f32B3F4B3C4W3F4B31d3C1H32K3B4E3132D3B4e3D4e3B4D3231E3B4K32H3C1d31B3F4W3C4J32o32K3B4E31a3F121L312F1a31E3B4K32o32J3C4R3C4C32X316N31I3B2C32I3B4E31h31L31h31E3B4M312H3212N31X32C3C4R3C4P3B4K36O32B3212H3212G3B4E31z3d31E3B4H321I312S36J3B4P3C4R3C4M32D4t3B4E31P31G2C32e32C3G21P31E3B4t3D42M3C4z3N31R3B4E31z3d31E3B4R32z3z3^3B12L3G1B3G1C3F1C3F1J3F1C3F1C3G1B3G1L32B1z3c3C1z3K3B1M3G123G1323F1C3F1J3F1C3F1323G132G1M3B1z3K3C1T3C1z3K3B1M31z3S31M3B1z3K3C1z3c3B1M31F3F1C43F1B3G1N3G1B3F13C4F1F31M3B1z3z3q3B1H3C1B31C31H3C13F1B3F1P3F1B3F13C1H31C31B3C1H3B1z3z3q3B1M31P3F1B3F1P3F1B3F1P31M3B1z3c3C1n32B136I32H3B1M31F32G31o31G32F31M3B1H32K3B12n3C1T3C1^31421B4H3E436I32H3C1214C1F31b32H32b31F3C1412C1H32J36E4H3B41241^3C1u31E4H3E4T3B1F41F31I3W4L3W4I31F31F4B1I32J3E4H3E41n32g32E4H3E4T3B1F42F31I3O41D41B4L3B41D41O4I31F32F4B1T3E4H3E42g32L3C4M32D4L32E4G36Y3B1F41F31I3O41D41B432B3D1B323B41D41O4I31F31F4B1Z36F3E42L3D42M3C4R3C4P3B4N3C4Y326G3B1F41F31I3J41D41D41B4D3D1D3B41D41D41J4I31F31F4B1G36Z3B4O3B4P3C4R3C4B3B2z3H3B1G4F31I3O41D41B4D3D1D3B41D41O4I31F3G4B1D32z3C3B2B3C4R3C4C32H32Z3B1R32C632D3B1412C41P3W4E3B1E3W4P31C4214B1D32W3B1I36P32H32C3C4W3F4D31Q36E3212K32G3B1I3B1W3B4C1G42J4E3B2E3J42G4C1B4W3B1J36S3212F3B6O31D3F4W3C4B3F4D32`32O3232F3B4K32K3G41O4E3B1E3O41G4K32K3B4B312T32`32D3F4B3C4R3C4B3F4V3D4d3B4W3G41G41D41B4E3B2E3B41D41G41G4W3B4B3B1C3B2Z3D4V3F4B3C4R3C4B3F4V3D4J36D41M32E3B43F1P3G41G41D41B42C3D1C32B41D41G41G4P3F13B4E32M31D436I3D4V3F4B3C4R3C4B3F4C32R3D4D36F3D41J32H3B1W342M41D41B4D3D1D3B41D41M424W3B1E3236K31D4G36C3D4R32C3F4B3C4t3D4D36D4B3D42N36D3B1H3B1C31I3I41E41D41B4D3D1D3B41D41E41I4I31C3B1H3B1G36K32D4B3D436C3D4z3[3D4E3D4B3C121S3B132F31D31I3W432C3B1C323W4I31D31F323B1S3124B1B3D4E3D4z3b32B3D4Z3B1H31D31I3D42R4L3R42D4I31D31H3B1Z3D4z3n3D4M312B1I3B1B3C4H31I3M42_42M4I31H3C4B3B1I3B121M3D4z3h3B1C3L2C1B23D4I3B1M31I3F42P4L3P42F4I31M3B1I3D43B2C1L2B31z3d3D13Q23D4I3B1M31z3S31M3B1I3D43Q23D1z3g3Q23D4I3B1a32G32J3B2J32G32a3B1I3D43Q2z3h3C14C1K3F1K3B4F32R3G1J3B14C1H3C14B1J3G1R32F3B4K3F1K3C14C1z3d321F2E12D3F1K3B4Y3G132E12B3F2H3F2B32E123G1Y3B4K3F1D32E1F212z3g32`3B4m32N32m3B4`32z3u32T3B4`3B2g3B2`3B4T32z3u3C12C13E212C3F1H3B4D32F12I3F1B31E2B32D12B3F1B3F1B32D12B3E21B3F1I32F12D3B4H3F1C321E23C12C1z3_37U32T3B4`3B2g3B2`3B4T32U37z3Q3C7k3B1[32q32F32T3B1j3D7n3[7B3B7H32E32I32N3O1D4U1D4X1D4U1D4O1N32O32H37B3]7Q37_3C7O3D1C31P3B1z4p4B1T3D1O3B7_3B7O37b3K7z3z3u3J7b3B7M37J3C7`3B7z3z3s37a3737I37M37I37C1a37z3z3r37a37141D32D3B7K37K3C4P3D4L37B36M32z3z3P32N367M3D4P3C4J37K37K3C4I373C7B3D4B32I3C7L31F31z3z3M31G31E37M3D4B3B73B7I3C4J37H32B37F367C3C4H3712C1B3D4E3D4E37C3C1B31C31F31G32]31L32E31H31E32L31]32F3C1E31G31D37E3D4E3D437B12B1I3C4C3736D3B7B32F37G321O32D4B3D4E3D4E37H31C31F3132E32]31L32E31H31R31]32E32H31G31C37F3D4E3D4B3D42N3712F37I37X3E4K3D4E3B7G31L31E323D1C3C1B3D1K31B31B312G3C131H313C1G3B2B31B31K3D1B3C1C3D132E31T37F3D4D36F3E4W37I37N3B6G371D4G36C3D4F37C31G31B31B3C12E323D1B3D1B3D1N31G32C3C131H313C1C32G31N3D1B3D1B3D132E323B13B13B1C31F37G3D4D36F3D41I36M37I37G3D4S36I3D4C32B37C31B3C1B31B31B3C1F323D1C3B1C3D1M3B1G31G31H31G32B32D31N3D1C3B1C3D132F3C1B313C1B31F37G3D4J36R3D4F37G323B7F3E4Q32F37M37C31B3B1C31B31K32B3B1I3D132I31o31I323D1I3B1B32K31F31F37N37F32Q3E4F37B32G37F3E4U3B7212L37C31V32R32I31R31H31R31I32R32Y37M3212B7U3E4E37K37F3D4U37B1I36D37B3231C31I3C1F32C3E2B3E2C32L3F1B4F1N3F1B4F1L32C3E2B3E2C32F3C1B31F31B3C12B7F36G37B1U3E4E37K3B7E3D4D36b37B3131C31E3C1B3B1F32P3C2L31L41N31L41L3232P32F3B1C31C32B31C3C137d36C3D4E37L37D37D1B3B2X3C4G37B32E31W3B1G31D32L3B4C1D4C141N314C1D4C1B4L32D31C32C3B1P31F31E3237I3B4X32B37D1D37M37e3E42E37D31G31F31H3C13C1E3C1C32L3N4N3D42I4L32C3C1E3C13121H31F31G31C37F32E4d37M37W3E43B6E3E42E37D31C31C31B31C31H32B43C1E3C1C32L31D4C1F4N3B42J41L32C3C1E3C13B41H31F31C31C31C37F32E4G36E4V37M3B7V3E4H3E41E37D31C31C31B31C31H3141E32123B1D32L31J4241N31L41L32D3B13212E3141H31B3C131C31C31C3B7D371E4H3E4V37N3F7Q3E4H3B41241D37I31F31L3C4O32L31L41N31L41L32O3C4S31H37D371421B4H3E4Q3E7N321D3G7J36B12T37z33631H42C41N31C42H41B36y3B7T32B136I3F7E312X3E7F36V37z3z3r37_3D7j3B7]37z3z3r3B7]37o3B7C3X7z3z3t3Y7C37q37B37z3z3z3k3B737r3C7z3z3z3m3C7z3z3z3z3z3V32B32D36z3z3z3z336F32X34Q31R31P312z3G36E36z3F321P31E32L31L32D32X3B4L32C31L32E31E316Z3T1^36E36]3T1[316D31R31C32L3B4X3B4E32J31B31B312G3C131E3B6B32Y3G4B31E3B4z3I3B4E31B3G4Y31C3B6D313C1G321B31B31P3B432[32O31G32C3C131`3B6B3G4B31B32D4F31C4B36D3B6G32L32G3236D363C41F3D42B31B3G4C3B6T32I313C1C32G31O32Z32W31G32G31I32B32V3G4B31E3B4F3D4B36D36M3D7L32H3D4F3B4E31B3G4V32B32I31G31B32D31L32^32J32I31]31J32N3G4P31C4R3C7C3D7R3C41P3G4N32J32T32G31l3B4O31R31I31y3B4J3B7I3C7I3B4z3J31R31O3C4Y3B4R3F1B4F1n32V3E41F37M3B7F31E4V32n3F1B4F1M32D3C432W3B432P31L41N316V3B4E312R32B3E41E37O37F31E4V31E3B4g31L41P32b32O3I4C141W32N3B4Y31B3E41C3637O3B7B36B31E4B31Y3B4N32W314C1D4C1B4q32Q3N4M31X3B4Y32B3E41D37Q37E31E4B32Y3B4g3N4Q32d36L3142B4C1F4P32Z32D3C1M36M3B2P327N36L3C1`32B31M3F4C1D41M36u31L41M32^31G3D4V37S37W3D4G31^31M31L41f31]31L41S36W32G3D4V37S3B7V3D4G32X36R31L41]31Z36H3631H42C41[3J7C41I73D4U37U37V3D43I71C4J7[31C42H41B36H36h32C36r327J3B4J3B7C14B3B6Q37U3B7R3B634C17K3B4I3B72s36B31Z36G3631d36E36G36B37Y32E1I36I37F3D7M37K36H3E1B2W37R36c32J36U3B2B31j36J37Y37G32D32K37E37D1F32F37L3B2J37Y3B7G32z3z3F3231J37Z37N32I37F3D4E371F37T32B637Z3B7L36n32W32132E32L31C4B36D362O32B3E7[37N316H37F3D4F32F37O31H37[3F7C32C36J3136D363C41O32B36312V313B2E32N31C4B36D36P3C72`37C32E36B32K37E37B141M37I3B2M37a3D7D362I32F363C41L3B6E3621X36U31C4T32C7D37F32B32T37E31D32M37K3B2J37N3B1C32D37U32B32D32E3D71T3C41L32G3216V326C3B2X3B4M372373B23712E32W3736C32D36M31W371M312C32D36X32F37B3B2B3727n36U36C32D3B1T3E41E36C37B361D3712J3B4D32B3C4G3B7F32P37W37K3132C326E37H3C4B32D3B4J32137C3236B7D36d321X36F32B31H3B6G32B3E41H37D32E32T3C4H37W37O3C7E37K31H31367I3C4T3271F3C7H32E4B32H3B6J32d3626Q31B3E41G37B3B2D32I32L32K37F32J32E3B7M37C1E37F32P37L32L32N3713B7G31E4B31R32b3B2C3B6F36J32B3E41F372F32B32b37F32Q37U37P3B2C32B37c32C32E32G31E4B32B32H36G3232b32S36O37E373B261b37E3263232M37U37O3232F37b3712C37D37J32B1D36z3a37D371B3262b37B3B632R37U37X37c32C371D37z3z3z3z3z3h3',
   forest:
-    '200x130:B3X7C3C7C3C7C3C7L3`7B3R7`3C6H3C6D7D3C7C3C7D3L7B6L7B37W3C73B6B7C63C7C3D7D3C63B6`3B6Y3C6D37C6F7F3D67B6G7F3B7C3C7D3C7K3C6K3737Z3761B63D6B37F37C3H6N36N361B6X3D6B373C6E37F3E61B63B6H37D37F37H3B6D3D6J37Z3G63C6C37F3C6B3G6I3B63D6M3D6X3D637B3C6E37F3C63E61B6G37D37F37G3D6C3C6K37Z3C67B6B37E37E3D6B3B6C2B6H3H6N3B6Z3B637C3C6E37F37D3B63D6G37D37F37G3D6m3C67D37E37F3E632B12J3D63B62D3C6g37K37F36F321C6G37D3B7E37G3D6m3B637D37E37F37B61B67B1L3C637B1D3D6I323N432J37F3B2C37E3C6D37B1J37E37E37z337D3B7D37F373D63B6C3C6J37B1D3C6L34B2H4B24L3B7E3B2C37E3D6D32K37E37E37M3B6l37D3B6D37F37B3B6361B6B3C6E32L36M3F4B1F4M37E32D3732C3C6Q37E37B63637L3C6K3C637S36G37C361B6C37F37E3D6B3C6a3N4M3B7I3B7F37Q37E3F67M3B6K3C637R3C6F37C3D6C37F37F3C6f3F4B2F4N3B7I37F3B7P37E3F67G3B6Q3C637Q3D6D3C6D3B6D37F37o3N4O3B7H3C7E3H7G3637E37C3B6B7F3C6P3C637R3C6D3C6E373D6B2C3C6J36I3B2W3N4P3C7D3B2B3B7K3C7C3D67B2C37F37E3D6F3B6I3B637Z3B6D3B63D67C3D6I3C6b3N4R3B7H3B7L37C3D637D3B7E37F3B6G3C63C6C3D6B7K3B6F3B6E37C361F67C3D672F3D6K37D2q37B27H3D7I372B3D637E37E37E3C6G3C63C6C3D637J3D6D3D6D37C3D63B63B7C3C6B7G3C67B2G32E1E7B37V3B6N3B7D127G37212B7G37G37E37E37E3C6K3C6323D637J3D6D3C6E3B2C3B6B7D3B7F3C7E3B2D12E32F1D3E7T361B6D3E737B632F17D372F1F37H37E37B3C672D3C6P3D6B37K3C6L3C232C3B7D3B7G3F72F12E7E12E3721C2G7K3D6B3B7E12C637G1C37H1G7G37F373C6212D3C6G36D3C6B3C6B37U3B2C32B12B3B63B7D3C7D3727B2C32F1B2C32B14F37F12E3C7J3B6C732F1C6C37D1B2B37G1E3B2G3B7E37C362C1M3C6B3D6C36C37Q3C6F3C12B3C63B7E3D72C1B2D37D13F2K7E12G3L7E32E1B3B63B6E37B2C32D1E37B12D3B7F37E32C1E36G3D6B3C6C3C63736O3C6F321B2B3C6B3C7B32C372C12L7C121H373B2C12B7[3F7D6D7C12I7B37C12D7G37G321E3C6E3D6H3D637C6N3C6H3B27F3D2B7E3712L37D1F3C21B2F3G7L3C2F7B3C27D6C37D1F363E7B12G3C27H32E3D6D3D6J3C637C6L3B2C6J3B7D37D1B2C7O3D7B1H72D1B2F3B7B3M71D2E32D13C6B37B2B1D7B3D6F32F32C12G37G3C6E3C6J3B6B37M3B2B1N3E732D12B3P7D34I37D121E72B12N37B12B3D72D12E7H3C7D6L72D1F3B7K3B2123B26N37N3C12Q3C72C12M36S34C1F37D1N7C12B7D37D1B2O3C6L37D1E3B7N3C1C2O37N3C12V3B1B7K3C6C3B2D3N7F34B1B2M371I3B23712D6C37C3B2T34C3C7P3D12P37N3212Z3L7D6H7M3G71C2S3F7B2D7D6T7F3E7C6R32B1R37E3H7k3C6a3H7B6J7L3D6S3G7D3D6Q3C2C3C6J37B37B3C7C32C3D7z3B3B2U3C6R3B2B3B6`3D6B2U3D6I37B3737M3B7N3B2B1B2i3C6R3B6z33B2C12S3C63D6E37B373C7L37O3D1M3C6D3D1Q3D6x3D1S32D12S36B3D6E37B37C3B7I3B7P32C1M3C6C31D41P3D6w31D41S3C1B2V3D6D3B6B37D3J7S3B12M3C6B31F41P36x31F41R3D2_3D637w3G41I36z3E31G4`3C6R3D67o3C6F3G41H3F62k32N31G4B3C6Z361B6Q3C637L32b3D6E31F41H3D61B6l3C6F36D31F41B361B6P3C62E3D6V3B6k323D6F31D41I3G6k361B6E3D6C31D41C3D6P36162F3B6V361B6m3B6H3D1N3C6k3D6E3D6D3D1E3B6Q3D6_3D6[32n3C6k3B6F3C6c3623C6]3B6z3P3D6E32Z3C2L3C6R36U3D6z3o3C6D32B1Z3B1K3D6P3D6C3B6O3D6z3_3B2T3B2B12Y312G3C6B3C6B3B6C3B2G3D6B361B6N3C6z3W3C6I3B2J3B6F32d361B6C36B361B2K3D6B3D6z3B3C2Y32H3D6Q32B361B6g3B63D6F3D6Q3C6D2W3C2[3C2312X32C1G3C6T3D6f361B63B6E2C3C6H3B6I32C12W3213C2L3B1C4e32D12B6B3B6R3D1B3B6K7E3J5E3G7D6C7B3B1D32I361B6G3B2C1C3C6`3C4D1C4j3C6361B6M3C632B12B7L3F7J5E7H3C6B3C7B12M3D6I3B2C3D6`3C4D1C4M32[3C63D6L361B6B3B27T3J5T37C2M3C6P3C6Q32M3C4D1C4S3D41O3D6B3D6L3D6361B6T3J5L36E3C6B72b36H31D4S3C41B21C4S3E4L3F6T3B6B3D6T3J5K3C6D361B6B7E3B6K37C6C7C6F7H3E4S3C41B21C4O32H4K361E6H3D7M3B6U3J5K3D6C3D637B3B63C6I373C6C361B6D37H3H42O3C41B21C4S3E4K3D6J37C3B7K37W3J5K3C6D3C6B3B731E6I373C6C3D6D37H3E4S3C412P3B2F3E4L3C6C32E37E37C3B6F37W3J5X37D636J37E323C6E37H3E4F3B2P3212B4l3B2C37D37C361B6E37W3J5X373B6L37E32J37a3B421B212B4N32U32K37D373F6B32B37H3G7H4B5F4B5H4G7I3C2M37P37Q32N3B421B21C4a37O3C73B73E6B3B2127G37F37Z1F37I3212K3B7P37b3C41B21C4N32O3D7P3B73D6B37B3B2127G37C32B371B4D5R41C32B37H37B1K37Q37S32N3C41B21C4^37C37P3C61B67B37F37G37F371X41F37I32E3D6B3B7Q37c3C41B21C4Q32K3B7B37D3B6I361E673B7F37G37F321N4B2H41F37I37E361B6C3D7B2L37P32Q3C41B21C4Q32L3C7E3C6F3B2F63B7H37G3732D321X41E327I37E3D6G3B12K3B7B37L32Q3C412V32M3B7D3D6F3213C6M37G3732C37B1B4B2T41E327I37F3B6H3B1M3E7K32y3B2G3C6E32B32P37G37E37B1S4B2C41F37I37O3B2R37z3H3B2B12I3B6X37G37E37B1X41F37I37P37R321z3H32B1I361B6W37G37F341X41F37I37P37R321z3I32K3C6W37G37G3M42L4F37I37P37Q3732z3O32F36X37G37G3M42L4F37I37P3B7L32C3732z332n37G37F371X414E37I37Q37P37I32z3g3B6G37F371X4B1E37I37Q37P37z3p361D62C3732D371C4B2S4B1D327I37Q3B7O37z3Y3B2E3C6E32F3D61B6C37F371T4B2B4B1E37I37R3B73B27J37z3X3B12E3D6B321C2E3F6C37F371X412E37I37G3B12I3B72B1I37z3W3B2B1F3D6B3B212G373D6B37F371H4B2N412E37I3B7F3B1K3B7B1B2F37z3Y32H3C6D32B36F373D6B37C32B371X41C32B37J37G3B2L3B72B7C2C7z3K3B2I3B12R3C63B6B373D6B37C32B371R4D5B41C32B37J37E3B62Q3B1B2G3B2z32D3B2G3B2B12L32E3F6B37G3H7Z1G7I37E3D6C32M3B1I3B2D32z3B2J3B2P36B367C6B37O3H4B5F4B5H4P37F3C6Q3C2H3B2b3I4B2R3B2K32O3C6373B7C3727B2S3J5W3C6F36S3B2D3C63B2R3B2I4D31B2E41B2B12F32e3D6D7B6B372B1T3J5T3D2C6`361B6J32F32B1B21E4B21D31G42B3B12F32Q32S3C6C3D63B712T3J5T3B23C6H36S32C3D6J32F32B1B32G41D31G42K32N32]3D6B37V3J5T32B37B6G3C6I3B6I3B2C6K32K32G41D31G41x3D6B3B7U3J5V37I3D6H3D6e31G41D31H4z3D3B67F3B6L3J5U37G36C3C6H3D6E3B6K32Q3H41D31H4^3D6I3B2P361B6B7C3D6C3C2E3J5F37M37G3C6I3B2B3D6D361B6]3H41D3B14B24B21U373B7D3D6J3C2H3C6C3D63D7D6B3C2B3D7J5D73212J3B7H3D6F3C2K3D6]31B24B24B1D3I4T3B7637D3D6D3C4D3B2G3D6D3C6D37D6B37B1B7D3J5C3C712G3C7J3C6G3B2D3C4F3B6E37W3I4O3E2C32I37C67B3B63B6D31C41M3C632D3D6E3C7B37F3J5D3B7B2D3C7J32Q31C41K3E7I32C3E2Z3E2L373C67361B6E31E41M36C32C3D6E3C6B7W32C3B7L32Q31E41I37D37M3E2l373C673D6D3I4T3D6E3C6Y373B7`3I4H37D37z3D3F7B3C6D3I4U3B6F3C6Y3B7b3I4H3B7C6z3T3I4_36z3D3I4I3D6e3B6i312D41G36N32q32V31D421K3C6d361B6i31C41G3C6z3U3C6E31C41E3B6C7C36b36B3D6_32J3C4H3C6z3U3C6F3C4E3616B372e36C3C6_32V3B6B3B21z3I31B2D3C6N3C637B2c37367b323C1C32T3B2B12z3E32B1B2D3C6M323B62B12b37C37S3B6M32B12S32G3B2z3E3B2J3B6M3732B1N3C7B6F7D6F7C3G7B2J361B6M3B2T3B2z3U3B23D6L3C7C2H3E7B361B6E3D6H37G32B13B7C3G6c3C2X321Z3B2W3C23D6P3B2F3B7G3D6E36126F3737F3B2C13D7F6F7y3B12X32B12[3B6X37G3E6E32D1E37B37G32C1E3C6C32D3B7q3B5D3212Z3B2E3B5o37G32D6F37D1C3B67B37H3212E376E72D37q3B5b3B2E3B5o37F323C6F363B212B3C67B37O37F3732C37l32D3B5i3B5D32X3C6N37E32J3D6E3C67B37M3B7G3C72B37[3B2I32I3B5F32Z32F3B5I32I3B2H3D6M37D32C3F7B3D6H37B37L37L3C7]3D2Q3B5i3B5Q3D2H3C6N37E3C7E3C7C6I37367K37D3F7_3B5W3B5i3B5W3B5E3B6N37D37D3C7C3B7K37B67J37C3B7E3C7]3B5O32G3B5i3B5W3B5U3E7C3B7B3C7B3B7K3E6F3B7C37I3B7T32F3B5O3C2E3B5i3B5E3C2O3B5F32U37F3C73C7B32F3E6F7D37K3B7S32F3B5W3B5i3B5W3B5F32T37I3B7B3B7J3C6J37C2I3B7Y3B5J3T5B3F5N3F5B3T5J3B5Z37I3B27C3I7C37J37371C2H37Y3B5J3T5B3F5N3F5B3T5J3B5Y37H3C21B7J37C37J37D3D2F37H32E32J3B5J3B5z3I3B5J3B5J32E32H37F3D2C37J37B367J37F3D237B37H32P3B5J3B5z3I3B5J3B5P32H37B373D2E37J37C67J3B7G3C21B37H32P3B5]32a32]3B5P32H3C71C2G37J37C67K37I3C27I32C3B6B3O5B3F5z3I3F5B3O5G32I37C2H37K37B63C6I3B7J327L3C6B3O5B3F5D32y32D3F5B3O5Q372J37K37C3D6I3B7I372H32C3C6u34C2D4C24z332H32B7H37L37C3D6J3B7F3B7O36v3L4z3C3C6F3B7F37M37C37B6L3G7V3D2n31J41S3E72C7Q3D2J32C6G3G7N3B7B37X3B2P3E2n312H421R37H37Q3E2J3C6[3C6B37X3212O32I32V32P31J41P32B7H37a3C6B3232U3D6B373B6Q32D3B1z3H31J41R37H37^3B6D3B2B12V3C6B3761B6G3C6I312B12z3G3L4Q37I37^3C6E3B12W367B37D6F361B6I3C62z3H314B2G41Q37I37]3C6b37B373C6F3D6I3B6z3J3L4Q37I37]3C6Y3B6F37B37K3C636N3B6e32G3C2g3C23B7G37^3C6E3B6Q3D63B637C37K3F6M3C6Q3B6F3C6F3B23C6C3D2e3D2B3C7B3B2B7_36E3C6F3C6H3E61B67C37K3F6M3C6P3D6E3C6F3B2D6t3C7B2P3B6C3B6P3B6F3C6H3C63D67B37B3J7F6N7B6B7N3D6E7C6I7C6H7C6C7g3C62E3C6G3C6C7C6W7C6D7I3C67B3C7H3C6R36163O7C67R36I3D63]7C67G3D6D3D6C3D7C6C3B6X3D6B3F7C67Q3C6R3C6q3C6^3D6H3D6E3C6H36`361B6F3D6G3',
-  neon: '192x128:z1z1z1z1z1z1z1z1z1z1z1z1z1[1Q31V3i4a3i4V31R3C2M31D32H32H3i4a3i4H32H32D31M3C2B32J3B1C31D32Q3G42a4M3B2B3B2M3a42G4Q32D31C3B1J32M3B1C34Q3B2C1G42a4C1B2V3B2C1a42G4C1B2Q34C3B1^34J3B2E3B2C1i4C1B2V3B2C1i4C1B2E3B2J34X3B2H34I3B2K3i4I3C2H3C2I3i4K3B2I34H3B2N3B2H31p3C2y3C2p31H3B2X31p3C2y3C2p31c31z3z3k31R32O31z3z3k31O32R31z3z3k31c31z3z3k31c31z3z3k31Q3B2I32E31H32M32D32O32z3K32O32D32M32H31E32I3D2I32E34H32R32O32E3B1Y3D1Y3B1E32O32R32H34E32I3B2K32E34H32R32U3B1H3B2c3B2H3B1U32R32H34E32]34e3C2z3U3C2e34c34Q3B1u3C2H3C2u3B1Q34T32M31z3z3k31M32F32M31C3B2z3z3a3B2C31M32F31M31z3z3k31M31F31M31z3R3B2B3B2z3R31M31F31M31v3C2D34B1G4P3G4B14D3C2v31M31C3J4C1D41F32C3i4J3J4P3J4J3i4C32F31D4C1[41F32C3U42R4J3J4P3J4J3R42U4C32F31c41F32C3i4J3J4C31H31C3J4J3i4C32F31c41J3F4B1B4B1C4B1W4D1D2B3J4C31H31C3J4B3D2D1W4B1C4B1B4B1F4J31c41J3F4B1B4B1C4B1W4D1D2B3D4B1D4C31H31C3D4B1D4B3D2D1W4B1C4B1B4B1F4J31Q41Q4J3F4B1B4B1C4B1W4D1D2B3D4B1D4P3D4B1D4B3D2D1W4B1C4B1B4B1F4J3Q4B1D42L4J3F4B1B4B1C4B1F42P4D1D2B3D4B1X4B1D4B3D2D1P42F4B1C4B1B4B1F4J3L42D41R4J3F4B1B4B1C4B1F42L42C4J3D4B1X4B1D4J3C42L42F4B1C4B1B4B1F4J3R41P41J3e42C4F32C3D4B1X4B1D4C32F3C42e4J31P4B1P41D3B1D3^4B1I4F32C3D4B1D4P3D4B1D4C32F3I4B1^4D3B1D31P41Q41J3^4B1W4B1D4P3D4B1W4B1^4J31^42D41J3e42W4F3D2F3W42e4J31D42^41J3B4B1B4B1B4B1C4B1F42L42W4F3D2F3W42L42F4B1C4B1B4B1B4B1B4J31Q4N3C41B4H3B4B1B4B1B4B1C4B1W4J3J4P3J4J3W4B1C4B1B4B1B4B1B4H3B41C4]3C41B4B3B2D1B4B1B4B1B4B1C4B1W4J3J4P3J4J3W4B1C4B1B4B1B4B1B4D1B2B3B41C4O32L3C41B4B3B2D1B4B1B4B1B4B1C4B1W4N3C4E3B2H3B2E3C4N3W4B1C4B1B4B1B4B1B4D1B2B3B41C4L32B32L3C41B4B3B2D1B4B1B4B1B4B1C4B1W4D3C2G3C4V3C4G3C2D3W4B1C4B1B4B1B4B1B4D1B2B3B41C4L32O3C41B4B3B2D1i4N3C4V3C4N3i4D1B2B3B41C4X3B2C1B41B4H3g424N3C4V3C4N342g4H3B41B4C1B2T3B2C1B41B4H3i4J31K41J41K41J3i4H3B41B4C1B2X3F4Z3D4]3e4]3D4Z3F4[31F4Z3D4]3e4]3D4Z3F41Z31F4I3B2C14K3D4S3C4C1B23e43B2C1C4S3D4K34C1B2I3F41Z31C41z4z4k41C41R3B2G3C41o4C1P41X41P4C1o41C4G3B2S3C41z4I43B4B1C2C3B4C3C2B1B43z4I41C4]3C41z4I43B4B1C2C3B4C3C2B1B43z4I41C4]3C41z4I4K3B4K3z4I41C4]3C41B4Z3D4]3F4K3B4K3F4]3D4Z3B41C4]3C41B4Z3D4B3B2I3B1M3F4D3C4C2D4C2C4D3F4M3B1I3B2B3D4Z3B41C4Z323C41B4G3C2I3B1E3D4M3B1M3F4D341L414D3F4M3B1M3D4E3B1I3C2G3B41C432X323C41B4S3B1E3D4M3B1M31E4D3P4D3E41M3B1M3D4E3B1S3B41C432X32D3B1[3D4]3F4B3B2C4J3C4B2B3F4]3D4[3B1D32o32K3D4G32K3C2F3F4D3C4J3C4D3F4F3C2K32G3D4K32z31J32K3D4G32T3F4D3C4J3C4D3F4T32G3D4K32J31o31J32K34B14G32T3F4D3C4J3C4D3F4T32G34B14K32J31o31V34B14]3M4D3B2D3M4]34B14V31o31V34B14]3M4D3B2D3M4]34B14V31o31J32K34B14G32T3F4D3C4J3C4D3F4T32G34B14K32J31o31J32K3D4G32T3F4D3C4J3C4D3F4T32G3D4K32J31z32K3D4G32K3C2F3F4D3C4J3C4D3F4F3C2K32G3D4K32o32D3B1[3D4]3F4B3B2C4J3C4B2B3F4]3D4[3B1D32X323C41B4S3B1E3D4M3B1M31E4D3P4D3E41M3B1M3D4E3B1S3B41C432X323C41B4G3C2I3B1E3D4M3B1M3F4D341L414D3F4M3B1M3D4E3B1I3C2G3B41C432Z3C41B4Z3D4B3B2I3B1M3F4D3C4C2D4C2C4D3F4M3B1I3B2B3D4Z3B41C4]3C41B4Z3D4]3F4K3B4K3F4]3D4Z3B41C4]3C41z4I4K3B4K3z4I41C4]3C41z4I43B4B1C2C3B4C3C2B1B43z4I41C4]3C41z4I43B4B1C2C3B4C3C2B1B43z4I41C4S3B2G3C41o4C1P41X41P4C1o41C4G3B2R31C41z4z4k41C41Z31F4I3B2C14K3D4S3C4C1B23e43B2C1C4S3D4K34C1B2I3F41Z31F4Z3D4]3e4]3D4Z3F41[3F4Z3D4]3e4]3D4Z3F4X3B2C1B41B4H3i4J31K41J41K41J3i4H3B41B4C1B2T3B2C1B41B4H3g424N3C4V3C4N342g4H3B41B4C1B2X3C41B4B3B2D1i4N3C4V3C4N3i4D1B2B3B41C4O32L3C41B4B3B2D1B4B1B4B1B4B1C4B1W4D3C2G3C4V3C4G3C2D3W4B1C4B1B4B1B4B1B4D1B2B3B41C4L32B32L3C41B4B3B2D1B4B1B4B1B4B1C4B1W4N3C4E3B2H3B2E3C4N3W4B1C4B1B4B1B4B1B4D1B2B3B41C4L32O3C41B4B3B2D1B4B1B4B1B4B1C4B1W4J3J4P3J4J3W4B1C4B1B4B1B4B1B4D1B2B3B41C4]3C41B4H3B4B1B4B1B4B1C4B1W4J3J4P3J4J3W4B1C4B1B4B1B4B1B4H3B41C4N3Q41J3B4B1B4B1B4B1C4B1F42L42W4F3D2F3W42L42F4B1C4B1B4B1B4B1B4J31^42D41J3e42W4F3D2F3W42e4J31D42^41J3^4B1W4B1D4P3D4B1W4B1^4J31Q41P41D3B1D3^4B1I4F32C3D4B1D4P3D4B1D4C32F3I4B1^4D3B1D31P4B1P41J3e42C4F32C3D4B1X4B1D4C32F3C42e4J31P41R4J3F4B1B4B1C4B1F42L42C4J3D4B1X4B1D4J3C42L42F4B1C4B1B4B1F4J3R41D42L4J3F4B1B4B1C4B1F42P4D1D2B3D4B1X4B1D4B3D2D1P42F4B1C4B1B4B1F4J3L42D4B1Q4J3F4B1B4B1C4B1W4D1D2B3D4B1D4P3D4B1D4B3D2D1W4B1C4B1B4B1F4J3Q41Q41J3F4B1B4B1C4B1W4D1D2B3D4B1D4C31H31C3D4B1D4B3D2D1W4B1C4B1B4B1F4J31c41J3F4B1B4B1C4B1W4D1D2B3J4C31H31C3J4B3D2D1W4B1C4B1B4B1F4J31c41F32C3i4J3J4C31H31C3J4J3i4C32F31c41F32C3U42R4J3J4P3J4J3R42U4C32F31[4C1D41F32C3i4J3J4P3J4J3i4C32F31D4C1J4C31M31v3C2D34B1G4P3G4B14D3C2v31M31F31M31z3R3B2B3B2z3R31M31F31M31z3z3k31M31F32M31C3B2z3z3a3B2C31M32F32M31z3z3k31M32T34Q3B1u3C2H3C2u3B1Q34c34e3C2z3U3C2e34]32E34H32R32U3B1H3B2c3B2H3B1U32R32H34E32K3B2I32E34H32R32O32E3B1Y3D1Y3B1E32O32R32H34E32I3D2I32E31H32M32D32O32z3K32O32D32M32H31E32I3B2Q31z3z3k31c31z3z3k31c31z3z3k31R32O31z3z3k31O32R31z3z3k31c31p3C2y3C2p31X3B2H31p3C2y3C2p31H3B2N3B2H34I3B2K3i4I3C2H3C2I3i4K3B2I34H3B2X34J3B2E3B2C1i4C1B2V3B2C1i4C1B2E3B2J34^3B1C34Q3B2C1G42a4C1B2V3B2C1a42G4C1B2Q34C3B1M32J3B1C31D32Q3G42a4M3B2B3B2M3a42G4Q32D31C3B1J32B3C2M31D32H32H3i4a3i4H32H32D31M3C2R31V3i4a3i4V31Q3z1z1z1z1z1z1z1z1z1z1z1z1z1[1',
+    '270x190:i3B63B6J37B36[36E37F36U36L3B6B36R36B3B6N37E36G36L36I37]36B3B6o37`37e37B3B6B3B63B6K3B63B6y37e3B7R36H3B6327R36Z3712U3B2F3B7J31R31F37B3B6E36G3B6C36B3B63D6t37G31E32L31J37G3B26H36K321L36E36C36P37[37F32C3C7H31L32B3B431F37]3B6v37D36B313B4O31H3B7E32C3B6E3B6D36P37E363B636T371Z371326I3C76E31342B3B2G3C231F37B32z3U3237D36B313C2G3B2B32431E3C7K32B37C3B63B6Q371D3B6B3636U32W32C3232637I3C7F342G32C3C431F37C32Z3B6I3B2f32B37G313B41C32G324F3737L32321732W32D36C36V371B32]37132C32B3713B7E342D32B32C3C431F37F3D2E3C2P36`3C2E3D2E37G313B4D32G324E37371D32B3B632B37C1V32371H3B6B3B6R32J32M32C37I32B371B37C31G32L3B2C37F32O37J3B6k32E37D3B2T31B37B371F3237C3713232C3B6H32J32J3B6S371[3212B3B2K37C31R3132D3B7G3B4C3B2B3424371I36]32B3424B32D3B4G37E3231R31B37K371C321H36R371C36J36S37X32B1D32B37B3C7C3B7E3F1B4F1J37G3B4G3C4L36`3C4C32C3B4F37K3F1B4F1E37D3C7Q37S37I3B6E3B6I37G3716Q32E32E3B637127B3C7B37E31L41I317[3C6t3731I31L41D37C3B7B3D7E326F3712M32C3716G3736O3712G3B6Q32L3627B1E37B37E3B4C1E4B141I327O32K3C6E3L7S32N3732I314B2E4C2B4D37B37G327E3B6F362R3B6F321B36P32S3B6R367H37B37E3N4J37K3C2F3C2I3767J36D7E3B6B3C2F3C2J37K3I42D4D37B37G32B7C32C3B6F3B6C3B6K32c32B32I3B6O32B37I3B737E3142B4C2F4J37_3B736K36C3C7C36Y3B7J3F4C2D41D37B37G3637C32B6N3B6J371J3637B36E32B372G371E36T3B2B3B27J3737E31J4241H3B7_37U3B7^3C7H3142J41D3737I3712C32W36C371E3B6323671B36E323712N3B6Y37B6H3737E31L41G37V32H37T3B63B7H32U3C7F31L41D3737J37D32C3B6E3B636H3B6M3B2B32w3D7G3737C3B61H42C41F37I36M32G37B6K3B6D36E37H32W37F31C42H413B6373B7G3B7J36E36B3B6S36C32z3C37F37B37X37D3B6D3B6T37B6O3736E3B7`37X37B3B7E37k363B6U32h37E37C37X3U7J3B6Q3716G3B7K3T7X37C37E37i32z3I37E37C37X37T1E3B6C376R3B6H3B7I37T17W37C37E37z3^3C2R37E37C3R7F37C3G4B324D3B4G36B37P36N37K3B4D341B3G4B3B7F3Q7C3B7D37S3C2D3B6E3C7J3637Z37J3B42K4B3B2C3B7C37U3C73C7B6B3G4B32432D4J37P3B6M37K3D42341B3G4C3B67B6B7U37D37D3B2B3K42B4J37C1J3B616Q32D3C41L32K4H37C37W3B7G3G4B324D3B4J37D36Z37K3B4D341B3G4F3B6W37C37I3K42M3C4D32G3B6Q36D3C42L32K4B3B2D37C37E36Z3G4T376C36E3D7Q37U3G4[36C3B7B37E3B2B3K42F3B6E3C4E36F3716P326B37B121J3B2C4E2D4H3D7P37l3B63B6E37D1F32H36376z3B3C7J3D4E2C4B2K3C4C37B6G3B6P3212P3B2K42[371W3B2R37C36F3D4E371H3637S327W32]32K4B2B3B636J3712p3K42B3B2S37E37O3B4D3712L3D6B37B3B6F3D4F32J37S371E3B4O37Y3B2B32K4E36S36T37G3B6L3K42V371D371O3B4U36C327E36B37B141Q372Y3B4I3B6C371E32W32K4M3B6N36D3B7I371C4O3B6M32E3B6Q32K36G3B4I3B4O3736C36H3B2M37P3B4I3B4S32R3B6D32N3B6M3D4H36B37B3B7H371C4O3B6S3B6P32D37G32L32D3C2O3B76[37P34B2D37L32G37D32g3B6M3D4J37D3B7H32C4R3232G3232[371B36B3B6L371G3D4L3B7Z376L3D4F371Q3B671]3232G3232H3C6E3E4I37F3B7H3C4R3232G3232E4Z36B3B6M32G3D4M3B7O3C4F3736L3D4G32Q3B6Y3E4232G3232G3B636E3E4H37H327G3C4D3B6E37L3B237C3E4g3D42I3D4N37O3C4E37O3D4I32D4g3E4C373B2L3B6E3B6B3D4G372I37F37B14C3B26D3C7C32I3712B3E4S32Q37B4F7B3D7B1B473B6E36D3B7V37C3B6G3B67B4B1D7B3F7B47Q32N3B6C3E4B321J32C3B7F32637D1F37K37T3737Z32U32J37I137I1I32D37U37B3C62H37I137I1b32Z3B7T37K3B7S3D6_32z3E3B7T37B3B6z3B32_373B6S37G32D37S3726j36j32K37S37L32k36h37326R37E3236E3B7R373C7h36v3C7P3B7x36g3B73B7R37N37J36F37D37z3g3E7H3D7z3g37D37Q37O3B7I36E37B6C37z3k3D7B3C7z3k37D37P37Q3B7F37H36D7B6_3B7I36z3B3C7z3M3B7_3F7I37E37C36F36D3B6B3B7D371G36B32B3B6M37B37L32B136G36z3E37B6z3D36D36B12L37B37Q32I37136C37C36P37L3B6B36P371421B4H3E436E32z3D3637136q36G36B3236D36E4H3B41241_36B37N32F37P363B6M371E4H3E4R36l36F36B2E36V3B7U36R3E4H3E41b37G323B6C32F37B6P3B6G36F32E4H3E4R3B6P37U36B3B6327B3B6B2323B62F36B36K37B12B37D3B6H3B6T3E4H3E42a3B6E3B62B36J3B7Z36F32E4F3B6J3B636B36373B632B67M371E4B3236B2B327E36E371C36C32362G36D372B32B362B3E41L36H36B3C6O3B6E3E42a367V37O36S3C4S3B636C371363D616L371E437136D371G36C371E32P371F371B3E41O36E362B676X3B4T36N37U367G32B32D3B6Y3B7L32E32D3B2B323B637J371E4B32J372C36F37J3B6E327M3E42K37C36C32B3B671E32I32B3B7Z3B6C3B232F37T32367G32S3B6D36F3B7B1Q32132D37E3712D3B6C371E4L371J371D32H36C371^371D32G371C36M37B137a34F37C32P32B37G3B4T36B3B6E3212O3B6D371C32136J36H3B4D37S37B1E3B6F3B6J37Y3236B3B26B32E36P3212F36W3B4F37C32S37G3B4E32L3636Q32J36G3B6B1B63B2B6S371B4K3B6B3B6212G3B2O371C4T36C3B6B323232C3B6K32g3B4F37W37L32M3B6E3D4O37J32B32C37B3B7B6E7N371B4O3B63B6D3B6E3B6L32C4H32K36E326B323B6B3B6F37O3D4a37N316G32D32]3D4J36D41F367C36D32172H3B7F3B6D363C4I3B6D36P36E3B6D371C4B36D362E3G7C3B236E32B37F371D436I3D4a372M3B616E37b3D4C3B6E36D42F3612B363237M3B7E3B6D3B6C1N3B6362D3B7G3B6D3B6K36D3B6D37F3C76C76D36B321B36D3E436E36C3D4Q32J32C37E3B6I3B6E37H3B4P36F3D4D36D4B3D42G32E327F36H3B6X3B6G36C37B1F3B6H3B6S37H3B6B37672F32B36D32D4B3D436C3D4W3B4G37E36Q37E32B3B4D32K3B6E3D4E3D4B3412B1L37C32M3B7Y36G36D36G36^37O3727C36H37B12B1B3D4E3D4W3B4B32D37R363B637H3B4N3B2P3D4K3B67D37I3B6H3B76]36C3B6B36E37H3B6R3C7R3C736P3D4Q32L323B4G37P32F37L32K32Q3D4L3716B37B36D36N3B6B7U3C7B6C76F76B716E3D6I3B6D3C7M363B6B36C3B7D3B6K3D4^32K37G3B2N37I32r3B637363B6C36Q3B7N3F7C36K36B7B6E3B6C3B6B3B6B3C6B37V3C6B3C7B3B6p32H37W37N3B6G3B6V36E36B36C3B7B36C3B6E3B6E316F37J372B7G3C6C3B63B6D3B636B7J3236E3637L36O363B7n3B6L37T3B637B6M36D3B6S36E3B6D363B6B37E3B63B6E3B6E3B6F37G3C7B32C3B2C36E3B63B6B363B6C36D3B23632B36G37L36I3636B3B6B3D6D36D3B6E36Y36M37O31E363B7Q3636K36H36I3B6D3B736L36E3B6B3B6E37F37[36F3B6F3B6C36C36C37N3B6F36H367B6D36D3B637C3B6I3B6[37H32F32G327P3B6B36I3B6T3D7C36B3636F3B6O37F37e37F37H36C3B7T3B6I3636D7G3716G3B6D3B6Z3732G32O3B7R3B6D36B3B6Q3E73B63B6C3B636D36Q367D3B67d367E376B7K37Q36G36E3636C3F7C3B6X36P37Z37T3B6R3B23C7N36G3B6N3C67D3B67B327I362S3B6E373B67E3B6B3B67Q3B6E3B63B6M37B673B2W3B6N37[37T3B6H32I3C7B3B6L3B6H36B36K36B37F3737B1C3B6D36U37C32716B37B3B2B36B3B67L3B6M36G36B3B6B3B63D7I32^3B7Q3B6F37W3B6M3276E3B6B36H36D3B6D36B3B6J3B637F37G362C32J32D42F3B7B323B6237F36D37J3D6B3B6C3B6H36C36B3B6B36E3C72B3B6O3B6P37Q3B6B321B37U3E6I3C7B36C3B2D3B6E3636U36C3B637F3B6V3C42B4G3B7C3B7B3B73B7B363B637J3B6C36F36C3B6L36C3B2C3B6D7c3B7B312L3B6E37B6T3B6G36D7R3B636B3B6C32P36E3B67E376V3F4H3B7C3B7B3B73B7F37M363B6G362N3B6C32H3F7_3B7U373632O3B6F36C3C6O3B6E363B636C32E3636C32K3D6D3B7E373B637276D3B6Q3C7B3D7C37F376K36M32H3B6E36P3B7[32B37N32F37L3B2C3D6F3B637B36G3B6G36U3B6Q376E3E7212367C1B6C76B7J3F7C173B7B1D7F37D6H36316N36K36G3B6H37Q3B2K3B7F32L37R3B6D36E3B6T36C3B6F36K36J363B23C7E3B737C12B7C1B37B123C7E3C7C1237D17D1B3B7F3B63B1C36F3B6C36F36C363B6D36U37R32L37L32F37X36F36H32K36C36D3B6B32E36D36I3B6312C3C7B37B1E371B2C3B7B12C3F7C32B137C3712371B37B1D3B763621B3B6P3C61B3D6D36M32G37K3B6R3B7F32J3732B6P363B6H37Z31B3D6B36B3B6E3B6D32F32D312C73G7B1C72B12B737G3C2C321D7B12E732B3721B3B6G3B6M36F36B32B6L32J37`327N36B372B36C32G3B2B3B63B6H37Z3132B32C36D3B6C3B6B3B6B1E36D3B123B7M3C13721E7B671D7B1K3E72B1F3B6B3B12B63B6G3B6B32B3262D36V37P3B2G32E3B2L3636B37P32E3B6H376J3C42E3B6B36B312D3B2E36J312]36F3B2D36G3232O36H3B6B3B1B3636G3636C37C3B6C36H32C4C3B432C37P32O3B7O37G3B6X376D3C4C3B4G36B3B6B3B1B3B2B32P36M36M3C6E3B6E36K316J3B6C32F3B62B3B6I36D3B72B762F3B6F3B4C3B4E37I3B6V37O37E36N3B6K37E3C4F32I3632371712B31K32D36G3B1J3B4F36B36D3B6E3636I3B6C3B4I32B1E3B6C3C6L37D3B732K32F3B4B32B37J36V37K3B6B37b37C32J32I36B3762B72Q3B6H3B1I31B41H3B6L3B6L31B41C36E3B1J3D6J3B2D32B7Z37b37K36C3F7N36E3632E37E32T37D372E3B6J3B6S3D4F32V32C36B3D4B3B6[36C3736B3B637C31C6N32D37F3236T3D7L36H3U7B36E32D32P36D37C3B2B7D3B6[3B6B31B41b3B631B41c37B3B63623B7B3B636F32L3723B6E3T7n37B36B36B37T3B6C36G372B6C3E7P3B6I3B4C3D6U3B636F3B4[3E7C373271B36367Y37B3B6D37b3636C3K1D3J137D3B6B37K32G32D3B6C36C3B7C327D37N3C6O3C6E32M3213D6c37D373237C323B63B6F32L32E37H37B3J1D3K1G3B6^37H37C36D32F3B6D36C376C3B6B37D37D37^3B2I3B2Q3B6D3B2F3B6T37D37C37I37J3B6D3B2E3637H37`3B636_37H37O36D3B6C37D363B67D37C3B7D3B21L321H36I36Q36M363B621236I31B2C3737B37C37I37K36M37H37`36J3C4B3F4L37H3C7R32D37G367B3637B3714S321G3B6C361K3D5B3B6B3B6B361H3C6B321B36O3741B37C3B7H37E32R3B7E3B637M3F4B3C4H36I3C4B3F4L37J3E7E32H32D37H3736B3736714V3B636F3B6L3D5C36F36B2B6E36H36O3741B37D37F3B6B7D32H32E3D7G36B37M3F4B3C4R3C4B3F4B32I37B3B6J3B7G36C3B6B3637I37B6B373B614I3C4K3B6C7R3D5M36N3B6D3C4I341B37D3B7H37R37N37J32B3F4B3C4E36E36F3C4B3F4B31I37M36327E3B6C3B63B63B7H3B7C37C37K3B4L36B37R3D5Z3B6B36C3B4J37C37E37H37Q372G3B6E37J31B3F4B3C4E3B6B36U32I37E36G36B37M3B6B3B76G37C37C3B4W3B67373B7D3B63H75B75H7G3B63B6G363B6O3B4B37E37G37Q3B7I36E37J32V36H3C4T37E36I37S3F7C37C36B3714G32H37C3B6C3B767373B2C37323B4B5J4327D3B2X32G341B37E3H7S3B7N37U3C4R3C4C32P37C3B6I37B6J3B6K3C737C36C3B4O3B7C3B6E36C7F37C32M4B37C3B6C316L3B6N3B4B37b3B7M37Q32C3C4R3C4M32D4B37H3B6C373B6E3B6C3636L3C7C37C37P3B7G31L37B371M4B37C36D3B6C31H3B6N37C37c3B7B3B6H37C3D42M3C4I36H3C4P3B4B37H3B6B37J36E36M3B7B3B7C37O3B2B6F32L37B371M4B37g37C37d3B63B6H37C3B4P3C4j37L37b3637C37O31B36S37C3N4B37M3B6D3B6B31N37B37e3B7K37z3H37D32F3B6I342U3B63B737h37C3N4B37M36F36Q3C7[3B4I3B7F32C37l3C2S3B7I3736H3B24H31P37372g37C3M41B37h327R32H34B2I3B7I37T3C2H3163B6_37H37V32P3737W312E3B2B316C37C3M41B37D36D32E321V3B7R32U37H37a3C636_37H37I312B3212V37B37V3B2F3B2B3B6C37C3M42B37D3B6B32G3B2U3B7N3212O32G3B7G37z3J37B3F7T312C312L37B37O32D321F32B3B6B36C3D7J4B5B4C7E3D6B32F31E32N3B7T321C321D32I3I7z3J3C7n3C732O32M3D63B62J35B35O36J32D32O327U32z3E36I3C2n32[3D4212L32J3B7C312J3D5J3B2C3B6Q36E3212D4z3P3C2z3c32D3E4L32P3B6K3D5O3B6L32C3B6G3E4D32z3Z3B6z3T32D3E4O36M3B6F32D3D5_3B6J3E4D32z3Z3B6E3C4P3B4[36E3B6M321316C342C4J3B7C36E3B2G32F3B2C3D5C312C316I3B2I3B7J3C424F3B2k3B6D3B4P3C4R3C4M32D4Z3B6E3B6P3B6I3B2F3737E31B4G36N3D5C36D3B6L3B41D3737G3B2z3E3D42M3C4J36G3C4W36J32U3B6E3632U3D7E3C41N36M3B6P31C4D3C7W32_32c3C4I316G3C4B32T36J32M321F3B6E3B6`3C41J32C36T32J31C4D36j312M32C32[32B3C4I3B6V32U32M32D3B63B6K316R3B6B36C3B1q3B1C3B67K36_32M32U32b3C4B3F4D31]3B6B32K36K3C6G3B6H3B6B26K321a312K3612K3B6a32a31D3F4B3C4R3C4B3F4D32Q3B4h36E3236F3B6C321E36l32H3B7B2z3B3B4Q32D3F4B3C4R3C4B3F4V324H3B6D36C3141X3B1G3B6I3B6C32L321L3B2e3B137V3141R342V3F4B3C4L3B6D3C4B3F4C32P323B4N36C3B42B36D362C3B6J3B1B36_35T35J36Q32D3B17B6L3136D3632B4R3B432P32C3F4B3C4I3B63B6R32P32D32P3B41B36D36O3B6B3B6E36X35T35J3B6U36W3631B4P32D32P32W36d3B6B32J3B6C3B6D3B41O316E3B6D3D7B3B6L3C2H35T35H3C2P3C7C36Y31B4U32i36E3K1D3J1O32E3C63B6L3B4H3B6E36D37C3B7M35C32H35T35H32C35M37B3C7n32O3J1D3K1r32B32F3B6M3E41Q372D3B7L35F3I53D5B36C3D53I5F35L37E32n32B32z3a32R32B3E41E3B636H373B2C37G32D35F35B3D5I3B6I3D5B35F35L37C3B27R31E4B32R32z3T37Z3B6E31B3E41E3B636H37C3B237L35H36f35L373B2B37R31E4B31b37a3E732U3D7a32B3E41F36J3B7D327H3G5B3C562]323C5B3G5H372D3732P32E4C3232^3D7U323E73736B3B72G36J3167C37B3B6C323B4N36E36O362D36B36B3F7D32I3B2R3F4I3E7D3B2I32D3E7K32J32B1D36S3B432F37C3B7T327D37C326363B7B3B6B36J3B6B3B6B7F323B4I36[32D3B636Q3B2G3B6N32C424B36E37D37I3B2S3B6D32f3B432F37D37S37E32G363B6B3B6N37D3B6F32R3B6W36E36G3B2L3B2C36D32I3F43B6E372C37D3B2M32I3C6n32E37E3B7Q37N36B373B6N37C36B37F3B2I316C36W3B6B36D3B6G3B236_342D4H37C3B7S32I36o3B2E37F37Q37M3B6B376B3B6B36I3B7E36Q3B6]36D36C316I36m3D7S3B6z3G37F37Q3B7O37E36B36J3B7D37^3B6I3B63B6G3B6B3B6T36B36C3B2363B2R3B2C3B2P3636F3B6z37E37S3B7M36C3B6C36K36736B37H36L3B6D3B6L31C6M3B6R363B6E3B6e36H36G36z337D37U37I3B6376C3B6C36B36I3B763B7E3B23C6X3B6D3B6E3B6E3B6B36D3B6g3B6R3B6H3B6m36N3B2D3C73B7U3C7E3E7M36K376B362H36N3B6D32C36B3B6z3G36W36j32I36S32B3B7Y3E7D32F36U3632N31I36E32E3B6Q3B6x36N3B6S3B6S32^32`32M36I3C1[36H36B3B6C3B6E7B67M36W3D4^36D3D4]36z3L32d3C4U3D4R376F3B6O7K3D4H3C42c32C4H3D4L3W7S3D4T31C4Y3B632K3C4U3D4B32L3B637W37K3D4H3C41J32L32D36E31C4H3D4K37V37P32B3D4T3D4E36E32M3B621F36D3C4N312C1B3D4E3D4F36B37J37L37b3B6T36a37L37I37J3D4E3D4B3B12B1M3D1D3B6E312N32G3212S32D4B3D4E3D4C3B6D37B3E4B321L37T32E32F3B6F3B6G3B6I32E32T37K3712B3E437J3D4E3D4B3D42S3212G32m32D4G36C3D4I37B3E4E3B2I37U31I3B6b31U37I3B2E3E4376E3B6B3D4D36F3D42N36X3163B6O3B6M31D436E3B6B3D4I37B3E4232G3232C37U32J36T36V32K37C3232G3232E437D36E3D4C3B6E36D41N3B6W3B6C36F31C4Y36I3D4I37G3232G3232C37c3B6D3B6o37C3232G3232F37D36E3D4J36W3D4Q3C6I31C4X32W37W37a3B636E36G36H36K32Q37V37G36P32V3E4R3B6I32C4_3212O373B6D32N367B32I3C4B32F3B4F3B6B3C6J763B6D3B6C3B4I3C4I32B37B6M32F37G36H3212]3E4U3B6G3C4]3B1I36G37B3B6E32K4B367L3C4I3B4H3B7676J3F7G3B4I3C4L37B63K42F3B6D3B6D36H3B1[3D4U3B6B36D3C4E36C32d3237E3B2B32K4C37O3212F3B4G37B6R37G3B4F3212O37C3K42B3B2C37C32d32D3B6B3D4P3B6L3212C312D32X3B4K3B7H32K4B237W3E2D37U3B7D3E2U36373B2K42G37L3C4X32D3B2B3D1O3B63B63B6l3E42I37H3D4E2C4B237`37K3B2J3B7`373B2C4E2D4G37J32E4t36C362321^3E43B6E3E42I37D3B2B3K42C37^3B7L3B2K3E7S36G37C32K4B3B2C37F36C32E4F3B6E4^31232J32B31^3E4H3E41I37H3K42C37Q36K7N3B2O3K7B36F36G37C32K4G37F36C31E4H3E4^32B32G3B6c3E4H3B41241I37D3B2B3K42B437N3B7B6Y3B2Y3C76N373B42K4B3B2C37D36E31421B4H3E4u32V36B12Y37S3C237L3B7^3B2]3C7L373C2R3736X32B136U32S3636^36]37W37K3B6_3B2_3B7K37V3736]36g36G3B6w3N7J37J37a3B2`3B7J3X7z3S321z3K3K7J37b3B2a37z3b3B2J3B6B32B3B6M3B1B3C1z3L37c3B2a3B7z3M3C1B3B1N36B323B67373B732J36z3Y37c3B2b37z3[36C3B636B323767B363B7T3D4z3M37z3L3B7z3N3C4I36C36F37E36B37C6G3D1B4B1B3C1Y32]31O37z3N37P31F3B6T32O36I3C2B3B1B4D1C36E37J36E36C3G41z3B32O37b37B32c37P32F36H3B6[36N31G4H37K3B7H3E4241z3R37a371f37H36W3B6Y36P31G4H376J3C7G3E4241D32I31M312K32b37z3N3B7G3B6T36C32B3B6G321K3631I32D31G4F36736I37167G3E4241D32d32P32P37b37C32d37Q32K3B6C32d32D31G4F36M3B67B36D3C42C41U31u37a371h37S32b31R3B231G4F37M3B673B6B2B3C42D4z3Q37z3P37I36O3B6Z32U3H4B3B2B36E3B63B6E37363B2B3C42D4U31B32]323B4C3B4B2J3B7f37c37K32C4C3B4F36C316B3B6N32B31U3H4B31C37H3D6C373B6D3G41B3B2Q32J32V3B4C3B4M37c32371b37N3B4C3B4J3B6J32J32Q321B31G4F37K36C37G32F41U32b3B4F32K37z3N37L32F3B4b31U31F42E3B73B6I32B37G3E4241E3B2n32V3B7z3M37L32J32F36C3B6X3B6G32F3142E4F373B62K37G3C424241W316t37c3B2b37B6T32H36C3B6K32D316F3B6N314242C4F37O37G3G41B3B424Q3B6d3232M3B7b3B2b3736N32F32K3B6B36D32H3B6P342B4B31G4F37E3B6H37G3C1B4C1B3B424_36i3C7`3B2`3B7e36C3D6K31P342B4B3C1B4C1F37L36B37Q34B2Q31M36D3E7I32W3D7]3B2]3C7S32H36E3B7B67E3B6H32B31P342B4P37D3B6F36B37C36b31B32B36K37D3B7D3B6D3B2E3B6P3B7[3B2[37R3B6E32E3B6C37B3B67M36D31d367D3B6I37B3B6K313E1U3B6J37E37Q3B6Q3C7N3X7N3B7S3B6O36E37C36H3B6T3E131M3B6C3B6J37B36u37E37g3E7I37W3B7I3D7g36E37x3B7M37C36R3B2a37E37k3D7E37Y37F3C7U3B6S3B7B3637c32U37M37W32B6G3T1C37D37o3B7D37O32I37E37X36J36J37B3B676C3T1C3B6D3B2F363B6E36E37B6K37D3B6R3B6I3G4B324D3B4D37D37p37D37E314E3B4F32D37D37e3B6I37D37B6C3B4D342B3G4E3B6E3B6E36E36B36B3B637B6K37D3B6F32B3C6M3B6B3G4B32432D4D37D37p3B7C37E3143C43B4F32D316C37U3B6X3B6C37B6C3D42342B3G4C3B6H36G32C3B6G37C36I37E3B62G3236I3B6F3G4B324D3B4D37D37q3D7F3143C43B4B32C3232B3B6C7q376C37E3B4D342B3G4G3636E316B32C362321F37B67B6H3B732C362V36D3G4N37B3237c32B12T3B4E3B4F3431R32e37B3237O3G4G3636E3B6F3B63B6D32373616J37E3D6B32Q36X3B67C37D3D2E3C2O31E4D361O324E3B4B3B4B3232L32B36C3B41241E36I3C2E3D2C3B7C3B6e3162B3162C3B6C3637C3B63B6G376F32F32Z3B2M37B37E32Z32E4B3136P3243C23B4B314B32Q361B3E41E36T32D37B37N3B2P3B63B63B6B32B6C36E3637G36G3B6F3B136B1M3B616D3B4E3B2L32D7G3B4G3424M31E4B32R3B43C43B4B314B34R32B3E42J32B3424B32D3B4F3D732M32E3B4I3B6B3B6E362B3B61C31637P37I361P3B6D3B4`3B4G3C4M31E4a3B4B34U3D4B2M3C4G3B4`3B4N3D6236B3B6E3B67I3632E3B7B6E32X3B4I3B4M36y3D2B32J31I3B6K3C4e36L34H3B4J3B6F31E36B312C37B3B6B323B63B2E376I3B2B1E36C3B6L32D3C2]32j31C4B32E3C2B31a36J32N363B6J3C2D32N3C6I32I37D363B2K37F316K36Q31G3D4T3C2F3C2R3C41F3B6D32E32E3C4B34N31C4N3B6B3C2F3C2J36I3D4G31R3C6O36S37F3B6^32G3D4j32H3C41E3236F314E3B4K36C32E32C4s3D4G32M36C3B6H31C3B6C36E3B6L372E32C32F3B6L3D42I3D4D36f3B6D363B121N314B32B3B4B3243C2C3B6H3D1B36D3B6j3D4I32D4G36M32B32B6C3236Q37M3C236B3B6C3B6D3B4L3B124B3D6c3E2B3B2S314B32B341B3243B4S3B2B3E2B36c3B634C1L3B4O3C2H36C373B6D3B6J37Y3B6C3I1B3I1E36x3B6H32F324u36Q3I1B3I1E36D3B636J3B6C37B36h36h363B6N36`36z3E36F36j3B6G36F36F3B6D3B6E3',
+  neon: '262x172:z3z3z3z3z3z332M3212z3J3B2z3y32z3z3z3w32v31z3z3z3R31f32z3k32y32z3k32z3z3z3z3z3z3z3z3z3V31L41j3212z3z3O312k3M4R31L41z3B3B1D3B1D3B1O32N36I36H32N36E3B1D3B1D3B1z3C3M4R3142C4C1B4241m3213B1I3D1C3C1B3D1L3632G31G32Q32G31G32C3D1B3D1B3D1K3D1m3M4R3F4C1D41N3C2F3C2a3D1C3C1B3E1G3B2B3632J3B2C32K3B2D32J3B2C32C3E13D1B3E1`3D2E3C2O3M4R3I42D4N32C32[32K3D1C3B1C3D1N32O32K36E32O32C3D1C3B1D3C1T32N32W3D42C42B414R31H4C1B4n3B2L3B1J3C1O3D4W36F3D4P3C1J31M32o34C1E4C14R31L41L3B4C32C3B4C32z3E3B424C32V32C3D4^32b32B3C4F3C4L3M4m3B4G3B4T32B3B21K3F23E2Q3D4_3D4Q3E2B3F2L312V3C4F3C4i31R31c36E31_32N3D4K32R3D4K32B3B2`32D36z3P32J31I3C2E3C232U32N3C1F3B1J36E32K36C32K36E32K36C32F3B1B32C3B1g3C2D323C2Q32B32S313C1C31G31z33B43C1B32B3C1P32O32Q32O32E3D1D3D13B4H36q31H31C3C1M31G32G31B31e32D3B121J3B43C1C323C1N3632G3B6F32O3632G36G32E3C1F3B1B3B4I3C12E32g31H32S313C1G3B2B31B31x3B4F31C31a36b36J3212F3B4z31B3212G3C1M31R31w3J2B3G2D3I2E3H2L3I2E3H2E3G2B3J2z3]3H1D3H1z3M32C14z3C3B4C12z3M3H1C3H1W3C2K1z4z4z4^4K1D2b3C2K1E41I41I41I41I41I41I41I41I41I41I41I41I41I41I41I41I41I41I41I41D4K1D2b3C2K1E41I41I41I41I41I41I41I41I41I41I41I41I41I41I41I41I41I41I41I41D4K1D2b3C2K1z4z4z4^4K1D2z3a32C14z3r3B4C12z3z3z3z3z3z3N32B136G36N36V36G36M36z3P36N36F36V36N36H36B12[31421B4H3E4S3B2m32O3B1212B1B3B1D3B4P3C4D31C3C1212O3B2m32T3E4G314B124L31E4H3E4N3E4i3F4M36B3G4B3B13C1B4E321B212E3B4C1231C3F4D36L3E4V32Q3E4O3E4G31E4L31E4H3E4I3B2D1D4C1b32E1B4E1M3G4B3B1^31C3F4N3C1E4C132a3D1D4C132J3E4G31E4L31E4G36P3D1D4C1K3B43B13D41B4J3D1D4D1M3124D1f3B142B1N3C1E4C1J3B43B43B4313B4K3D1D4C1R36E31E4N3B4U32D3D1D4C1c3D1D4D1z3F32M3C1E4C1c3D1D4C1E32S3C4[32P3D1D4C132a3D1D4D1T3B2b32S323C1E4C1X31I3D1D4C1P3B2w3D1D4C1c3D1D4D1M3B4X32O32E3B4N3C1E4C1c3D1D4C1Q32B32J36P3212U3D1D4C1^32D3D1D4D1M3B4o3B4N3C1E4C132B32^3D1D4C132H32K321q3D1D4C1Y31H3D1D4D1M3B4I3B1Y3C1G3B4N3C1E4C132a3D1D4C132j3C1C3B2O32E3D1D4C1K3423B23B2C342J3D1D4D1S32C3C1Y3C1C32S3C1E4C1J3B2D32B424B2K3D1D4C1U3C2B3B121M3C4J36D41J3D1D4C1K3B43B43B4C3B4J3D1D4D1S31F32B42Q3C4G31S3C1E4C1J3B4D3G4K3D1D4C1K3D41J32C4M3C4D36F3D41M3E4i3F4O3C4C32G31B41Q3C4G32D3B4K32D3E4i3E4N3D41G36B31C4M3C4E3C4C3E4g3B2D32c3D41I31B42Q3C4I32D4c32E32D3B2b3D41B3C41D3D4M3C4E3C4z3_3C4R36J36G32I3B4z3_3D4D31C4U3C4P36V36U31N31z3P36N36U36G36_3C41z3b312z3r3212Z36z3z3z3z3z3b31l31z3z3k31J31a31h3B1S32^32V32z3o32T31G31w3B1z3L31X31G31X31H32z3C31z3E3B1z3f32G32z3f31z3v3P1E3]1F3]1E3Q1z3Z3V4u3P1E3]1F3]1E3Q1u3V4I31E42G41G4b3B421G4H3P1E3]1F3]1E3Q1H3F4B12B4b3B42C41C41C42F41I31E42G42G4L32B1F32K3K4H3P1E3]1F3]1E3Q1H3K4R3B12L3B41C42C42C41C42B41I32U4I3F4B3236B2K3K4H3P1E3]1F3]1E3Q1H3K4K32B32C3E4J3U42I3V4I3F4B31C32K3E4B2D4H3P1E4]1F4]1E4Q1H3D42F4N3B2B3E4J3U4J3B41C4B2B4B2C42C42B4I3F4B32C32K3K42G3D1T3T4P3T4K31H3E1H3K4R3E4J3B41K42C42B4J3R42C4b3K42G3D1F31D32H3T4G3232F3P42C4K3131E32E1H3I424b3B42C42N4J3V4b3K4H3D1N32C321T4B12K321T4B12B32E34H3E1H3K4b3U4W3B2D1C4R3C4`3D1D32]32]3B2V321D32B32E1_3D4I32H3C4C1C2d3B2D1C4I32H3C4]32B3D1z3_31H3E132]3D4H3B2H3C4C1C2z3E3C4z3z3H31l3D4I32z3T363C1I3B2B3C2D3C1z3k31T3C1D3D2321T3632j32l3212k32T31L3B1M31B32G32M34B32_32D321l32M36O36y3D1[3B2h32R34H3E1y36P36S32I32v3D12z3^31F3B2E1v32I32^313212E31v3D12z3^31F312E1v31E3B2B31^32I32v3D1e32B341C4H3D41B3B2Z31F313E1v32I32z3e3D1I4C323T4E3E4H3E4E3I42J4E31H4E1d32z31f32Y3D1I4E3C4141B41K4B1B23E4F313E43B2B1L414141C4E31H4E1z3F31^31G32x3E1H4E3C4141B41K4B1B23B41B4H3B41B43B2B1L414141C4E3I4E1z3F31^31D3B232c3C2G3D2G3D1I4E3C4141B41I424E3B41L41B4E3H42C414141C4E3I4E1G3C2G3D2M32C32Q3212D31T3C4B3B12B12D32W32Q3B1N3E1H4B31B3O41D4C323B41B4H3B41B4E3E41N4B31B31H4E1N31j3B2C3F1C3B4L3C4B3F4U3C4B3C42a3D1F42B4E3R42K4C3B2C3_4E31H4E1b3B4C3B4U3F4C3B4L3C4B3F4S323C4B3C4U3B2J3D1G3C4D3414141B41K4E3E4H3E4E3L414141414D3414G3E1J32V3B4C3B432S3F4C3B4L3C4B3F4B31P323C4L3212B34D3C2D3B4G3D1G3C432B1414141B41K4G3B4B32D32C34G3L414141414B123414F32E1G34D3C2D341B312F32F3B4R31B3F4C3B4Z32O32U34E3B2D3B4G3D1G3C432B1T4G3B4K34G3T4B123414G3E1G34E3B2D3B4J32Z3232W3C4r34F32I32C3D1E32B1B4D3T4E31E41K4E3T4D341412E3E1C32J32D3B4J32g3B4L3212c31B32]31C3D1G3C4M3B4N3R4N3B4M3C41F3E1C31_32F32I32R3121K3C4F32I3B4J32E32O32I3B2H3D1G3z4W4141F3E1H32I3B2`3C4I32F3B41K3C4F31I3B4Q32M3C2G3D2G3D1G3d43412B343B21c414G3E1G3C2G3D2_3C4I31F3B41S31G32R3C2d3D1G3d4F34E3b414G3E1_31F3B2D36D32O31J32a32Q36_3D1G3C4M3B432E31F3C4B3B42B4B24B3C4G31D323B4M3414G3E1q32e3C1z3V32C4J31B3B4G31F31B4B3H4B3C4G31F3B4C31I3414z3E32C32M3C1N3B2c31E32s32E3B4J32C3C4B3B4E34B3C4C3B2E32C3B4y32i3212Y32^31M3B2d32E341N3C4B3B4E34B3C4J32C341K31_32l3B2z3J32f31R341N3G4B32B3F4N341K31z3p32z3a32E3B4N3C4B3B4E34B3C4J32C3B4K31z3m3C1z3V32B31M3B4N3C432B4E3423C4N3B4N31z3J32M3C1W32M32q3D1F32C4D32E31B3B4G31F3C4B3G41B3C4G31F3B4C31D3B2C3414G3E1w32G32n32q3D1G3C4M3B4N3C4F34E3C4N3B4M3414G3E1o32s3B2D3B4V36G36D3E4L3D1G3d43412B343B21c414G3E1F36D3E4M36U31B4D32Y3C4M32D4H3B4D3G4J32D1D4C1I3D1C32C3Y4B1T41H41W414D32B3E1H3D1D4C132I3B43B43B4C3B4H32C41N3B41G32C3C4P3B4H3B2D32B424B2K3D1D4C1E32123D1G3C4E3214E3B4J34B12R4321B4I3B4F3B12D3C41F3E1312E3D1D4C1K3423B23B2C342H3C4P34B1C32G3C4B32I3B2e3D1D4C132G3D1G3C4M3B4N3R4N3B4M3C4G3E1H3D1D4C1Y31J321I32C3B41K3C4M32T32O3D1D4C132G3D1E32B1B4D3S42G3B4K34G3T4D341412E3E1H3D1D4C1W3231K32M3B4Q3E14D31`31E3D14B24C1I3D1G3C432B1414141B41K4B3B2C3B4K34D32B3L414141414B123414F32E1H3D14B24C1S32Q31D314D1Q3C4B3F4D32[31C31E3D1D4C1I3D1G3C432B1414141B41K4E3E4H3E4E3L414141414B123414G3E1H3D1D4C132d32D3B41C4C3B4L3C4B3B41C43C1g3D1D4C1I3D1I4E3414141B41I42K4C3B2C3R42C414141414E31H4E1H3D1D4C1g3C13F4C3B4L3C4B3F4C31N3B43B43B4323B4K3D1D4C1I3D1I4E3O41K41B4H3B41L41N4E31H4E1H3D1D4C1K3B43B23D41B4N31C3F4C3B4L3C4v3E4L3E1H4E3R424C323B41L41B4E3T4E31H4E1K3E4w3B4H32]3B2]32Q3E1H4E3C4141B41K4B1B23B41L41B43B2B1H42C414141C4E3F42B4E1P3B2]32z3H36V36U3D1I4E3C4141B41K4B1B23B41B4F313B41B43B2B1L414141C4E31H4E1F36N3B6U3632z3i32L3D1I4C323T4E3E4F313E4E3T4E31H4E1L32z3z3Q32I32B3D1E4B1B4C323T4E3E4H3E4E3T4E31B41E4E132J32z3I321z3S3D1p3232f31F313E1z3R3212v3B2X3D12J32z3P3231F3B2E1X32z3v3O4G3D1R31Z32D3B2Z31H34H3E1F3O4z3F3I2B3G232K3K4H3D42C42G4X32T31D32Q32D31J32M34B32P3B42D42D42C4I3K4J32B3G23I2`31K3B421E424H31C41C41G4X32F32m32G32M31B32P3G41D41B41I342D4B12B4J31s32D3212D3K4H32C42C42G4z3j31S3C42C42D42B42I3K4D312D32a3I23G2M3E4B2D4I31N4z3j31S31N4J3K4L3G2B3H2m3K42H3C42H42B4G3D1b32]3B2W31H3E1F3G42D42B4J3D42F4z3B3B4L3K42H3C42C4B2C41B4G3D1D32E32C32E3T4E32D3B2D3T4F32C324D32C3E1F3G41D41B4J3K4K3C4]3I2B3C2C3B4L3K4I3C42H42B4G3D1F31K321T4B12K321P42C4B12H3431F3E1F3G42D42B4J3K4K3C4B3D23I2^341D32G3K4E32J3B2C1C4G3D132I32H3T4P3T4K31F3B2E1F3C4D1B2J32E3K4l3I43G4i3B2C1C4G3P1E3]1F3]1E3Q1F3C4D1B2h3G4B3H4N3I23G2i3B2C1C4G3P1E4]1F4]1E4Q1F3C4D1B2h3G2B3H2a32I32B3C2D3C1`3P1E3]1F3]1E3Q1`3B1D3D2B32i3I1B3G132H3B2I3C1`3P1E3]1F3]1E3Q1_3C1J31I323G13I1l3B2C3B2O32O32123P1E3]1F3]1E3Q1321O3B2O32D32z3Q32S36J36J3P1E3]1F3]1E3Q1U36z3z3U3P1E3]1F3]1E3Q1z3W3B2K32C3B2X3212z3K32]32z3L312Y32P32H32H32h32z3O32E32J31z3C32i32z3L31Y32K3212U32J31E31J32U312F32D32Y32z3v32z3O32E32z3O32z3z3z3z3z3z3[32z3z3i32z3W36Y31C36d32B136z3L3B12T36Q31Z36V36V32b32M3B2H31421B4H3E4F3C2R3D2I3C2R3D2F3E4G314B124I32M32b3B2`3F4l3E4J31E4H3E4G32T3B2K32T3B2G3E4G31E4J3E4m3E4V32E1B4E1N3F1F32H323D1D4C1G31E4H3E4W36p3E4G31E4G3D1D4C1R3E1O3C1E4C132R3D1D4D1N3F4B313632J3D1D4C1G31E4z3b36E31E4G3D1D4C1N362B3E4O3C1E4C1T3D1D4D1N3F4B32C32J3D1D4C1I3B4h32U32g3C4H3D1D4C1N32C3E4O3C1E4C1T3D1D4D1N3F4F32J3D1D4C132R32V3C2I3B4I34J3C2U321S3D1D4C1R3E4M323C1E4C1T3D1D4D1f3D1D4C1a34J3C2I3B4I34J3C2I3B4K32B32J36E3D1D4C1g3C1E4C1T3D1D4D1f3D1D4C1M3212J32E34J3C2I341I34J3C2I3B4D32K321M3D1D4C132e3C1E4C132R3D1D4D1W3C4K3D1D4C1i3B2h32i3D1D4C132I3D4I32M3C1E4C132R3D1D4D1N32H3C4K3D1D4C1H34B1C3B2c3B2I31I32c3C2B3D1G3D1D4C1K3D4G3C2M3C1E4C1T3D1D4D1U363C4K3D1D4C1H3C4J36D41z3L3D41J3D4G3D1D4C1K3D4G3632M3C1E4C1W3F4C32_321G3E4K3C4D36F3D41L3B6a32I36L3D41G36B31C4E32D3E4G3212O3632P3E4k3B2p3C4E3C4C3E4Q3B1`31R3E4B3C41D32C4o3212z3r3C4E3C4M3C2R3D2I3C2R3D2L3C42D31C4z3z3r3C4z3[3C41M36m36V36z3z3z3z3z3O3N5J3L5J3L5I3X5J3X5J3K5J3M5J3N5z3L3N5J3B53I5J3C53H5I3B53Q53C5J3E53R5J3H53B5J3M5J3N5z3L3H53E5J3H53C5J3H53C5I3I53N5J3E53O53B5J3K5J3C53E53C5J3K53B5z3L3H53E5J3L5J3L5I3X5J3X5J3K5J3M5J3N5z3z3z3z3z3z3H32z3z3z3g31C32z3Q3B1F31F31K3C42I4U3H412C4J31N31z3Q32D31G32B3B1D3B1D3B1Q3C2O36H32C36I3B1B31C31F31K3M4B36R3M4J31F3C1E31S32C36N3232R31E31E3B1N323D1B3D1B3D1N32E32V32D32H3B1B31C31B3B2B31K3M4U3M4J31C32E3C1B31S3236B32K32T3E1B3C1C3D1M323D1B3D1B3D1M32E31B4U32D32L31L32I3E4C1B42B4U3D4C1F4H32e3236B32J32B4E32M3E1B3C1C3D1M323D1C3B1C3D1G31F3C4B3C4B2S32D32H3B1F31F3131I3M4U3M4H3131F3B1Z32D32I31C4C3B432E31F3E1B3B1D3D1M32B3B1I3D132E32F3C4B3C4Q3D4N3B131D31F31K34C1D42C14U34C1E4C14J31C31B3B1B31C32O3D4Q3B4C3B4G32G3C1J31O32R32J323C4V3D432G32D3B13C1B31B3C131K3B4B1E4C14U34C1F4B14J31C31B3B1B31H32H32342B4V3B4P32[32C3E2B3E2C32J32B32W3D4I31`3M4U3M4N31F31H31J3D4O32X3E2B3F2a3C2f3D4E32L31F3B131z3L31C31J3132M3D4E32I32G3B2M32c3C1B32B3B1D32K32B3B232B32T32D32F31E31F3B13C1K32k32L31C31E3C1B3131Q32D32O32C32O3B1B3B2B3B1R31413C1E3C1C32S32U32D32F32E31F3B1R32B32E31]32N31C31E3C1B3132Q32D32R32P3C1B32B3C13B4N31B43B1F3C1C32D32H32T3B6E3236B32H3B1M31I3C1C31G3B1S31H31B3C1I31F3B1F31L36F3236B32L32C32H32I3C132C3B1B3B4N3141F3B2B31D32D31Q36I36L36I3B1B31G31B31I3C1C32E323B1S31C31D32B3C1I31F3B1B31C31J36L36V36C31N32F3B4M3K2B3G2D32V32E3C2E3C2K3B1B31F3B1B31I3B1C32D3B2C31S31B32H3C1I31B3C13B1B31C31K3C2E3C2F32U32E3G2B3J2z3`31B31F3B1P32z3H31z3w32V3C1D32K32z3z3W32D3C1V32[3C1M321F31V3B1J32w32]32o32H32I3C1V31E3212M3C1[32B321E312p32C31Z31]31z3U3212D3212B32W31z3x31D32]32z3z3z3z3z3z3e3',
 };
 
 
@@ -58076,8 +59107,8 @@ const MapPlan = {
   /** Sort every cell of a map into one of the kinds above. `res` is cells per meter, `step` meters between contours. */
   scan(map, res, step = 1.5) {
     const B = map.bounds,
-      w = Math.round((B.x1 - B.x0) * res),
-      h = Math.round((B.z1 - B.z0) * res),
+      w = Math.floor((B.x1 - B.x0) * res),
+      h = Math.floor((B.z1 - B.z0) * res),
       kind = new Uint8Array(w * h),
       level = map.terrain ? new Int8Array(w * h) : null,
       { world } = map,
@@ -58190,29 +59221,47 @@ const MapPlan = {
     return { w, h, kind };
   },
 
-  cache: {},
-  /** The small plan of a map as a canvas, with both bases marked. */
-  small(id) {
-    if (!this.cache[id]) {
-      const canvas = this.paint(this.decode(PLANS[id])),
-        g = canvas.getContext('2d'),
-        { baseDepth } = MAPS[id];
-      // Tint the two bases in the colors of their teams.
-      g.globalCompositeOperation = 'source-atop';
-      for (const team of [TEAM_T, TEAM_CT]) {
-        const wide = canvas.width * baseDepth,
-          x = team === TEAM_T ? 0 : canvas.width - wide;
-        g.globalAlpha = 0.42;
-        g.fillStyle = TEAMS[team].color;
-        g.fillRect(x, 0, wide, canvas.height);
-      }
-      this.cache[id] = canvas;
+  /**
+   * Color the halves of a plan that fills a canvas of `w` by `h`: the one of the team `mine` in blue, the other one in
+   * red, both camps stronger, and a broken line where they meet. `base` is the depth of the camps, `line` the width of
+   * the line.
+   */
+  halves(g, w, h, base, mine, strength, line) {
+    g.save();
+    for (const team of [TEAM_T, TEAM_CT]) {
+      const west = team === TEAM_T,
+        deep = w * base;
+      g.fillStyle = team === mine ? RADAR.friend : RADAR.enemy;
+      g.globalAlpha = strength;
+      g.fillRect(west ? 0 : w / 2, 0, w / 2, h);
+      g.globalAlpha = strength * 1.5;
+      g.fillRect(west ? 0 : w - deep, 0, deep, h);
     }
-    return this.cache[id];
+    g.globalAlpha = 0.8;
+    g.fillStyle = RADAR.me;
+    for (let y = 0, n = Math.round(h / (line * 9)); y < n; y++)
+      g.fillRect(w / 2 - line / 2, ((y + 0.22) * h) / n, line, (h / n) * 0.56);
+    g.restore();
+  },
+
+  cache: {},
+  /** The small plan of a map as a canvas, with the halves of both sides if the player has one: `mine` is their team. */
+  small(id, mine) {
+    const key = `${id}-${mine}`;
+    if (!this.cache[key]) {
+      const canvas = this.paint(this.decode(PLANS[id]));
+      if (mine !== null) {
+        const g = canvas.getContext('2d');
+        g.globalCompositeOperation = 'source-atop';
+        this.halves(g, canvas.width, canvas.height, MAPS[id].baseDepth, mine, 0.26, 2);
+      }
+      this.cache[key] = canvas;
+    }
+    return this.cache[key];
   },
   /** A copy of the small plan for one place on the page. */
-  picture(id) {
-    const from = this.small(id),
+  picture(id, mine) {
+    const from = this.small(id, mine),
       canvas = el('canvas', { width: from.width, height: from.height, class: 'plan', 'aria-hidden': 'true' });
     canvas.getContext('2d').drawImage(from, 0, 0);
     return canvas;
@@ -58229,13 +59278,19 @@ const RADAR = { friend: '#62c3ff', enemy: '#ff4a30', me: '#f0e8d8', rim: 'rgba(0
  * whole map for the T key.
  */
 class Radar {
-  static SCALE = 3; // pixels per meter of the scan
+  static SCALE = 2; // pixels per meter of the scan
 
   constructor(canvas, map) {
     this.canvas = canvas;
     this.g = canvas.getContext('2d');
-    this.range = 42;
+    this.range = 62; // meters from the middle to the rim
     this.setMap(map);
+  }
+
+  /** Whose half of the map a place is in, seen from a team; null where nobody has one. */
+  static half(match, me, p) {
+    if (!match.rules.teams || match.rules.id === 'survival') return null;
+    return match.map.depth(p.x, me.team) < 0.5 ? 'ours' : 'theirs';
   }
 
   /** Scan another map. */
@@ -58388,6 +59443,8 @@ class Radar {
     g.fillStyle = 'rgb(18,16,12)';
     g.fillRect(0, 0, W, H);
     g.drawImage(this.image, 0, 0, W, H);
+    const split = Radar.half(match, me, me.pos) !== null;
+    if (split) MapPlan.halves(g, W, H, this.map.spec.baseDepth, me.team, 0.13, W / 420);
     if (match.rules.teams)
       for (const z of this.map.buyZones) {
         const [x, y] = place(z);
@@ -58398,7 +59455,7 @@ class Radar {
         g.fill();
         g.globalAlpha = 1;
       }
-    this.names(g, k, W, place);
+    this.names(g, k, W, place, split ? this.sides(g, W, me) : []);
     Radar.objectives(g, match, me, dot * 0.2, place);
     const at = _v5.lerpVectors(eye.prev, eye.pos, alpha),
       [x, y] = place(at);
@@ -58406,8 +59463,31 @@ class Radar {
     Radar.people(g, match, me, eye, 0, dot * 1.3, place);
   }
 
-  /** Names of the larger places on the whole map, where there is room for them. */
-  names(g, k, W, place) {
+  /** Write over each half of the whole map whose it is. Returns the room this takes, for the names of places. */
+  sides(g, W, me) {
+    const px = Math.max(15 * Math.min(2, devicePixelRatio || 1), W / 30);
+    g.save();
+    g.font = `700 ${Math.round(px)}px 'Barlow Condensed', 'Arial Narrow', sans-serif`;
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.lineJoin = 'round';
+    g.lineWidth = px * 0.24;
+    g.strokeStyle = 'rgba(14,12,9,.86)';
+    const taken = [TEAM_T, TEAM_CT].map(team => {
+      const ours = team === me.team,
+        text = ours ? 'OUR SIDE' : 'THEIR SIDE',
+        x = W * (team === TEAM_T ? 0.25 : 0.75);
+      g.fillStyle = ours ? RADAR.friend : '#ff8a78';
+      g.strokeText(text, x, px * 0.95);
+      g.fillText(text, x, px * 0.95);
+      return [x, px * 0.95, g.measureText(text).width / 2 + 4, px * 0.7];
+    });
+    g.restore();
+    return taken;
+  }
+
+  /** Names of the larger places on the whole map, where there is room for them; `taken` lists the room already used. */
+  names(g, k, W, place, taken) {
     const px = Math.max(13 * Math.min(2, devicePixelRatio || 1), W / 58);
     if (W < 460 * Math.min(2, devicePixelRatio || 1)) return;
     g.font = `600 ${Math.round(px)}px 'Barlow Condensed', 'Arial Narrow', sans-serif`;
@@ -58417,7 +59497,6 @@ class Radar {
     g.lineWidth = px * 0.26;
     g.strokeStyle = 'rgba(14,12,9,.82)';
     g.fillStyle = 'rgba(240,232,216,.9)';
-    const taken = [];
     for (const a of this.areas) {
       const [x, y] = place(a),
         w = g.measureText(a.name).width / 2 + 3,
@@ -58456,6 +59535,8 @@ class Radar {
     g.scale(k / S, k / S);
     g.translate(-(px - B.x0) * S, -(pz - B.z0) * S);
     g.drawImage(this.image, 0, 0);
+    if (Radar.half(match, me, me.pos) !== null)
+      MapPlan.halves(g, this.image.width, this.image.height, this.map.spec.baseDepth, me.team, 0.13, S);
     if (match.rules.rounds)
       for (const z of this.map.buyZones)
         if (z.team === me.team) {
@@ -61923,9 +63004,24 @@ class Menus {
     this.syncLobby();
   }
 
+  /** The team whose half of the map is the player's in the chosen mode, or null where nobody has a half. */
+  static ownTeam() {
+    const { mode, team } = Settings.data;
+    return MODES[mode].teams && mode !== 'survival' ? team : null;
+  }
+  /** Draw the plans on the cards again after the mode or the side was changed. */
+  paintMaps() {
+    const mine = Menus.ownTeam();
+    if (this.plansFor === mine) return;
+    this.plansFor = mine;
+    for (const [id, card] of Object.entries(this.cards))
+      card.querySelector('canvas').replaceWith(MapPlan.picture(id, mine));
+  }
+
   /** One card per map: its plan seen from above, its name and what kind of place it is. */
   buildMaps() {
     this.cards = {};
+    this.plansFor = Menus.ownTeam();
     $('mapCards').replaceChildren(
       ...Object.values(MAPS).map(
         m =>
@@ -61939,7 +63035,7 @@ class Menus {
               checked: m.id === Settings.get('map'),
               onchange: () => this.game.pickMap(m.id),
             }),
-            MapPlan.picture(m.id),
+            MapPlan.picture(m.id, Menus.ownTeam()),
             el('b', {}, m.name),
             el('span', {}, m.tag),
             el('i', { class: 'load' }),
@@ -61975,6 +63071,7 @@ class Menus {
       { help } = Menus;
     this.fSide.hidden = !m.teams || solo;
     this.alone = solo || !m.teams;
+    this.paintMaps();
     this.sides.set(S.us, S.them, this.alone);
     if (this.limitMode !== m.id) this.buildLimit(m.id);
     help(
@@ -63331,7 +64428,7 @@ class Game {
         { view } = this,
         preset = view.preset || QUALITY[Settings.get('quality')];
       if (view.level?.id !== id) {
-        const done = await view.loadMap(id, (f, text) => alive() && this.mapReport(f * 0.94, text), preset, alive);
+        const done = await view.loadMap(id, (f, text) => alive() && this.mapReport(f * 0.86, text), preset, alive);
         if (!done) continue;
         this.settle = 3;
       }
@@ -63342,7 +64439,7 @@ class Game {
         let mark = performance.now();
         for (const f of nav.build([...map.spawns[0], ...map.spawns[1]]))
           if (performance.now() - mark > 24) {
-            if (alive()) this.mapReport(0.94 + f * 0.06, 'Teaching bots the map');
+            if (alive()) this.mapReport(0.86 + f * 0.14, 'Teaching bots the map');
             await Boot.breathe();
             mark = performance.now();
           }
@@ -63569,7 +64666,7 @@ class Game {
         spec = MAPS[id];
       this.state = 'loading';
       this.menus.close('lobby');
-      Boot.show(spec.name, 'Loading the map', MapPlan.picture(id));
+      Boot.show(spec.name, 'Loading the map', MapPlan.picture(id, Menus.ownTeam()));
       try {
         await this.loadMap(id);
       } catch (err) {
