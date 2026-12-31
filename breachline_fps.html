@@ -934,7 +934,7 @@ body:not(.watching) #touch .t-next, body:not(.watching) #touch .t-skip { display
   #over .facts dd { font-size: 27px; }
   #over .actions { margin-top: 10px; padding: 9px 24px 11px; }
 }
-@media (max-height: 745px) and (min-width: 761px) and (pointer: fine) {
+@media (max-height: 780px) and (min-width: 761px) and (pointer: fine) {
   /* A laptop window under the bars of the browser: with a mouse the rows can be lower, so that all of them show */
   #lobby .col { gap: 5px; padding-top: 10px; }
   #lobby h1 { font-size: 48px; }
@@ -947,6 +947,14 @@ body:not(.watching) #touch .t-next, body:not(.watching) #touch .t-skip { display
   #lobby .stepper button { min-height: 38px; }
   #deploy, #lobby .actions .btn:not(.go) { min-height: 44px; }
   #lobby .actions { gap: 6px; padding: 6px 0 12px; }
+}
+@media (max-height: 640px) and (min-width: 761px) and (pointer: fine) {
+  /* Even lower: the lines that explain what everybody knows after one match go first */
+  #lobby .col { padding-top: 6px; }
+  #lobby h1 { font-size: 38px; }
+  #lobby .field { min-height: 33px; }
+  #modes label:has(input) p, #modes label:has(input:checked) p, #lobby .field:has(.stepper) > .help { display: none; }
+  #lobby .actions { padding-bottom: 8px; }
 }
 @media (max-height: 620px) {
   #lobby { background: linear-gradient(90deg, rgba(17, 15, 11, .95) 0, rgba(17, 15, 11, .88) 56%, rgba(17, 15, 11, 0) 86%); }
@@ -2302,6 +2310,18 @@ const ALLY = {
   many: { aim: 1.1, spot: 1.16, late: 0.1 }, // against fifteen
   sniper: 1.6, // stray once more on top, with a sniper rifle
   wits: 0.8, // how far their habits move towards those of the best bots
+};
+
+/* A team that falls behind pulls itself together, and one that is far ahead gets careless. The player's teammates are the
+ * same: their losses are compared with the enemies they brought down themselves, against what they are expected to do.
+ * What the player does never counts against them. Rounds run away to one side less often, and a teammate who goes down
+ * has rarely gone down for nothing. */
+const GRIT = {
+  each: [0.42, 0.8], // enemies that one teammate should bring down in a round, against five or less and against fifteen
+  most: 0.75, // but no more than this share of the other side: the rest is for the player
+  swing: 3, // how soon the difference shows
+  best: 0.5, // how much of their time to recognize somebody, and of the stray of their bullets, is left at best
+  worst: 1.3, // and how much there is at worst
 };
 
 /** The skill sheet of one fighter: the match difficulty, or the teammates' version of it against `them` enemies. */
@@ -52818,7 +52838,7 @@ class NavGraph {
   straight(a, b) {
     const { x, y, z } = this,
       d = Math.hypot(x[b] - x[a], z[b] - z[a]);
-    if (d < 0.01) return true;
+    if (d < 0.01) return Math.abs(y[b] - y[a]) < 0.25; // the same place, or the one on the floor above it
     const n = Math.ceil(d / 0.5),
       hot = this.burning > 0; // a path around a fire must not be cut short through it
     let last = y[a],
@@ -53273,6 +53293,7 @@ class BotBrain {
     this.glimpse = new THREE.Vector3(); // where something moved that it has not recognized yet
     this.seed = rand() * 100;
     this.temper = randRange(0.85, 1.15); // no two bots are identical
+    this.nerve = 1; // how well the round goes for the team shows as well, see GRIT
     this.squad = null;
     this.reset();
   }
@@ -53551,7 +53572,7 @@ class BotBrain {
         const k = known || this.contact(e),
           exposed = (head ? 0.35 : 0) + (chest ? 0.65 : hips ? 0.4 : 0),
           low = lerp(1, PRONE.hide, e.proneT),
-          time = d.spot * this.temper * low * this.effort(dist, off, exposed, clamp01(e.speed2D / 4)),
+          time = d.spot * this.form * low * this.effort(dist, off, exposed, clamp01(e.speed2D / 4)),
           fresh = now - k.last < 3 ? 0.4 : alert ? 0.65 : 1;
         k.notice = Math.min(1.3, k.notice + dt / (time * fresh));
         k.head = head;
@@ -53720,7 +53741,7 @@ class BotBrain {
       turn = Math.abs(angleDelta(this.yaw, yawTowards(k.pos.x - pos.x, k.pos.z - pos.z)));
     // A turn towards somebody close is a wide one; whoever had the gun on that corner already hardly has to move it.
     this.error =
-      d.error * this.touch * clamp(1.25 - k.dist / 60, 0.6, 1.2) * lerp(0.6, 1.05, clamp01(turn / 0.45)) * this.temper;
+      d.error * this.touch * clamp(1.25 - k.dist / 60, 0.6, 1.2) * lerp(0.6, 1.05, clamp01(turn / 0.45)) * this.form;
     this.aimHead = rand() < d.head;
     this.pause = 0;
     this.burstEnd = 0;
@@ -54659,6 +54680,11 @@ class BotBrain {
 
   /* --------------------------------------------------------------- hands ---- */
 
+  /** How good a day this bot has: below one it sees sooner and shoots straighter than its skill sheet says. */
+  get form() {
+    return this.temper * this.nerve;
+  }
+
   /** How much worse this bot handles the gun in its hands than others: teammates are no masters with a sniper rifle. */
   get touch() {
     return this.c.weapon.def.kind === 'sniper' ? this.d.sniper : 1;
@@ -54674,7 +54700,7 @@ class BotBrain {
     return (
       this.d.cone *
       this.touch *
-      this.temper *
+      this.form *
       (1 + c.suppress * 0.6 + clamp01(c.speed2D / MOVE.run) * 0.4) *
       lerp(lerp(1, STEADY.kneel, c.crouchT), STEADY.lie, c.proneT) *
       lerp(1, 0.62, w.adsT * clamp01(((this.aimed?.dist ?? 0) - 12) / 28)) *
@@ -54741,7 +54767,7 @@ class BotBrain {
           d.floor *
             this.touch *
             care *
-            this.temper *
+            this.form *
             (1 + c.suppress * 0.8 + clamp01(c.speed2D / 5) * 0.35) *
             (w.scoped ? 0.45 : 1) +
           (cross / DEG) * 0.03 * (1 - d.tracking);
@@ -57026,10 +57052,30 @@ class TeamDeathmatch extends GameMode {
     super(match);
     this.commands = [new Command(this, TEAM_T), new Command(this, TEAM_CT)];
   }
+  /** Back at the spawn, both sides have everything still ahead of them. */
+  startRound() {
+    super.startRound();
+    this.felled = 0; // enemies that the player's teammates brought down in this round
+    this.rally();
+  }
   /** Count the kill, then see whether it was the last one. */
   onKill(victim, killer) {
+    const me = this.match.player;
+    if (killer && killer !== me && killer.team === me.team) this.felled++;
+    this.rally();
     if (killer && this.addScore(killer.team)) return;
     this.checkWipe(victim);
+  }
+  /** Behind or ahead? It shows in how the player's teammates fight, see GRIT. */
+  rally() {
+    const { player, combatants, sides } = this.match,
+      mates = combatants.filter(c => c !== player && c.team === player.team && c.brain);
+    if (!mates.length) return;
+    const fallen = mates.filter(c => !c.alive).length / mates.length,
+      each = lerp(...GRIT.each, clamp01((sides.them - 5) / (MAX_SIDE - 5)) ** 2),
+      due = Math.min(mates.length * each, sides.them * GRIT.most),
+      grit = clamp((fallen - this.felled / due) * GRIT.swing, -1, 1);
+    for (const c of mates) c.brain.nerve = lerp(1, grit > 0 ? GRIT.best : GRIT.worst, Math.abs(grit));
   }
 }
 
