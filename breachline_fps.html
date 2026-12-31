@@ -5902,13 +5902,14 @@ Object.assign(SOUND_BANK, {
  * A uniform XZ grid keeps each query to the handful of brushes nearby.
  * ========================================================================== */
 
-/* What a brush blocks. Tree crowns only shade: they matter to the light probes and to nothing else. */
+/* What a brush blocks. Tree crowns shade and hide, but nothing is stopped by them. */
 const B_MOVE = 1,
   B_SHOT = 2,
   B_SIGHT = 4,
   B_NADE = 8,
   B_SHADE = 16;
-const B_ALL = B_MOVE | B_SHOT | B_SIGHT | B_NADE;
+const B_ALL = B_MOVE | B_SHOT | B_SIGHT | B_NADE,
+  B_VIEW = B_SIGHT | B_SHADE; // whatever hides somebody from an eye
 
 /* Surface behavior, shared by ballistics, effects and audio.
  *   density    meters of concrete-equivalent per meter of material
@@ -6521,11 +6522,35 @@ class Land {
       const [x0, z0, x1, z1] = f.box;
       return f.single ? [f] : [f, { ...f, box: mirror ? [-x1, z0, -x0, z1] : [-x1, -z1, -x0, -z0] }];
     });
+    const free = this.flats.map(f => f.y === undefined);
     for (const f of this.flats) {
       f.soft ??= 10;
       f.y ??= this.bare((f.box[0] + f.box[2]) / 2, (f.box[1] + f.box[3]) / 2);
     }
+    this.settleFlats(free);
     this.near = [0, 0, 0];
+  }
+
+  /**
+   * Bring neighboring level places closer in height: those that touch get the same one, the others may differ by as much
+   * as the ground between them can make up for with a gentle slope. Only the `free` ones move.
+   */
+  settleFlats(free) {
+    const all = this.flats;
+    for (let pass = 0; pass < 60; pass++)
+      for (let i = 0; i < all.length; i++)
+        for (let j = i + 1; j < all.length; j++) {
+          const [a, b] = [all[i], all[j]];
+          if (!free[i] && !free[j]) continue;
+          const [ax0, az0, ax1, az1] = a.box,
+            [bx0, bz0, bx1, bz1] = b.box,
+            gap = Math.hypot(Math.max(0, bx0 - ax1, ax0 - bx1), Math.max(0, bz0 - az1, az0 - bz1)),
+            over = Math.abs(b.y - a.y) - gap * 0.22;
+          if (over <= 0) continue;
+          const by = Math.sign(b.y - a.y) * over * (free[i] && free[j] ? 0.5 : 1);
+          if (free[i]) a.y += by;
+          if (free[j]) b.y -= by;
+        }
   }
 
   /** Do something twice: in the frame of the first half and in that of the second one, which is told apart by its number. */
@@ -6561,11 +6586,19 @@ class Land {
         k = smoothstep(r.half + r.soft, r.half, d);
       if (k > 0) h = lerp(h, this.bare(px, pz) + (r.lift || 0), k);
     }
+    // Level places. Close to one of them its height counts more than anything else, so that it stays level to its edge.
+    let slope = 1,
+      sum = 0,
+      weight = 0;
     for (const f of this.flats) {
       const k = smoothstep(f.soft, 0, rectDistance(f.box, x, z));
-      if (k > 0) h = lerp(h, f.y, k);
+      if (k <= 0) continue;
+      const w = k / (1.0001 - k);
+      slope *= 1 - k;
+      sum += w * f.y;
+      weight += w;
     }
-    return h;
+    return weight ? lerp(sum / weight, h, slope) : h;
   }
   /** How much of the ground at a place is a road: 1 in the middle, 0 beside it. `ragged` frays the edge. */
   road(x, z, ragged = 0) {
@@ -6898,6 +6931,31 @@ class MapBuilder {
     const p = this.P(x, 0, z);
     return this.groundAt(p[0], p[2]) - this.at.y;
   }
+  /** Lowest and highest ground below a rectangle w by d around (x, z) that is turned by `yaw`, as local heights. */
+  under(x, z, yaw, w, d) {
+    this.push(x, 0, z, yaw);
+    const all = [-0.5, 0, 0.5].flatMap(i => [-0.5, 0, 0.5].map(j => this.groundHere(i * w, j * d)));
+    this.pop();
+    return [Math.min(...all), Math.max(...all)];
+  }
+  /**
+   * How something long lies on uneven ground: of four directions the most level one and its height, or null where even
+   * that one drops by more than `most`.
+   */
+  lay(x, z, yaw, w, d, most) {
+    let best = null;
+    for (let i = 0; i < 4; i++) {
+      const turn = yaw + (i * PI) / 4,
+        [lo, hi] = this.under(x, z, turn, w, d);
+      if (!best || hi - lo < best.drop - 0.05) best = { yaw: turn, y: lerp(lo, hi, 0.3), drop: hi - lo };
+    }
+    return best.drop > most ? null : best;
+  }
+  /** How far down a wall along these points has to reach, as a local height; 0 where it stands on level ground. */
+  footing(pts) {
+    const low = Math.min(...pts.map(([x, z]) => this.groundHere(x, z)));
+    return low < -0.04 && low > -1.6 ? low - 0.1 : 0;
+  }
   /** Where a lane runs at a given x. Lanes are lists of [x, z] corners from west to east. */
   laneZ(lane, x) {
     const pts = lane.at;
@@ -7187,6 +7245,38 @@ class MapBuilder {
   }
 
   /**
+   * A planar convex polygon that nobody can see through, neither the bots nor the crosshair, but that stops nothing. It
+   * is thinner than the distance at which the light baker looks for hidden faces, or the cloth on it would disappear.
+   */
+  veil(pts, flags = B_SIGHT, surface = 'fabric') {
+    const e = 0.006,
+      sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]],
+      cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]],
+      dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2],
+      norm = a => a.map(c => c / Math.hypot(...a)),
+      n = norm(cross(sub(pts[1], pts[0]), sub(pts[2], pts[0]))),
+      d = dot(n, pts[0]),
+      planes = [
+        [...n, d + e],
+        [...n.map(c => -c), e - d],
+      ];
+    for (let i = 0; i < pts.length; i++) {
+      const out = norm(cross(sub(pts[(i + 1) % pts.length], pts[i]), n));
+      planes.push([...out, dot(out, pts[i])]);
+    }
+    const verts = pts.flatMap(q => [1, -1].map(s => q.map((c, k) => c + n[k] * e * s)));
+    this.brush(planes, verts, surface, flags);
+    return this;
+  }
+
+  /** Cloth with two sides; the second one is in the shade. `pts` as in poly(). */
+  cloth(pts, { tint = TINT.white, back = tint.map(v => v * 0.55), ...opt } = {}) {
+    this.poly('fabric', pts, { ...opt, tint });
+    this.poly('fabric', [...pts].reverse(), { ...opt, tint: back });
+    return this.veil(pts);
+  }
+
+  /**
    * Last line of defense: a solid sheet far below everything that is meant to be stood on. `pit` is the height at which
    * somebody has certainly fallen out of the map; Movement puts them back where they last stood (§20).
    */
@@ -7354,18 +7444,34 @@ class MapBuilder {
       ],
       { tint },
     );
+    // How far down the solid goes: to the base, or only as far as the slab is thick.
+    const drop = thick ? thick / slope[1] : Infinity,
+      foot = (x, z) => Math.max(base, yAt(x, z) - drop);
     // Visible sides, only as high as the slope is there.
     const wallFace = (ax, az, bx, bz) => {
       const ya = yAt(ax, az),
         yb = yAt(bx, bz),
-        pts = [
-          [ax, base, az],
-          [bx, base, bz],
-        ];
-      if (yb > base + 1e-3) pts.push([bx, yb, bz]);
-      if (ya > base + 1e-3) pts.push([ax, ya, az]);
+        fa = foot(ax, az),
+        fb = foot(bx, bz),
+        pts = [[ax, fa, az]];
+      // Where the underside of a slab runs into the base.
+      if (thick && fa > base !== fb > base) {
+        const k = (base + drop - ya) / (yb - ya);
+        pts.push([lerp(ax, bx, k), base, lerp(az, bz, k)]);
+      }
+      pts.push([bx, fb, bz]);
+      if (yb > fb + 1e-3) pts.push([bx, yb, bz]);
+      if (ya > fa + 1e-3) pts.push([ax, ya, az]);
       if (pts.length > 2) this.poly(side, pts, { tint: sideTint });
     };
+    // The underside, from where it leaves the base up to the high end.
+    const s = clamp01((base + drop - low) / rise);
+    if (thick && s < 0.99) {
+      const [a, b] = up ? [s, 1] : [0, 1 - s],
+        at = (k, z) => (alongX ? [lerp(x0, x1, k), z ? z1 : z0] : [z ? x1 : x0, lerp(z0, z1, k)]),
+        under = [at(a, 0), at(b, 0), at(b, 1), at(a, 1)].map(([x, z]) => [x, foot(x, z), z]);
+      this.poly(side, alongX ? under : under.reverse(), { tint: sideTint.map(v => v * 0.7) });
+    }
     wallFace(x0, z1, x1, z1);
     wallFace(x1, z0, x0, z0);
     wallFace(x1, z1, x1, z0);
@@ -7879,8 +7985,7 @@ class MapBuilder {
       b = [x1, y, 0.02],
       c = [x1, y - drop, depth],
       d = [x0, y - drop, depth];
-    this.poly('fabric', [d, c, b, a], { tint });
-    this.poly('fabric', [a, b, c, d], { tint: tint.map(v => v * 0.55) });
+    this.cloth([d, c, b, a], { tint });
     // Scalloped valance.
     const n = Math.max(3, Math.round((x1 - x0) / 0.32)),
       s = (x1 - x0) / n;
@@ -8864,8 +8969,7 @@ function stall(b, x, z, yaw, tint) {
     [1.55, 2.55, -0.66],
     [-1.55, 2.55, -0.66],
   ];
-  b.poly('fabric', roof, { tint });
-  b.poly('fabric', [...roof].reverse(), { tint: tint.map(v => v * 0.5) });
+  b.cloth(roof, { tint });
   for (let i = 0; i < 9; i++) {
     const l = -1.55 + i * 0.3444,
       r = l + 0.3444,
@@ -8966,8 +9070,8 @@ function sniperTower(b, t, cx, cz, y0) {
 }
 
 /** Collision for the parked truck, matching the mesh in §12. */
-function truckClip(b, x, z, yaw) {
-  b.push(x, 0, z, yaw);
+function truckClip(b, x, y, z, yaw) {
+  b.push(x, y, z, yaw);
   const o = { visible: false, surface: 'metal', density: 0.35 };
   b.block(-0.98, 0.25, -2.45, 0.98, 1.05, 2.6, o);
   b.block(-0.92, 1.05, -1.1, 0.92, 1.92, 0.65, o);
@@ -8982,10 +9086,13 @@ function bigBox(b, t, x, z, yaw, tone) {
   else marketHut(b, x, z, yaw, [TINT.cream, TINT.rose, TINT.ochre, TINT.pale, TINT.cream, TINT.rose][tone]);
 }
 
-/** Parked truck with its collision. */
+/** Parked truck with its collision. Nobody parks on a steep slope; on a gentle one the wheels sink in a little. */
 function parkedTruck(b, x, z, yaw, tint) {
-  b.prop('truck', x, 0, z, yaw, { tint });
-  truckClip(b, x, z, yaw);
+  const [lo, hi] = b.under(x, z, yaw, 1.8, 3.4);
+  if (hi - lo > 0.36) return;
+  const y = hi - lo > 0.06 ? lerp(lo, hi, 0.35) : 0;
+  b.prop('truck', x, y, z, yaw, { tint });
+  truckClip(b, x, y, z, yaw);
 }
 
 /** Streets, yards and pavements of the northern half. */
@@ -9534,8 +9641,7 @@ function dustMerchant(b, t) {
     [73.4, T + 2.7, -13.6],
     [69.4, T + 2.7, -13.6],
   ];
-  b.poly('fabric', cloth, { tint: t.style.cloth[0] });
-  b.poly('fabric', [...cloth].reverse(), { tint: t.style.cloth[0].map(c => c * 0.5) });
+  b.cloth(cloth, { tint: t.style.cloth[0] });
   b.crate(40.6, -22.8, 1.2, 0.1);
   b.barrel(38.7, -10.4, TINT.rust);
   b.barrel(41.4, -14.8, TINT.olive);
@@ -10728,18 +10834,9 @@ function gableRoof(
       b.poly('planks', [...board].reverse(), { tint: gableTint, lm: 0.6 });
     }
   }
-  b.ramp(a, z0 - over, c, zm, eave, y + rise + t, '+z', {
-    visible: false,
-    thick: t + 0.05,
-    base: eave - 0.2,
-    surface: 'wood',
-  });
-  b.ramp(a, zm, c, z1 + over, eave, y + rise + t, '-z', {
-    visible: false,
-    thick: t + 0.05,
-    base: eave - 0.2,
-    surface: 'wood',
-  });
+  const solid = { visible: false, thick: t / Math.hypot(1, slope), base: eave, surface: 'wood' };
+  b.ramp(a, z0 - over, c, zm, eave + t, y + rise + t, '+z', solid);
+  b.ramp(a, zm, c, z1 + over, eave + t, y + rise + t, '-z', solid);
   for (const [x, s] of [
     [x0, -1],
     [x1, 1],
@@ -10833,6 +10930,11 @@ function cabin(
 
 /** Fallen trunk lying on the ground; `r` is about half its thickness. */
 function fallenLog(b, x, z, yaw, long, seed, y = null) {
+  if (y === null) {
+    const at = b.lay(x, z, yaw, long, long * 0.14, 0.5);
+    if (!at) return;
+    ({ yaw, y } = at);
+  }
   onGround(
     b,
     x,
@@ -10850,6 +10952,11 @@ function fallenLog(b, x, z, yaw, long, seed, y = null) {
 }
 /** Stack of cut timber between stakes, 4.4 m long and chest high. */
 function logPile(b, x, z, yaw, seed, y = null) {
+  if (y === null) {
+    const at = b.lay(x, z, yaw, 4.4, 1.9, 0.45);
+    if (!at) return;
+    ({ yaw, y } = at);
+  }
   onGround(
     b,
     x,
@@ -10888,8 +10995,9 @@ function bunk(b, x, z, yaw, y, tint) {
     b.trim(-1.0, h - 0.06, -0.44, 1.0, h, 0.44, steel);
     b.trim(-0.97, h, -0.41, 0.97, h + 0.13, 0.41, { mat: 'fabric', tint });
     b.trim(-0.93, h + 0.13, -0.32, -0.55, h + 0.22, 0.32, { mat: 'fabric', tint: TINT.pale });
+    b.block(-0.97, h - 0.06, -0.41, 0.97, h + 0.13, 0.41, { visible: false, surface: 'fabric', density: 0.25 });
   }
-  b.block(-1.02, 0, -0.45, 1.02, 1.6, 0.45, { visible: false, surface: 'cloth', density: 0.25 });
+  b.clip(-1.02, 0, -0.45, 1.02, 1.6, 0.45, B_MOVE | B_NADE, 'fabric');
   b.pop();
 }
 
@@ -15905,8 +16013,8 @@ const PALM_LEAN = [
 ];
 
 /**
- * Tree. The trunk is solid; the crown only throws shade, and starts above head height so that what hides a fighter
- * from your eyes also hides them from the bots.
+ * Tree. The trunk is solid; the crown starts above head height. It throws shade, and its middle blocks the view of
+ * players and bots alike.
  *   kind  'spruce' | 'pine' | 'birch' | 'palm'
  */
 function tree(
@@ -15924,7 +16032,7 @@ function tree(
     b.pop();
     const crown = kind === 'spruce' ? height * 0.17 : palm ? height * 0.36 : height * 0.24,
       low = kind === 'spruce' ? 3 : height * (palm ? 0.78 : 0.42);
-    // Shade: a slim box through the middle of the crown.
+    // Shade and cover from eyes: a slim box through the middle of the crown.
     b.clip(
       x - crown * 0.6,
       ground + low,
@@ -15952,20 +16060,11 @@ function tree(
   return b;
 }
 
-/** Bush. Tall ones block the view of players and bots alike, but neither bodies nor bullets. */
+/** Bush. It blocks the view of players and bots alike, but neither bodies nor bullets; behind a small one, lie down. */
 function bush(b, x, z, { size = 1.1, yaw = 0, seed = 1, kind = 'bush', y = null } = {}) {
-  const ground = y ?? b.groundHere(x, z);
-  if (size > 1.25)
-    b.clip(
-      x - size * 0.55,
-      ground,
-      z - size * 0.55,
-      x + size * 0.55,
-      ground + size * 0.95,
-      z + size * 0.55,
-      B_SIGHT,
-      'grass',
-    );
+  const ground = y ?? b.groundHere(x, z),
+    [r, h] = size > 1.25 ? [size * 0.55, size * 0.95] : [size * 0.42, size * 0.72];
+  if (size > 0.6) b.clip(x - r, ground, z - r, x + r, ground + h, z + r, B_SIGHT, 'grass');
   b.plants.push({
     kind,
     pos: b.P(x, ground - 0.05, z),
@@ -15978,6 +16077,9 @@ function bush(b, x, z, { size = 1.1, yaw = 0, seed = 1, kind = 'bush', y = null 
 
 /** Camouflage net stretched over a rectangle, sagging between its corners [x, y, z] (in order around the net). */
 function camoNet(b, corners, sag = 0.5) {
+  const [p, q, r, s] = corners.map(([x, y, z]) => [x, y - sag * 0.5, z]);
+  b.veil([p, q, r]);
+  b.veil([p, r, s]);
   b.plants.push({
     kind: 'net',
     corners: corners.map(p => b.P(...p)),
@@ -16408,7 +16510,8 @@ function lowWall(
 ) {
   const L = Math.hypot(bx - ax, bz - az);
   b.push(ax, y, az, Math.atan2(-(bz - az), bx - ax));
-  b.block(0, 0, -t / 2, L, h - 0.08, t / 2, { mat, tint, skip: 'ny' });
+  const foot = b.footing([0, 0.25, 0.5, 0.75, 1].map(k => [k * L, 0]));
+  b.block(0, foot, -t / 2, L, h - 0.08, t / 2, { mat, tint, skip: 'ny' });
   b.block(-0.04, h - 0.08, -t / 2 - 0.05, L + 0.04, h, t / 2 + 0.05, { mat, tint: cap });
   b.pop();
 }
@@ -16469,10 +16572,7 @@ function tent(b, x, z, yaw, { w = 5, d = 4, h = 2.3, ridge = 3.3, tint = TINT.ol
   const X = w / 2,
     Z = d / 2,
     dark = tint.map(c => c * 0.55),
-    both = (pts, k = 1) => {
-      b.poly('fabric', pts, { tint: tint.map(c => c * k) });
-      b.poly('fabric', [...pts].reverse(), { tint: dark });
-    };
+    both = (pts, k = 1) => b.cloth(pts, { tint: tint.map(c => c * k), back: dark });
   both([
     [-X, h, Z],
     [X, h, Z],
@@ -16830,14 +16930,25 @@ function yardWall(b, t, x0, z0, x1, z1, { h = 2.6, gates = {}, sides = 'nsew' } 
   const [mat, tint] = t.fence,
     o = { t: 0.45, y1: h, mat, tint, cap: t.trim.mat, capTint: t.trim.tint },
     cut = (list, from, down) =>
-      (list || []).map(([a, c]) => ({ a: down ? from - c : a - from, b: down ? from - a : c - from, y1: h + 1 }));
-  if (sides.includes('s')) b.wall(x0, z1, x1, z1, { ...o, openings: cut(gates.s, x0) });
-  if (sides.includes('n')) b.wall(x1, z0, x0, z0, { ...o, openings: cut(gates.n, x1, true) });
-  if (sides.includes('e')) b.wall(x1, z1, x1, z0, { ...o, openings: cut(gates.e, z1, true) });
-  if (sides.includes('w')) b.wall(x0, z0, x0, z1, { ...o, openings: cut(gates.w, z0) });
+      (list || []).map(([a, c]) => ({ a: down ? from - c : a - from, b: down ? from - a : c - from, y1: h + 1 })),
+    // Where the ground falls away below it, the wall reaches down to it.
+    side = (ax, az, bx, bz, openings) =>
+      b.wall(ax, az, bx, bz, {
+        ...o,
+        y0: b.footing(Array.from({ length: 17 }, (_, i) => [lerp(ax, bx, i / 16), lerp(az, bz, i / 16)])),
+        openings,
+      });
+  if (sides.includes('s')) side(x0, z1, x1, z1, cut(gates.s, x0));
+  if (sides.includes('n')) side(x1, z0, x0, z0, cut(gates.n, x1, true));
+  if (sides.includes('e')) side(x1, z1, x1, z0, cut(gates.e, z1, true));
+  if (sides.includes('w')) side(x0, z0, x0, z1, cut(gates.w, z0));
   // Posts where the walls meet and beside the gates.
   const post = (x, z) =>
-    b.block(x - 0.34, 0, z - 0.34, x + 0.34, h + 0.25, z + 0.34, { mat, tint: t.trim.tint, skip: 'ny' });
+    b.block(x - 0.34, b.footing([[x, z]]), z - 0.34, x + 0.34, h + 0.25, z + 0.34, {
+      mat,
+      tint: t.trim.tint,
+      skip: 'ny',
+    });
   for (const [x, z, on] of [
     [x0, z0, 'nw'],
     [x1, z0, 'ne'],
@@ -17199,7 +17310,7 @@ function towerCrane(b, x, z, yaw, { h = 30, tint = TINT.yellow } = {}) {
 
 /** Do something in a frame whose floor is the land at that place. */
 function onLand(b, x, z, yaw, work) {
-  b.push(x, b.groundHere(x, z), z, yaw);
+  b.push(x, b.under(x, z, yaw, 1.3, 1.3)[0], z, yaw);
   work();
   b.pop();
 }
@@ -49456,7 +49567,7 @@ class Ballistics {
       mx = c.pos.x + Math.sin(c.anim.bodyYaw) * back,
       mz = c.pos.z + Math.cos(c.anim.bodyYaw) * back,
       my = c.proneT > 0.5 ? c.pos.y + 0.3 : clamp(y, c.pos.y + 0.3, c.pos.y + c.height - 0.15),
-      any = B_SHOT | B_SIGHT;
+      any = B_SHOT | B_VIEW;
     return this.world.clear(eye.x, eye.y, eye.z, x, y, z, any) && this.world.clear(x, y, z, mx, my, mz, any) ? c : null;
   }
 
@@ -52867,7 +52978,7 @@ class NavGraph {
       if (rays >= 16) return true;
       if (!low[n] || this.burn[n] || rand() >= 0.5) return false;
       rays++;
-      if (!this.world.clear(x[n], y[n] + 1.55, z[n], point.x, point.y + 1.2, point.z)) return false;
+      if (!this.world.clear(x[n], y[n] + 1.55, z[n], point.x, point.y + 1.2, point.z, B_VIEW)) return false;
       const v = way + rand() * 5;
       if (v < score) {
         score = v;
@@ -53432,9 +53543,9 @@ class BotBrain {
         half = d.fov * 0.5 * DEG * (known?.visible ? 1.25 : 1);
       if (dist < sight && off < half) {
         const h = e.height;
-        head = world.clear(ex, ey, ez, e.pos.x, e.level(h - 0.14, PRONE.head), e.pos.z);
-        chest = world.clear(ex, ey, ez, e.pos.x, e.level(h * 0.74, PRONE.trunk + 0.05), e.pos.z);
-        if (!chest) hips = world.clear(ex, ey, ez, e.pos.x, e.level(h * 0.45, PRONE.trunk - 0.05), e.pos.z);
+        head = world.clear(ex, ey, ez, e.pos.x, e.level(h - 0.14, PRONE.head), e.pos.z, B_VIEW);
+        chest = world.clear(ex, ey, ez, e.pos.x, e.level(h * 0.74, PRONE.trunk + 0.05), e.pos.z, B_VIEW);
+        if (!chest) hips = world.clear(ex, ey, ez, e.pos.x, e.level(h * 0.45, PRONE.trunk - 0.05), e.pos.z, B_VIEW);
       }
       if (head || chest || hips) {
         const k = known || this.contact(e),
@@ -53492,7 +53603,7 @@ class BotBrain {
     } else if (was && now - was.at < 2.5 && dist > was.dist) return;
     if (
       dist > reach * HEARING.wall &&
-      !this.match.map.world.clear(c.pos.x, c.pos.y + 1.6, c.pos.z, x, y + 1.4, z, B_SIGHT)
+      !this.match.map.world.clear(c.pos.x, c.pos.y + 1.6, c.pos.z, x, y + 1.4, z, B_VIEW)
     )
       return;
     const blur = 0.6 + dist * HEARING.blur,
@@ -54377,7 +54488,7 @@ class BotBrain {
         d = Math.hypot(nav.x[n] - eye.x, nav.z[n] - eye.z);
       if (d < 16) continue;
       if (d > 32) break;
-      if (world.clear(eye.x, eye.y, eye.z, nav.x[n], nav.y[n] + 1.5, nav.z[n], B_SIGHT)) continue;
+      if (world.clear(eye.x, eye.y, eye.z, nav.x[n], nav.y[n] + 1.5, nav.z[n], B_VIEW)) continue;
       if (rules.teams) {
         const theirs = near(spawns[1 - this.c.team], n);
         if (theirs > near(spawns[this.c.team], n) + 12 || theirs > ran) break;
@@ -55052,7 +55163,7 @@ const Lookout = {
   /** Meters of free sight from a point in a direction, up to `reach`. */
   free(world, x, y, z, yaw, reach) {
     const t = this.tr;
-    world.trace(x, y, z, x - Math.sin(yaw) * reach, y, z - Math.cos(yaw) * reach, 0, 0, B_SIGHT, t);
+    world.trace(x, y, z, x - Math.sin(yaw) * reach, y, z - Math.cos(yaw) * reach, 0, 0, B_VIEW, t);
     return t.f * reach;
   },
 
@@ -55077,7 +55188,7 @@ const Lookout = {
       if (nav.at(px, floor, pz, 1.2) < 0) w *= 0.4;
       // At chest height, unless something low is in the way; at the height of the eye there is nothing.
       const chest = floor + 1.25;
-      list.push({ x: px, y: world.clear(x, y, z, px, chest, pz) ? chest : y, z: pz, yaw: at, far: d, w });
+      list.push({ x: px, y: world.clear(x, y, z, px, chest, pz, B_VIEW) ? chest : y, z: pz, yaw: at, far: d, w });
     };
     for (let i = 0; i + 1 < rays; i++) {
       let a = yaw - half + i * step,
@@ -55535,7 +55646,7 @@ class Squad {
           ? far > 26
             ? 'sprint'
             : 'walk'
-          : far > (this.command.hunts ? 36 : 65)
+          : far > (this.command.hunts ? 36 : 95)
             ? 'run'
             : 'walk';
     else if (this.phase === 'bound')
@@ -58697,7 +58808,7 @@ class Hud {
   tagStunned(m, me, c, s, cam) {
     const foe = me.isEnemy(c),
       head = s.y + c.height;
-    if (foe && !m.map.world.clear(cam.x, cam.y, cam.z, s.x, head - 0.12, s.z)) return false;
+    if (foe && !m.map.world.clear(cam.x, cam.y, cam.z, s.x, head - 0.12, s.z, B_VIEW)) return false;
     const n = this.tag(
       _v4.set(s.x, head + 0.3, s.z),
       'stun',
@@ -59080,10 +59191,10 @@ class Hud {
 /* Plans of the four maps at one cell for two meters, drawn on the lobby cards and the loading screen (see MapPlan.decode).
  * Generated from the maps themselves; regenerate after changing one. */
 const PLANS = {
-  dust: '260x180:R37T3B7L3D7y37K37G37r37^3B7D3C7D3B7C37W37V37U37I3C7S32i37J3C7E37g3B72I37H3D7P37H3B7D37B37X37T327V3B7C3E7D32E36F31I3C41`37F32C3B73C7C37e3B7B327H37D3B237D1O37J3B7C3C7L37L37T37X3D7E31Z3C41L36G36C36C36B37G32C37C3E7d37E372G37H3D4N372K37D3B7K371L3732I32G37c32U36D34121`37J327B32d3B1B3732E3B7F37D36B3E4N372K37S32J37L32F37M32X32R3212f37J37F32H32W312B12B37B2C37E37H3E4N37L3B7J32R37R37d32I32u37J3721i32B37B1C372E37H3E4M37N37I371R37Q37i3B2Y36X36F3B7F3232721B3B2K3B4D32B3C4L3B7B37B1B3217E37I3D4M3B7M37M32O37P37K3B2V32F32C31L31C4Q3L23E2C37H37E312T3C4K323732E3217C327]37M37J32J32G37O37L31G32S32S31C4g37D3B2B37B3B2F32O32J32E3B7D32B37C3237F36E37J3B2C37I36B37J371R37M3B7Z36Q32P32C4^31H37G37l316I7E37E3C7C3712N3B7K37_37B32C3G7t32L3C4V36O3C73D763B2C3B2c31J3236B37E37C14T3C7D32B3B7`37E37o32X3C4E36c3B7K3B1n32D37E371C4E36P3H7O37Q37a32R32H323B2M3212C3B2[3C4z3L37D32371C4L37`371Q37p3V71[3236B36C36E3C4z3J3B7E32Q3212`37P371g3C1E37U3717f3212z3M37z3371Q37_313C2J37X3B7z3c3C4N37w37W3B7m37Y37g32u3C4M37]37G3732D37J3712W37l37Z3B7F31L32E32]3F4C31E3B4K31D4C3C4E3C4E37D3D7S371C37B371E371e37k37E3I2B3G232C37F31R32N32M3F4C31E3B4K31D4K3C4E37C37D1F32F3B2D371B371B371E371V32M3B7E31^3F7X371C37F31B31B3B2G3C131M31N3F4C31R32D4G36C3C4E37D3D4E371L371B371B371E37137d37V32K37F37X32C37I31G32C3C131M32Z32`3C4E37D3D4F32M37B371C37B37D371d3B7U31J37C3F7E3I23G2E37H3B1G32G31E3B132B32B36F312z37C37B141S371B3C7371371E32e3B7M36Q37B37E37T3737D37F31G31P3B131L32c32L32J37I3B2I3B7E37137C1371371Z32P373H7V37B37E37S37141D36F31R31L3B2N3B4Y32K321K37S3737E371B37B1371371C37T37[3D7S37B37E37D3I2B3C2371B4D37I3F1B4F1S321J3B4a32Q37S3737E371C37I371S371O32N3B7H32G3637B3732C37S37141D37I31L41H32C3B2E321J3B4H3C1h37M3C7C3737D3271B371E3C7371Q32D3C432I32M3237H32D32D37B3B7D37[37I3B4C1D4C141U32N32F3C14Z32B1421D37L37C1C37372B37171B371D37C1371V3C4[37H3B4H3B7B3C737F3I23G2E37I3N4L32C32S31G3C4M3E4H3E42D37S3737D32D371C37F37u3B7E323B4C32E37D3B7^37I31D4C1C42B4L32Q3B4L3C4M3E4H3E42D37S3737E3C7B37B371B37B371[32Y37R37d37I3141J41R3212I3D42I3C4C31I3E4H3E41D37S3737D37C1371B371371B371v37O32B37H32C3I2B3G2E37I31L41K32G31i3E1H3F1D37E37M3B7J371B371371B371Q32E3B4]37R37G3B2Z37G3631H42C41z3B36W3D7371M3B7J371E371[3B4]37G3C4H37d37z3u3B72N737p32U32F37E323C4D32C37d37z3z3E3C1E3B7l3B232]37K32F37d37z3z3G31F3B72f36d37R37c37z3z3C32L3B7B372z3L37J32G37L3W7z3z3D32D312C3213B721E7z3H37R37J3B7z3z3q3B7k372S37S37I37z3z3t37c3H73D7P37S37I37S32B1J36z3Q312J32^32O37B3L7R3B72K3B7O37S37I37C31421B4H3E4K31E32a32U3632V32n3737K36M7D37B31L37O37S37I37C31E4H3E4z3U31R323D1C3C1B3D1N3N737Y3B7C37I36E3B7L3B7T37H37D32E4H3E4N32B32I32B1q31R323D1B3D1B3D1M37K32C37Z3E7P37C3I7K32J3B7B3E7E32E4G36O31M3F4B323632J3B4C3B4B2V32B32O323D1C3B1C3D1M37O37p3B7G32Z3C7L3C4b3B2C31E4B31N3B4C3B4d32G32B3B1I3D132B32G37P37g32I37z3U3B232H32E4B32K32B3B4^31R32R32J37P37q37y3B1P31C32F32z3T32C3E2B3E2C32J3B7C37K37N36G36Y3B7O32_36E3212Q362f32g32K32P3212K37B371C4G367R36_37z3C32f3C4R32p3B1G31D32K37C3D4G371r37z3T32F32D32H31B4l31R3C13C1E3C1C32K37B371C4H37r37L32c3C4J36D41H3B2E32B32D32H31B4K32D32Z32R31B43C1E3C1C32K37O37K36B36G36T312Q31c3C4D36F3D42Y36F3121H36D32^32R3141E32123B1D32K37O37z3i3C4K3D41z3F3B2S36_32J327G32B3E42Y32z3N3C4E3C4C3B1B21K31z3z312F371B3E41z3q3C4S32z3t32F3B7B32B32C3E41G36F36C36C36z3r3z4X4V54K37E36B37B12B37z3B32z3L34P1C4a1D4Z1B4S14K3L7C37T3C1d321z3L34P1C4a1D4Z1B4S14V3C737E32N3C4w32t3B1P3B1P3C1z3F3B1X3B7F32H3632123C4P32e32U32_3B1B3C1J3C1G3212U3B4F3C1H31Z3C1B3B1z3w36m3B1E32e32_312S32E3B1z3z3`3121H3B1z3l3B1z3z3Z32D3C4H3B1z3[3B1N3B1I313B21C36i3B2z3]3C4H3B1g32O32V32E3C1N3B1z3M32z3C32M3C4H3B1V3D4f3B2d3B1L32C32R32B32F36z3C32X32H3212M3B1B31D32E3F1232D42D4B34242F42B3H123D1D2E1I3C423D1E32D31B3B1Z32z3R32]32X3B1B31D31E3F1L4B3K4B3H1B3C1F2D1I3C4B3D1E31D31B3B1t32z3p3B4B31D32E3F1K41B3E42E4B3H1B3C1F2D1I3C4B3D1E32D31B3B4F32d32l32J32^3B4K3D4L3B4B31H323F1K42B3K4B3H1B3C1F2D1N3D131H31B3B4F31c3B1z3[324K3E4K3B4M3F1B32I4B3I4B2B3H1B3C1E2E132L3D1M3B4D3B232K36`3B2z3O323B4K3E4K3B1b3C1F32C3G1D323I2Q32N3B1H313C21L36C32z3f32D32I3D4L3B1N3C1^3G1E3J2a3B1H32G31R32B36E32c3K1D3J1U32N3D4D36G3B1]32Q3G1E3J2H312V3B1H32D32B3132Q32I32E3J1D3K1w32H3D1B312H3B1Y31[32E32B1F2a3B1H313B231B31L3B2K32z3`32X3B1Y31a3F21D2K32S3B1H31G31k32V3C4B3F4g32X3B13C1U31J3B2T3K2M3D1J3C13B1H31D31L32F3B4B32B32C3632L32C3F4B3C4H3C4B3F4z3F3B13B1^32Z3C21E2N3D1J3B1B3B1b3B4]3F4B3C4H3C4B3F4B32z3C3B1M3D1H314K1B3C14G1C3B14L13B212C42D3E1M3B1Z32C4C3B4J32L32D3F4B3C4H3C4B3F4B31^323B4G32L36F3D1B4D1B4G1H3B4K1B3C15G1C3B15L1B3G4C32H1B4D1B4D1[32B4]31D3F4B3C4U32P321K323B4[3B1M3D13D1C3B4K1B3C15G1C3B15L1B3G4C3F1M3B1]32F32V32W3C4i32S32J3B1314J3D1H3B4K1B3K14B3O1B3G4C3F1J3413B1z3K32B3C4H3C4B32f3B1R32J3B1314J3D1B3C1C3B4K1B3L1B3O1B3G43234E1J3413B1z3N3C4H3C4M32D4d32J32F3B1314J3D1H3B4K1B3K12B3O1B3G4D3E1J3413B1v3D42M3C4H3C4P3B4v3B1M3D1H3B4K1B3K1C3O1B3G42C3E1M3B1v3B4P3C4z3Y3B12L3D1J3K1B4K14B3O1B314F1B4F1L32B1l32z3x3B1O32Q321N4B14E32B5i3B1z3Z3C1m3C1W3B1Y32W3B4`32Q3B1U31q3C1z3K32N3B4]32G31L3B4C32O3B23C1F32J3B1E3B4z3z3N312C31V3B4E31O312V32B32B1Z3B2O31E3B4K3B2B3212C3212z3v32C312C312K3B4E31l3B12B32V3B2O31E3B4Z321z3z3N3B4E3B1J32F3C13B2O32C3B4L31G32]3B4z3Z3C1z3M3B1Q32`3B4W32Y3B1N32H3C1m3C1z3Z3B1i3B52E34B1N412E32K32O3B1z3x32l3B12L3F1B4F141B3O1B34K1B4K1J3D1L32B1z3Y3C4P3B4v3B1M3E1C32G4B3O1C3K1B3K1B4H3D1M3B1v3B4P3C4H3C4M32D4v3B1314J3E1D3G4B3O1B32K1B3K1B436F3D1J3413B1F32J32d3D42M3C4H3C4z3N3B1314J3E14323G4B3O1B3L1B3K1B4C3B2C3D1J3413B1J32R3B1f32B3C4H3C4B32f32_3B1314J3F1C3G4B3O1B34K1B3K1B4C3B2C3D1J3413B1J32S32i3C4W32V32d3B1H36D3F1C3G4B3L15B1C3G15C1B3K1B4H3D1E36G3B1[3B432K312P32U3C4B3F4D31U326E3B4]3D1B4D1B4H12C3G4B3L15B1C3G15C1B3K1B4E32B3G1B4D1B4D1S32G3B432^31B3F4B3C4H3C4B3F4D32W3B4C3C42Z3B1M3E1D32C421B23L14B1C3G14C1B3K141E36B3D1M3B1G36u32B3F4B3C4H3C4B3F4S32H3B4b3B1B3B1J3D1N3E21C2G32R32^3B13B1z3F3F4B3C4H3C4B3F4C32R32E3B4S31D31H3B13C1J3D1M3K2T3B2J31U3C13B1X32g3F4B3C4V32k31B32D32H3B1S32K3D21F2a31Y3B1X32B3B2z3h3B2L31362D31H3B136_3F2B12E32[31X36B1H3B2B3D1H32C32s3K1D3J1U32B32H3232B31D32H3B1V321H3J2E3G1Q32]3B1L3D4N32U3J1D3K1l32F32S32H3B1a3J2E3G1^3C1N3B1K3E4I32D32z3W312E36F32M31C32B3B1H3B1N32F36H363I2F3G1J3C1J36V3B1K3E4K3B432z3M31p3C2D3B4M3D1L323E1E2C1B3H1B3B2I4B3I42B3F1M3B4L3D4K342z3z3E32G3B4B31H313D1N3D1F2C1B3H1B3K4B32K4F132H31B3B4L3D4K3B4^32J32l31c32G3B4B31D32E3D1B3C4I3D1F2C1B3H1B3E42E4B31K4F1E32D31B3B4z3t36p3B1B31D31E3D1B3C4I3D1F2C1B3H1B3K4B3L4F1E31D31B3B1H36O32]32t32W32Z3B1B31D32D36D132C4I3E1D2D132H1B32F42424B3D42D4232F136C32D31B3B1M321I32X32z3J32B32R32P3B1d3B2f3D4V3B1G312B1D32H32z3C32z3M3B1N3C1E32V32O32X36M3B1G32C4E36z3V3B2m31C31I3B1N3B1z3[3B1G31C4z3z3N36P3B1z3l3B1O32z3z3Z3B1E32S321_32e32E3B1z3z3P37Y3B1B3C1Z31H3C1F3B4U3212G3C1J3C1B3B1_32N36F32e32P3C43212J32E3D7W3B1W36T36R3C136N3B1P3B1t32w3414B36P37C3L7L34S1B4Z1D4a1C4P14z3L312d3B14J36B36E37D3B7H37L34S1B4Z1D4a1C4P14z3L32z337C32B1H3B7K34V5z4X4z3z3N372E4B3236B2B37G32z3t32S3C4z3Z36C36G36B36F31E4371F3721z3z31K312C1C3C4E3C4z3N32X37F4B32F3732J32s3B2z3F31D4K3C4z3h37O37L326C3B13212E3141M36D31^32c32M3E4K3C4c31K37E321k37I37E37L32C3C1E3C13B42O32B31`32C36F31C4G36O32H31D4G36C3C4c32K37]36C36C36C36H37H371B4C37L32C3C1B32B3C13141z3D31C4H32C3B1F32C32M36z337r372G371B4C37L32D31G3B1p3232O31C4L3B2C32S32z3B3B7q372H32B4C3B7K32R32s31R3B4G36B32F32R3212e32O37[36G36B31I37B36D367121D37K32C3E2B3E2C32u32N3E41D3B1E32C32P3B1I36n37`36P37P37K32R32R31V32F3C4M32B3E41D3B1D32D32f3B7c3B7I32f37P37H32B323D1I3B1B32G32J32X3B4C3C4M31B3E41C3B2b3C4G3E73B7W3C72D7C37Q3D7Z37O37N3D1C3B1C3D132O32B32V32C4F32L32B3E41E3B2F32W3E42D37G37K32I3B7K3B7O37C3B7Y37B3B72K7N3D1B3D1B3D132R31a36K36R32N3E436F3E42C37H37T37N37O37D3N7L3737]3D1B3C1C3D132R31Y32k3B1H3E4H3E41B37I37S37O3B7F36E31B7Q3M737o32V32y32D32B3B1H3E4H3B41241B37I37S37P3D7B3G72U36K37P32^32J3212L36z3M36B12R37I37S37S3C7j3B7z3z3r3B7I37S37T32l3F7327G321z3z3I3W7K37R37z3M3213B7312H3212z3z3B37c37D36C3B2H37z3Q3B7z3z3O37c37F32K37z3P371B7H31z3z3D37d37I3B436E37^32G36g37B3D7C1I7z3u37d37I3B4G37G32U32D32W37F37J3737M372D7z3r37d37I3B4G37^3B4Z371E371C37F3B7M371D37z3[31C42H41H37[3B2F37C32J32C37^3B4Z371C32371B371F3B7S37E3F1H3E136k32O31L41B36E37F3G2B3I2C32G37C32J32C37c32S32B371B3B2371B371E3737S37E31E4H3E4I31C3C4B36F32D4_31J4241H37D32Y37D37F32K3B7e32T37I371E3737S37E32E4H3E4M3C4G32D3B4I32F3B2L3F4C1D41H37^3D7B3B7I3B4G37v37B371E3C7B3732C3737D3C7I36B37E32E4H3E4M3C4G31W32L3D42I4H37F3G23I2E37C3B7B37I3B4G37]3C4U371B371C327C137171C3237C37C1G32D37E312C12Z32B1G32N3B21H3B2I314C1D4C1B4H37[37E37B37E32D34G3B732M32I323C4D32P371B371L32C3737S37i3C1H3B4J31232C32D32H31L41H37E3B4T37D327B37G32B32H3D7L32O32S371C37B37C3B7B37E3737S37R32a3B4`3F1B4F1H37E3B4C3C2B3I2C37E37B37V3H737O36W3C7371371B37B1371E3C7S37E36E321L32Y3B4S32H31R31E37E3B4T37E37B37`3B7Q32S37C137137137C1371Q3B2373B7C37M32_3B2M32B3232G31[31E3736Y3B73D7B37a3B7U36N327B1371371C37B371S3712B1C37z3321H32B36I31G32B32D3B1G37F3G23I2E3B7F37K31G36M37d37137I371C37M32F3D4C37F3C4`32Z3B2E32F313C1C32G31H37D32Y3F7L32U3B7e371I371B371L371F3D4C37F3C4J36D42R31C3F4N31B3236H313C1G3B2B31B31E37C371X37d31E37N32U371G32371B371E3B2F32E37D1C37F3C4D36F3D41K3B4E31C3F4O32L32R31E3B7C323G2B3I2D37k37Y37J371M371[37F3C4E3C4C3D41K3B4E31C3F4]3236O361F37Z37l3B7W321P32f37N3C4^36V32f3B7X37n37z3U37O3C4z3c3C7V37K312C1^3B7L36D32a37X3B7z3N3212g31V7G312g31P371`3212F32G37B32D37z3L3C4N32[31z3K37Q371O3G7R32D3C41B32C37z3F37F3C4B36C36C36B36M3B2C3B14M3B232E31232R32`37H32W3B7F3C7U3C42E37G31n3B2E3G7h3C4T32O3B2Z3G7E37`37D32E3B7O367B37D1E37E3E7B27n327F37h3C4z3E3B7J3237S37J37L37O3212J37D3B1G3B731c3136E37G37h3C42O32m37N37R371J37L37D3B2V37B323B1H37F32J32O3232C132B3B7G37I36C36B36V3C41S31C32K36K31K37O37H32I371I37E36G3B7M37M3732B373B2E32B7M3C4T321D371G3B7C3E2B3K2Q3C41K3B1c32J37P37P32371I37N37L371C4I37E372D327C37M3C4C32C3B4K3B2B327J37z33B2h37Q37R371I3B7M37L371C4I37E37D37B1B37B2c32D327C37F37E36v36C32c37R37S32J37L37N32C4I37E3B7C3B2C37[32N37B371F37h312O32C32W32L37G32K37K327L37D37L32O3C4H37G3B732B3237d3D7C3732D3B2C37a312B1a3C7Y37H32I327L371K3C7C3B7K32O3C4E36B37H327C3B7d37C3C73B7J37a32C4E36M321F372C7B3B7W37T37M32K3737D3B7I37P3412D32C37I3D7f37E3B737J37D36C36C36F36L31C4I31N3C7H37V3732S37X37B3B7D3C7E3B7]37J32h37F3B7J37z3D7K3B7T37z3z3z3w32v3',
-  port: '270x180:z3z3z3z3z3z3F32n32T3B2z3z3r32Q32z3S32v37U32Q32z3o32Q32z3r371P32z3a32D73B7o37G32z3l32o37B3D72r376B7C3B7B17U3B2U371j32z3_37X37127C3D76m3B7K3C7E37J372B3232S371z3z3M32713C27Q3B7K3C7i3B7M363C7B37137G3712F3237J32C371Q3D2E3C2L32Z32L3C2E3D2V32J32712D321I32E3B7C36K3C7e3B732F32J3C7B37127J32D371237_32W32Z3B7V32_37B32E32F3C7C32C3B7R32C7b37W3B7B3B2123B2N371K32T3B4D32B3424J372X32B1I3424B32D3B4`371N32C13232B37W3B7U32I37Y3B7d32T3B4C32C3C4I3712G3J7G32K3C4C32C3B4y37Y3B7I32L32F37[3B7K3H7U32j3D7C32B32B3E7B371f32U3H7K37[37^37]37H3C7G3D7Q37W32O3C7Q3D72N32W37Q3C7G3D7G37]3B7[37^37F3B732K3C7I3272B371S3C2F3C2G37W3B7G3C2F3C2R371E32I3B7L32C7E37^37[37E3T1D3B7D32I32G3B7H37B1B321f37L3C6H3B27f3712M37H32H372D37E3T1D37[37G3G4B31E3B4F37C37S37u37Y37u37S3B7B37G3B4E31B3G4F3B7Y37E36B3G4B31B32D4F37B37T3B7g32L37Y37M32g37T37B37G3D42B31B3G4C36C37Y37H3G4B31E3B4F37B37U37t37Y37t37U3B737G3B4E31B3G4G37Y37H3G4P3C7I32B1J37t37Y3B7s37V3B7R3G4G37Y37^36E32D32E4C326B2C37F37D32g37S31B41D37h37D37E37E32362B3E41K36[37Y37O3B2L36J31E4B31F3272D371I3232J32T37S31B41D37U32J3232C371C371E3232F31B3E41K36[37Y37H3B4E312W3F4B32G37F32H3B2L32T37M3B1D31B41D37U32L3B2D32C32E37H32B3E41W3B2E3B4G37Y3732F3B4o37K32C32c373B2I3D1C31B41B3217d32C371I3B7J3E41_3B4G37Y373126D3B4n37q32B37312H3F1H3217C32G32h37K3B4b3B4E3637Y37R3C1]31B4C37f32D32H37B32H3F1H3237N32e37C31C4]3C1Q37Y372L31G3D4G3B7F32H31B4C37t37E31B41C3D1K37t37C31C4H32F3B7G3D4G31L372X37M32G3D4F372B7E32H31B4C37Q3D4N32F3B4B2E37E31B41D3B1L37F3B2B4F32N3D4P37C31C4H31E3732G3D4G32L3732W32G3D42I3D4F37B37G36D363C1C37E3D4H3C42O3C4C3B4G37E31B41Q327H3B4C3C4O3D4H3D4D37I36D36E37B37G3D4I32D4F3721W3B7F3B4L3C14B3B6B37B37T37E3D4H3C41O3C4L3B7D31B41R37M3C4N371C4H3D4D37T37B3B7C3B6342B1L3B4F37V3C237E3I1B3I1D37C3B7S37u37Y37G32H37d37T37C37E3I1B3I1D37B3C2V37^37D3B7R37N327D32O32K32C37Y37D32J371O32D372M3B7R37D37^37[3B7]37E3C7B32K3B7O371S32F32I37Y37K32E32R371O3C7N372E3B7]373B2Y3B71O36I37B32B32B372B7H3C7R32I32Z3B7X37[32I32Q3D7H3C7B3232C3B7J36N317Z32C3B7K32F32C3C7C3B232E3C76E7a32J32D32J3B7V37C32G32D32J32`3G767B32I3D7J32K37R32H32D3D7O313B7G32I32o36E32E36G3E7N3D7I36K36n327B2M3C732O3C7N32U3F7H3D7R371R3C4I3B4g3C7J3B7h3B4I3C4Q37B1Q3E7H3E7E32Z32K3I7k3C437G3B4i3B7H37j3B4G373C4j3I7I371k327q3212F3B4j37G37k3B4F3212q372c32U321y3E2h3I7i3E2x371N32G32z3z3z3z3a371[32G3C7z3z3z3k37H3C7E371[32F37C1H32S32I32v37I32P32I37v3B2[371G37C1F3B2Z372I37G3237V32m3C2J371d371z3X3732L37E32Y371D3B2C3712C37C371W3D72f32E32C37u3232E3B2F37[32D7V321C37E37C3212_371I32D3212D32Q3E4D1C72W3237E32J3271F37c37H32L32C3712W32C7D1E4U3212C321f32g37L1Y37132B3B2J3271E371b371H32L32323B21W37L1^32I32g32Z37L1F32U32H3B2F32W3B2_3B2I32T32E37L1z3r3E4D1z3z3`37D1E4q32r32G32D32C32z3z3c32L32z3u3B4z3z3X3B4z3z3K32B3B4z3T32z3C3B4I32z3^32U32z3z3o32U32z3v37X32z3E32z3z3i32V3D412z3z3B37U32z3E32E32W32H34C32R32D4z3z3C371`32W32E32[32W32c3B4z3z37f32W32z3J37O32G3B4V3J7E42i72E4M7P321D4F32O3B7z3D32g371N371C32C3B4T3B7E1z3D37H17Q3D4B32B371L3237B1g32r37L3B2N32G3B4R3B7G1H3F7D3G7L3G7D3F7G37I1R3B4G32N3B2z3J3E7C3B76C7G371L3B2V3B4Q37I1G32F12327G1C32D42B37G13232F12F37I1R3B4V3B2L32H3D767C3E7T32F3E716B3D7E3I72L3B2F3H7Y3B7J1G3H2323G2B342D424B3G2323H2F37I1]3H7F3B2M3H7E3D7D316D7K3K7E36T3M73B2C3C7G3G7B3B2N37L1C32C32F12B37G1B3H437G1C32F12C32B37I1R3B2B3F7G3D7C3B23L7V36C3K7I32i3G7P3C7B2E7J37K1G32F12B37F12B3H4B32F1C32F12F37I1M3E7B2B7P3G7j32L32D31V36q3B7J37J1G32F12B371F2B3H4B3F21C32F12F37I1L37s36U31D32H32o32_3B7J37I1z3D37I1K37z3U32t32d37L37G1z3D37H1K37e32z3R36]32Y3C7M37D1z7E7H1J3B7Z32^36z3_32T3B1B3D7S3B2C4K3C4B2L3B2C4K3C4B2S3C7C3B1T32z3z3F323C1D3B1D3B1D3H1K7D2L7B2D7B2V7B2D7B2L7D2K7H1D3B1D3B1D3C132z3`32X32F323D1B3D1B3D1C3H1B3C1z3Y3C1B3H1C3D1B3D1B3D132F32I32N32u36B3B1L32R323D1B3D1B3D1C3B1^3B1O3C1F3C1O3B1^3B1C3D1B3D1B3D132M32Q3B1C36s32a323D1D31C3D1C3B1T31J31i31J31T3B1C3D1C31D3D132a32z3I32F3B4B2J32N3B1B323B432K31F31z3E31F31K323B432B3B1N32J32C4C3B432z3V3C4C3B4L32R323B4C3I131F31V32P32V31F313I1C3B432R32L3B4C3B4z3X3C4Q32R323B1M31S3B2D3B2I32B32I3B2D3B2S31M3B132R32J32F3B4B32z3S32g32323B1M31N32L4V3L42N31M3B132z3z3E32X3C1B32B3C1C323B1M31S34H34R34H34S31M3B132C3C1B32B3C1X32z3V32H32L31413C1E3C1C323B13B4J3M13F143F13F131D413F13F134F13M1J3B43B132C3C1E3C13141N32x3C4B3F4C32f32B43B1C3123C1C323B1324J3M13F143F13F131D413F13F134F13M1J3423B132C3C1B31C3B13B42f32C3F4B3C4R3C4B3F4a32H3141O323B1324F31C31d31D41d31C31F3423B132G32G3141H32J32U3F4B3C4R3C4B3F4R36E32E36_3B1324J31d3F4d31J3423B1`36D3B2E36Q3F4B3C4R3C4B3F4B32z33B1L3B4C3G12F1C3F1323G1D4G1323F1C3F12G1C3B4L3B1T31f32B3F4B3C4W3F4B31d3C1H32K3B4E3132D3B4e3D4e3B4D3231E3B4K32H3C1d31B3F4W3C4J32o32K3B4E31a3F121L312F1a31E3B4K32o32J3C4R3C4C32X316N31I3B2C32I3B4E31h31L31h31E3B4M312H3212N31X32C3C4R3C4P3B4K36O32B3212H3212G3B4E31z3d31E3B4H321I312S36J3B4P3C4R3C4M32D4t3B4E31P31G2C32e32C3G21P31E3B4t3D42M3C4z3N31R3B4E31z3d31E3B4R32z3z3^3B12L3G1B3G1C3F1C3F1J3F1C3F1C3G1B3G1L32B1z3c3C1z3K3B1M3G123G1323F1C3F1J3F1C3F1323G132G1M3B1z3K3C1T3C1z3K3B1M31z3S31M3B1z3K3C1z3c3B1M31F3F1C43F1B3G1N3G1B3F13C4F1F31M3B1z3z3q3B1H3C1B31C31H3C13F1B3F1P3F1B3F13C1H31C31B3C1H3B1z3z3q3B1M31P3F1B3F1P3F1B3F1P31M3B1z3c3C1n32B136I32H3B1M31F32G31o31G32F31M3B1H32K3B12n3C1T3C1^31421B4H3E436I32H3C1214C1F31b32H32b31F3C1412C1H32J36E4H3B41241^3C1u31E4H3E4T3B1F41F31I3W4L3W4I31F31F4B1I32J3E4H3E41n32g32E4H3E4T3B1F42F31I3O41D41B4L3B41D41O4I31F32F4B1T3E4H3E42g32L3C4M32D4L32E4G36Y3B1F41F31I3O41D41B432B3D1B323B41D41O4I31F31F4B1Z36F3E42L3D42M3C4R3C4P3B4N3C4Y326G3B1F41F31I3J41D41D41B4D3D1D3B41D41D41J4I31F31F4B1G36Z3B4O3B4P3C4R3C4B3B2z3H3B1G4F31I3O41D41B4D3D1D3B41D41O4I31F3G4B1D32z3C3B2B3C4R3C4C32H32Z3B1R32C632D3B1412C41P3W4E3B1E3W4P31C4214B1D32W3B1I36P32H32C3C4W3F4D31Q36E3212K32G3B1I3B1W3B4C1G42J4E3B2E3J42G4C1B4W3B1J36S3212F3B6O31D3F4W3C4B3F4D32`32O3232F3B4K32K3G41O4E3B1E3O41G4K32K3B4B312T32`32D3F4B3C4R3C4B3F4V3D4d3B4W3G41G41D41B4E3B2E3B41D41G41G4W3B4B3B1C3B2Z3D4V3F4B3C4R3C4B3F4V3D4J36D41M32E3B43F1P3G41G41D41B42C3D1C32B41D41G41G4P3F13B4E32M31D436I3D4V3F4B3C4R3C4B3F4C32R3D4D36F3D41J32H3B1W342M41D41B4D3D1D3B41D41M424W3B1E3236K31D4G36C3D4R32C3F4B3C4t3D4D36D4B3D42N36D3B1H3B1C31I3I41E41D41B4D3D1D3B41D41E41I4I31C3B1H3B1G36K32D4B3D436C3D4z3[3D4E3D4B3C121S3B132F31D31I3W432C3B1C323W4I31D31F323B1S3124B1B3D4E3D4z3b32B3D4Z3B1H31D31I3D42R4L3R42D4I31D31H3B1Z3D4z3n3D4M312B1I3B1B3C4H31I3M42_42M4I31H3C4B3B1I3B121M3D4z3h3B1C3L2C1B23D4I3B1M31I3F42P4L3P42F4I31M3B1I3D43B2C1L2B31z3d3D13Q23D4I3B1M31z3S31M3B1I3D43Q23D1z3g3Q23D4I3B1a32G32J3B2J32G32a3B1I3D43Q2z3h3C14C1K3F1K3B4F32R3G1J3B14C1H3C14B1J3G1R32F3B4K3F1K3C14C1z3d321F2E12D3F1K3B4Y3G132E12B3F2H3F2B32E123G1Y3B4K3F1D32E1F212z3g32`3B4m32N32m3B4`32z3u32T3B4`3B2g3B2`3B4T32z3u3C12C13E212C3F1H3B4D32F12I3F1B31E2B32D12B3F1B3F1B32D12B3E21B3F1I32F12D3B4H3F1C321E23C12C1z3_37U32T3B4`3B2g3B2`3B4T32U37z3Q3C7k3B1[32q32F32T3B1j3D7n3[7B3B7H32E32I32N3O1D4U1D4X1D4U1D4O1N32O32H37B3]7Q37_3C7O3D1C31P3B1z4p4B1T3D1O3B7_3B7O37b3K7z3z3u3J7b3B7M37J3C7`3B7z3z3s37a3737I37M37I37C1a37z3z3r37a37141D32D3B7K37K3C4P3D4L37B36M32z3z3P32N367M3D4P3C4J37K37K3C4I373C7B3D4B32I3C7L31F31z3z3M31G31E37M3D4B3B73B7I3C4J37H32B37F367C3C4H3712C1B3D4E3D4E37C3C1B31C31F31G32]31L32E31H31E32L31]32F3C1E31G31D37E3D4E3D437B12B1I3C4C3736D3B7B32F37G321O32D4B3D4E3D4E37H31C31F3132E32]31L32E31H31R31]32E32H31G31C37F3D4E3D4B3D42N3712F37I37X3E4K3D4E3B7G31L31E323D1C3C1B3D1K31B31B312G3C131H313C1G3B2B31B31K3D1B3C1C3D132E31T37F3D4D36F3E4W37I37N3B6G371D4G36C3D4F37C31G31B31B3C12E323D1B3D1B3D1N31G32C3C131H313C1C32G31N3D1B3D1B3D132E323B13B13B1C31F37G3D4D36F3D41I36M37I37G3D4S36I3D4C32B37C31B3C1B31B31B3C1F323D1C3B1C3D1M3B1G31G31H31G32B32D31N3D1C3B1C3D132F3C1B313C1B31F37G3D4J36R3D4F37G323B7F3E4Q32F37M37C31B3B1C31B31K32B3B1I3D132I31o31I323D1I3B1B32K31F31F37N37F32Q3E4F37B32G37F3E4U3B7212L37C31V32R32I31R31H31R31I32R32Y37M3212B7U3E4E37K37F3D4U37B1I36D37B3231C31I3C1F32C3E2B3E2C32L3F1B4F1N3F1B4F1L32C3E2B3E2C32F3C1B31F31B3C12B7F36G37B1U3E4E37K3B7E3D4D36b37B3131C31E3C1B3B1F32P3C2L31L41N31L41L3232P32F3B1C31C32B31C3C137d36C3D4E37L37D37D1B3B2X3C4G37B32E31W3B1G31D32L3B4C1D4C141N314C1D4C1B4L32D31C32C3B1P31F31E3237I3B4X32B37D1D37M37e3E42E37D31G31F31H3C13C1E3C1C32L3N4N3D42I4L32C3C1E3C13121H31F31G31C37F32E4d37M37W3E43B6E3E42E37D31C31C31B31C31H32B43C1E3C1C32L31D4C1F4N3B42J41L32C3C1E3C13B41H31F31C31C31C37F32E4G36E4V37M3B7V3E4H3E41E37D31C31C31B31C31H3141E32123B1D32L31J4241N31L41L32D3B13212E3141H31B3C131C31C31C3B7D371E4H3E4V37N3F7Q3E4H3B41241D37I31F31L3C4O32L31L41N31L41L32O3C4S31H37D371421B4H3E4Q3E7N321D3G7J36B12T37z33631H42C41N31C42H41B36y3B7T32B136I3F7E312X3E7F36V37z3z3r37_3D7j3B7]37z3z3r3B7]37o3B7C3X7z3z3t3Y7C37q37B37z3z3z3k3B737r3C7z3z3z3m3C7z3z3z3z3z3V32B32D36z3z3z3z336F32X34Q31R31P312z3G36E36z3F321P31E32L31L32D32X3B4L32C31L32E31E316Z3T1^36E36]3T1[316D31R31C32L3B4X3B4E32J31B31B312G3C131E3B6B32Y3G4B31E3B4z3I3B4E31B3G4Y31C3B6D313C1G321B31B31P3B432[32O31G32C3C131`3B6B3G4B31B32D4F31C4B36D3B6G32L32G3236D363C41F3D42B31B3G4C3B6T32I313C1C32G31O32Z32W31G32G31I32B32V3G4B31E3B4F3D4B36D36M3D7L32H3D4F3B4E31B3G4V32B32I31G31B32D31L32^32J32I31]31J32N3G4P31C4R3C7C3D7R3C41P3G4N32J32T32G31l3B4O31R31I31y3B4J3B7I3C7I3B4z3J31R31O3C4Y3B4R3F1B4F1n32V3E41F37M3B7F31E4V32n3F1B4F1M32D3C432W3B432P31L41N316V3B4E312R32B3E41E37O37F31E4V31E3B4g31L41P32b32O3I4C141W32N3B4Y31B3E41C3637O3B7B36B31E4B31Y3B4N32W314C1D4C1B4q32Q3N4M31X3B4Y32B3E41D37Q37E31E4B32Y3B4g3N4Q32d36L3142B4C1F4P32Z32D3C1M36M3B2P327N36L3C1`32B31M3F4C1D41M36u31L41M32^31G3D4V37S37W3D4G31^31M31L41f31]31L41S36W32G3D4V37S3B7V3D4G32X36R31L41]31Z36H3631H42C41[3J7C41I73D4U37U37V3D43I71C4J7[31C42H41B36H36h32C36r327J3B4J3B7C14B3B6Q37U3B7R3B634C17K3B4I3B72s36B31Z36G3631d36E36G36B37Y32E1I36I37F3D7M37K36H3E1B2W37R36c32J36U3B2B31j36J37Y37G32D32K37E37D1F32F37L3B2J37Y3B7G32z3z3F3231J37Z37N32I37F3D4E371F37T32B637Z3B7L36n32W32132E32L31C4B36D362O32B3E7[37N316H37F3D4F32F37O31H37[3F7C32C36J3136D363C41O32B36312V313B2E32N31C4B36D36P3C72`37C32E36B32K37E37B141M37I3B2M37a3D7D362I32F363C41L3B6E3621X36U31C4T32C7D37F32B32T37E31D32M37K3B2J37N3B1C32D37U32B32D32E3D71T3C41L32G3216V326C3B2X3B4M372373B23712E32W3736C32D36M31W371M312C32D36X32F37B3B2B3727n36U36C32D3B1T3E41E36C37B361D3712J3B4D32B3C4G3B7F32P37W37K3132C326E37H3C4B32D3B4J32137C3236B7D36d321X36F32B31H3B6G32B3E41H37D32E32T3C4H37W37O3C7E37K31H31367I3C4T3271F3C7H32E4B32H3B6J32d3626Q31B3E41G37B3B2D32I32L32K37F32J32E3B7M37C1E37F32P37L32L32N3713B7G31E4B31R32b3B2C3B6F36J32B3E41F372F32B32b37F32Q37U37P3B2C32B37c32C32E32G31E4B32B32H36G3232b32S36O37E373B261b37E3263232M37U37O3232F37b3712C37D37J32B1D36z3a37D371B3262b37B3B632R37U37X37c32C371D37z3z3z3z3z3h3',
+  dust: '260x180:R37T3B7L3D7y37K37G37r37^3B7D3C7D3B7C37W37V37U37I3C7S32i37J3C7E37g3B72I37H3D7P37H3B7D37B37X37T327V3B7C3E7D32E36F31I3C41a37E32C3B73C7C37e3B7B327H37D3B237D1O37J3B7C3C7L37L37T37X3D7E31Z3C41L36G36C36C36B37G32C37C3E7d37E372G37H3D4N372K37D3B7K371L3732I32G37c32U36D34121`37J327B32d3B1B3732E3B7F37D36B3E4N372K37S32J37L32F37M32X32R3212f3B7I37F32H32W312B12B37B2C37E37H3E4N37L3B7J32R37R37d32I32v37I3721i32B37B1C372E37H3E4M37N37I371R37Q37i3B2Y36X36G37F3232721B3B2K3B4D32B3C4L3B7B37B1B3217E37I3D4M3B7M37M32O37P37K3B2V32F32C31L31C4Q3L23E2C37H37E312T3C4K323732E3217C327]37M37J32J32G37O37L31G32S32S31C4g37D3B2B37B3B2F32O32J32E3B7D32B37E37F36E37J3B2C37I36B37J371R37M3B7Z36Q32P32C4^31H37G37l316I7E37E3C7C3712N3B7K37_37B32C3G7t32L3C4V36O3C73D763B2C3B2c31J3236B37E37C14T3C7G3B7`37E37o32X3C4E36c3B7K3B1n32D37E371C4E36P3H7O37Q37a32R32H323B2M3212C3B2[3C4z3L37D32371C4L37`371Q37t32n3236B36C36E3C4z3J3B7E32Q3212`37P371g3C1F3R7l3212z3M37z3371Q37_313C2K37Q3G7z3d3C4N37w37W3B7m37X37h32u3C4M37]37G3732D37J3712W37l37Y37H31L32E31]3F4C31E3B4K31D4C3C4E3C4E37D3D7S371C37B371E371e37h3D7E3I2B3G23237H31R31N32M3F4C31E3B4K31D4K3C4E37C37D1F32F3B2D371B371B371E371V32M3B7E31^3C7[37137H31B31B3B2G3C131M31N3F4C31R32D4G36C3C4E37D3D4E371F37E371B371B371E37137d37V32K37E37Y3237K31G32C3C131M32Z32`3C4E37D3D4F32E3C7E37B371C37B37D371d3B7U31J37C3E7F3I23G2C37J3B1G32G31E3B132B32B36z3H37C37B141L3737D371B3C7371371E32e3B7M36Q37B37D37U3737B37H31G31P3B131p32L32J37I3B2H37B37D37137C1371371Z32P373H7V37B37D3B7S37141B3B76F31R31L3B2N3B4Y32K321K37S37B37D371B37B1371371C37T37[3D7S37B37E37D3I2B3C2371B4C37J3F1B4F1S321J3B4a32Q37S37B37D371C37I371S371O32N3B7H32G3637B3732B37T37141C37J31L41H32C3B2E321J3B4H3C1h37M3C7C37B37C3271B371E3C7371Q32D3C432I32M3237H32D32D37B3B7C37[37J3B4C1D4C141U32N32F3C14Z32B1421D37L37C1C37B32B37171B371D37C1371V3C4[37H3B4H3B7B3C737F3I23G2D37J3N4L32C32S31G3C4M3E4H3E42D37S37B37C32D371C37F37u3B7E323B4C32E37D3B7]37J31D4C1C42B4L32Q3B4L3C4M3E4H3E42D37S3B737D3C7B37B371B37B371[32Y37R37c37J3141J41R3212I3D42I3C4C31I3E4H3E41D37T3C7C37C1371B371371B371v37O32B37H32C3I2B3G2D37J31L41K32G31i3E1H3F1D3B7D37Y371B371371B371Q32E3B4]37R37G371Y37H3631H42C41z3B36X3B7B371Y371E371[3B4]37G3C4H37c37z3u3C72G3C7v32U32F37E323C4D32C37b37z3x37G37C1s3B232]37K32F37_3D7z3x3B7H371H32f36d37R37W3G7z3z3C37D32E37E37D372z3L37J32G37J3M7z3z3J3C7C32C3712C321C321z3M37R37I37z3z3Y37z3K372S37S37I37z3z3Y37z3C3H73D7P37S37I37S32B1J36z3Q312J32S37I32S3K7R3B72K3B7O37S37I37C31421B4H3E4K31E32a32U3632V32S37]37J36M7D37B31L37O37S37I37C31E4H3E4z3U31R323D1C3C1B3D1B3B7Z37X3B7C37I36E3B7L3B7T37H37D32E4H3E4N32B32I32B1q31R323D1B3D1B3D1C3I7M32D37Y3E7P37C3I7K32J3B7B3E7E32E4G36O31M3F4B323632J3B4C3B4B2V32B32O323D1C3B1C3D1K3B7Q3B7n3B7G32Z3C7L3C4b3B2C31E4B31N3B4C3B4d32G32B3B1I3D132B32G37R37e32I37z3U3B232H32E4B32K32B3B4^31R32R32J37R37o37y3B1P31C32F32z3T32C3E2B3E2C32J3B7C37M37L36G36Y3B7O32_36E3212Q362f32g32K32P3212K37B371C4G36737P36_37z3C32f3C4R32p3B1G31D32K37C3D4G37137p37z3T32F32D32H31B4l31R3C13C1E3C1C32K37B371C4J37p37L32c3C4J36D41H3B2E32B32D32H31B4K32D32Z32R31B43C1E3C1C32K37Q37I36B36G36T312Q31c3C4D36F3D42Y36F3121H36D32^32R3141E32123B1D32K37Q37z3g3C4K3D41z3F3B2S36_32J327G32B3E4237W32z3N3C4E3C4C3B1B21K31z3z312F371B3E4137z3o3C4S32z3t32F3B7B32B32C3E4137E36F36C36C36z3r3z4p4K37E36B37B12D37z32z3L34P1C4a1D4Z1B4S14K37P37R3C1d321z3L34P1C4a1D4Z1B4S14K3M7B3C7C32N3C4w32t3B1P3B1P3C1z3F3B1W3C7F32H3632123C4P32e32U32_3B1B3C1J3C1G3212U3B4F3C1H31Z3C1B3B1z3w36m3B1E32e32_312S32E3B1z3z3`3121H3B1z3l3B1z3z3Z32D3C4H3B1z3[3B1N3B1I313B21C36i3B2z3]3C4H3B1g32O32V32E3C1N3B1z3M32z3C32M3C4H3B1V3D4f3B2d3B1L32C32R32B32F36z3C32X32H3212M3B1B31D32E3F1232D42D4B34242F42B3H123D1D2E1I3C423D1E32D31B3B1Z32z3R32]32X3B1B31D31E3F1L4B3K4B3H1B3C1F2D1I3C4B3D1E31D31B3B1t32z3p3B4B31D32E3F1K41B3E42E4B3H1B3C1F2D1I3C4B3D1E32D31B3B4F32d32l32J32^3B4K3D4L3B4B31H323F1K42B3K4B3H1B3C1F2D1N3D131H31B3B4F31c3B1z3[324K3E4K3B4M3F1B32I4B3I4B2B3H1B3C1E2E132L3D1M3B4D3B232K36`3B2z3O323B4K3E4K3B1b3C1F32C3G1D323I2Q32N3B1H313C21L36C32z3f32D32I3D4L3B1N3C1^3G1E3J2a3B1H32G31R32B36E32c3K1D3J1U32N3D4D36G3B1]32Q3G1E3J2H312V3B1H32D32B3132Q32I32E3J1D3K1w32H3D1B312H3B1Y31[32E32B1F2a3B1H313B231B31L3B2K32z3`32X3B1Y31a3F21D2K32S3B1H31G31k32V3C4B3F4g32X3B13C1U31J3B2T3K2M3D1J3C13B1H31D31L32F3B4B32B32C3632L32C3F4B3C4H3C4B3F4z3F3B13B1^32Z3C21E2N3D1J3B1B3B1b3B4]3F4B3C4H3C4B3F4B32z3C3B1M3D1H314K1B3C14G1C3B14L13B212C42D3E1M3B1Z32C4C3B4J32L32D3F4B3C4H3C4B3F4B31^323B4G32L36F3D1B4D1B4G1H3B4K1B3C15G1C3B15L1B3G4C32H1B4D1B4D1[32B4]31D3F4B3C4U32P321K323B4[3B1M3D13D1C3B4K1B3C15G1C3B15L1B3G4C3F1M3B1]32F32V32W3C4i32S32J3B1314J3D1H3B4K1B3K14B3O1B3G4C3F1J3413B1z3K32B3C4H3C4B32f3B2R32J3B1314J3D1B3C1C3B4K1B3L1B3O1B3G43234E1J3413B1z3N3C4H3C4M32D4d32J32F3B1314J3D1H3B4K1B3K12B3O1B3G4D3E1J3413B1v3D42M3C4H3C4P3B4v3B1M3D1H3B4K1B3K1C3O1B3G42C3E1M3B1v3B4P3C4z3Y3B12L3D1J3K1B4K14B3O1B314F1B4F1L32B1l32z3x3B1O32Q321N4B14E32B5i3B1z3Z3C1m3C1W3B1Y32W3B4`32Q3B1U31q3C1z3K32N3B4]32G31L3B4C32O3B23C1F32J3B1E3B4z3z3N312C31V3B4E31O312V32B32B1Z3B2O31E3B4K3B2B3212C3212z3v32C312C312K3B4E31l3B12B32V3B2O31E3B4Z321z3z3N3B4E3B1J32F3C13B2O32C3B4L31G32]3B4z3Z3C1z3M3B1Q32`3B4W32Y3B1N32H3C1m3C1z3Z3B1i3B52E34B1N412E32K32O3B1z3x32l3B12L3F1B4F141B3O1B34K1B4K1J3D1L32B1z3Y3C4P3B4v3B1M3E1C32G4B3O1C3K1B3K1B4H3D1M3B1v3B4P3C4H3C4M32D4v3B1314J3E1D3G4B3O1B32K1B3K1B436F3D1J3413B1F32J32d3D42M3C4H3C4z3N3B1314J3E14323G4B3O1B3L1B3K1B4C3B2C3D1J3413B1J32R3B2f32B3C4H3C4B32f32_3B1314J3F1C3G4B3O1B34K1B3K1B4C3B2C3D1J3413B1J32S32i3C4W32V32d3B1H36D3F1C3G4B3L15B1C3G15C1B3K1B4H3D1E36G3B1[3B432K312P32U3C4B3F4D31U326E3B4]3D1B4D1B4H12C3G4B3L15B1C3G15C1B3K1B4E32B3G1B4D1B4D1S32G3B432^31B3F4B3C4H3C4B3F4D32W3B4C3C42Z3B1M3E1D32C421B23L14B1C3G14C1B3K141E36B3D1M3B1G36u32B3F4B3C4H3C4B3F4S32H3B4b3B1B3B1J3D1N3E21C2G32R32^3B13B1z3F3F4B3C4H3C4B3F4C32R32E3B4S31D31H3B13C1J3D1M3K2T3B2J31U3C13B1X32g3F4B3C4V32k31B32D32H3B1S32K3D21F2a31Y3B1X32B3B2z3h3B2L31362D31H3B136_3F2B12E32[31X36B1H3B2B3D1H32C32s3K1D3J1U32B32H3232B31D32H3B1V321H3J2E3G1Q32]3B1L3D4N32U3J1D3K1l32F32S32H3B1a3J2E3G1^3C1N3B1K3E4I32D32z3W312E36F32M31C32B3B1H3B1N32F36H363I2F3G1J3C1J36V3B1K3E4K3B432z3M31p3C2D3B4M3D1L323E1E2C1B3H1B3B2I4B3I42B3F1M3B4L3D4K342z3z3E32G3B4B31H313D1N3D1F2C1B3H1B3K4B32K4F132H31B3B4L3D4K3B4^32J32l31c32G3B4B31D32E3D1B3C4I3D1F2C1B3H1B3E42E4B31K4F1E32D31B3B4z3t36p3B1B31D31E3D1B3C4I3D1F2C1B3H1B3K4B3L4F1E31D31B3B1H36O32]32t32W32Z3B1B31D32D36D132C4I3E1D2D132H1B32F42424B3D42D4232F136C32D31B3B1M321I32X32z3J32B32R32P3B1d3B2f3D4V3B1G312B1D32H32z3C32z3M3B1N3C1E32V32O32X36M3B1G32C4E36z3V3B2m31C31I3B1N3B1z3[3B1G31C4z3z3N36P3B1z3l3B1O32z3z3Z3B1E32S321_32e32E3B1z3z3P3B7X3B1B3C1Z31H3C1F3B4U3212G3C1J3C1B3B1_32N36F32e32P3C43212J32C3C73M7L3B1W36T36R3C136N3B1P3B1t32w3414B36N37P37L34S1B4Z1D4a1C4P14z3L312d3B14J36B36C37F3B7H37L34S1B4Z1D4a1C4P14z3L32y37E32B1H3B7K3z4p4z3z3L37B32E4B3236B2B37G32z3t32S3C4z3Z36C36G36B36C37371E4371F3721z3z31K312C1C3C4E3C4z3N32V37B3F4B32F3732J32s3B2z3F31D4K3C4z3f37Q37L326C3B13212E3141M36D31^32c32M3E4K3C4c31K37E321i37K37E37L32C3C1E3C13B42O32B31`32C36F31C4G36O32H31D4G36C3C4c32K37]36C36C36C36F37J371B4C37L32C3C1B32B3C13141z3D31C4H32C3B1F32C32M36z337p37B32G371B4C37L32D31G3B1p3232O31C4L3B2C32S32z3B3B7o37B32H32B4C3B7K32R32s31R3B4G36B32F32R3212e32O37[36G36B31G37D36D367121D37K32C3E2B3E2C32u32N3E41D3B1E32C32P3B1I36n37`36N37R37K32R32R31V32F3C4M32B3E41D3B1D32D32f3B7c3B7I32d3B7Q3B7G32B323D1I3B1B32G32J32X3B4C3C4M31B3E41C3B2b3C4G3E73B7W3C72D7C37Q3D7Y37R3I7D3D1C3B1C3D132O32B32V32C4F32L32B3E41E3B2F32W3E42D37G37K32I3B7K3B7O37C3B7X37E32T3B7C3D1B3D1B3D132R31a36K36R32N3E436F3E42C37H37T37N37O37D3N7K37[37C3D1B3C1C3D132R31Y32k3B1H3E4H3E41B37I37S37O3B7F36E31B7Q3L7]37T32V32y32D32B3B1H3E4H3B41241B37I37S37P3D7B3G72U36]32H37T32J3212L36z3M36B12R37I37S37S3C7z3B37G37z3z3Y37I37S37T32r372C37D321D37B3C7z3z3K3M7I37R37z3M321C3712H3212C37z3z3D3G7V37D36C3B2H37z3Q37J37F3B7z3y3D7^37F32K37z3P371H3B71G37z3x37b37I3B436E37^32G36m37C1G3C7z3v37b37I3B4G37G32U32D32W37F37Z3723B7z3t37Z37G37I3B4G37^3B4Z371E371C37U371C3B7z3[31C42H41I37Y371G37C32J32C37^3B4Z371C32371B371E3B7T37E3F1H3E136k32O31L41B36F37E3G2B3I2C32G37C32J32C37c32S32B371B3B2371B371D373B7S37E31E4H3E4I31C3C4B36F32D4_31J4241I37C32Y37D37F32K3B7e32T37I371D37B37S37E32E4H3E4M3C4G32D3B4I32F3B2L3F4C1D41I37]3D7B3B7I3B4G37v37B371E3C7B3732B37B37D3C7I36B37E32E4H3E4M3C4G31W32L3D42I4I37E3G23I2E37C3B7B37I3B4G37]3C4U371B371C327C137171B37237C37C1G32D37E312C12Z32B1G32N3B21H3B2I314C1D4C1B4I37[37D37B37E32D34G3B732M32I323C4D32P371B371L32B37B37S37i3C1H3B4J31232C32D32H31L41I37D3B4U37C327B37G32B32H3D7L32O32S371C37B37C3B7B37D37B37S37R32a3B4`3F1B4F1I3B7C3B4C3C2B3I2C3B7D37B37V3H737O36W3C7371371B37B1371D37B37S37E36E321L32Y3B4S32H31R31G37C3B4U37D37B37`3B7Q32S37C137137137C1371D37B37I3B2373B7C37M32_3B2P3232G31[31G36Z3B73C7B37a3B7U36N327B1371371C37B371D3C7L3712B1C37z3K32B36I31G32B32D3B1I37D3G23I2F3B7E37K31G36M37d37137I371C37E3B7F32F3D4C37F3C4`32Z3B2E32F313C1C32G31J37B32]3C7L32U3B7e371I371B371L371F3D4C37F3C4J36D42R31C3F4N31B3236H313C1G3B2B31B31G37371X3D7a31E37N32U371G32371B371E3B2F32E37D1C37F3C4D36F3D41K3B4E31C3F4O32L31R31G37B323G2B3I2D37k37Y37J371M371[37F3C4E3C4C3D41K3B4E31C3F4]3136O361G37Y37l3B7W321P32f37N3C4^36V32g3G7R37n37z3U37O3C4z3i3S7L312C1^3B7L36D32a37X3B7z3N3212z3K312g31P371`3212F32G37B32D37z3L3C4N32n32s37Q371O3G7R32D3C41B32C37z3F37F3C4B36C36C36B36M3B2C3B14M3B232E31232R32`37H32W3B7F3C7U3C42E37G31n3B2E3G7h3C4T32O3B2Z3G7E37`37J3B7O367B37D1E37E3E7B27n327F37h3C4z3E3B7J3237S37J37L37O3212J37D3B1G3B731c3136E37G37h3C42O32m37N37R371J37L37D3B2V37D3B1H37F32J32O3232C132B3B7G37I36C36B36V3C41S31C32K36K31K37O37H32I371I37E36G3B7M37M3732B373B2E32B7M3C4T321D371G37D3E2B3K2Q3C41K3B1c32J37P37P32371I37N37L371C4I37E372D327C37M3C4C32C3B4K3B2B327I37z3B3B2h37Q37R371I3B7M37L371C4I37E37D37B1B37B2c32D327C37E3B7E36v36C32c37R37S32J37L37N32C4I37E3B7C3B2C37[32N37B371F37h312O32C32W32L37G32K37K327L37D37L32O3C4H37G3B732B3237d3D7C3732D3B2C37a312B1a3C7Y37H32I327L371K3C7C3B7K32O3C4E36B37H327C3B7d37C3C73B7J37a32C4E36M321F372C7B3B7W37T37M32K3737D3B7I37P3412D32C37I3D7f37E3B737I37E36C36C36F36L31C4I31N3C7H37V3732S37X37B3B7D3C7E3B7]37J32h37F3B7J37z3D7K3B7T37z3z3z3w32v3',
+  port: '270x180:z3z3z3z3z3z3F32n32T3B2z3z3r32Q32z3S32v37U32Q32z3o32Q32z3r371P32z3a32D73B7o37G32z3l32o37B3D72r376B7C3B7B17U3B2U371j32z3_37X37127C3D76m3B7K3C7E37J372B3232S371z3z3M32713C27Q3B7K3C7i3B7M363C7B37137G3712F3237J32C371Q3D2E3C2L32Z32L3C2E3D2V32J32712D321I32E3B7C36K3C7e3B732F32J3C7B37127J32D371237_32W32Z3B7V32_37B32E32F3C7C32C3B7R32C7b37W3B7B3B2123B2N371K32T3B4D32B3424J372X32B1I3424B32D3B4`371N32C13232B37W3B7U32I37Y3B7d32T3B4C32C3C4I3712G3J7G32K3C4C32C3B4y37Y3B7I32L32F37[3B7K3H7U32j3D7C32B32B3E7B371f32U3H7K37[37^37]37H3C7G3C7R37W32O3C7Q3D72N32W37R3B7G3D7G37]3B7[37^37F3B732J3D7I3272B371S3C2F3C2G37W3B7G3C2F3C2R371E32I3C7K32C7E37^37[37E3T1D3B7D32I32G3B7H37B1B321f37L3C6H3B27f3712M37H32H372D37E3T1D37[37G3G4B31E3B4F37C37S37u37Y37u37S37C37G3B4E31B3G4F3B7Y37E36B3G4B31B32D4F37C37S37h32L37Y37M32g37S3B7B37G3D42B31B3G4C36C37Y37H3G4B31E3B4F37B37T3B7t37Y37u37T37B37G3B4E31B3G4G37Y37H3G4P3D7H32B1J37t37Y3B7s37U3C7R3G4G37Y37^36E32D32E4C326B2C37F37D32g37S31B41D37h37D37E37E32362B3E41K36[37Y37O3B2L36J31E4B31F3272D371I3232J32T37S31B41D37U32J3232C371C371E3272F31B3E41K36[37Y37H3B4E312W3F4B32F37G32H3B2L32T37M3B1D31B41D37U32L3B2D32C32F37G32B3E41W3B2E3B4G37Y3732F3B4n37L32C32c37B32I3D1C31B41B3217d32C371J37J3E41_3B4G37Y373126D3B4n37q32B37K3F1J37C32G32h37K3B4b3B4E3637Y37R3C1]31B4C37f32D32H37K3F1J37N32e37C31C4]3C1Q37Y372L31G3D4G3B7F32H31B4C37t37E31B41C3D1K37t37C31C4H32F3B7G3D4G31L372X37M32G3D4F372B7E32H31B4C37Q3D4N32F3B4B2E37E31B41D3B1L37F3B2B4F32N3D4P37C31C4H31E3732G3D4G32L3732W32G3D42I3D4F37B37G36D363C1C37E3D4H3C42O3C4C3B4G37E31B41Q327H3B4C3C4O3D4H3D4D37I36D36E37B37G3D4I32D4F3721W3B7F3B4L3C14B3B6B37B3B7S37E3D4H3C41O3C4L3B7D31B41R37M3C4N371C4H3D4D37T37B3B7C3B6342B1L3B4F37V3C237E3I1B3I1D37D37S37u37Y37G32H37d3B7R37D37E3I1B3I1D37B3C2V37^37D3B7Q37O327D32O32K32C37Y37D32J371O32D372N3B7Q37D37^37[3B7]37E3C7B32J3B7P371S32F32I37Y37K32E32R371P3C7M372E3B7]373B2Y3B71O36I37B32B32B372B7H3B7S32I32Z3B7X37[32I32R3C7H3C7B3232C3B7J36N317Z32C3B7K32F32C3C7C3B232E3C76E7a32J32D32J3B7V37C32G32D32J32`3G767B32I3D7J32K37R32H32D3D7O313B7G32I32o36E32E36G3E7N3D7I36K36n327B2M3C732O3C7N32U3F7H3D7R371R3C4I3B4g3C7J3B7h3B4I3C4Q37B1Q3E7H3E7E32Z32K3I7k3C437G3B4i3B7H37j3B4G373C4j3I7I371k327q3212F3B4j37G37k3B4F3212q372c32U321y3E2h3I7i3E2x371N32G32z3z3z3z3a371[32G3C7z3z3z3k37H3C7E371[32F37C1H32S32I32v37I32P32I37v3B2[371G37C1F3B2Z372I37G3237V32m3C2J371d371z3X3732L37E32Y371D3B2C3712C37C371W3D72f32E32C37u3232E3B2F37[32D7V321C37E37C3212_371I32D3212D32Q3E4D1C72W3237E32J3271F37c37H32L32C3712W32C7D1E4U3212C321f32g37L1Y37132B3B2J3271E371b371H32L32323B21W37L1^32I32g32Z37L1F32U32H3B2F32W3B2_3B2I32T32E37L1z3r3E4D1z3z3`37D1E4q32r32G32D32C32z3z3c32L32z3u3B4z3z3X3B4z3z3K32B3B4z3T32z3C3B4I32z3^32U32z3z3o32U32z3z3U32z3E32z3z3i32z3z3_37U32z3E32E32W32H34C32R32z3z3G371`32W32E32[32W32z3z3z3Q32W32z3J37O32`3J7E42i72E4M7]32O3B7z3D32g371N371C32Y3B7E1z3D37H17W32B371L3237B1g32r37L3B2N32[3B7G1H3F7D3G7L3G7D3F7G37I1[32N3B2z3J3E7C3B76C7G371L3B2j37I1G32F12327G1C32D42B37G13232F12F37I1k3B2L32H3D767C3E7T32F3E716B3D7E3I72L3B2H3D7[3B7J1G3H2323G2B342D424B3G2323H2F37I1_3D7H3B2M3H7E3D7D316D7K3K7E36T3M73B2C3E7C3E7V37L1C32C32F12B37G1B3H437G1C32F12C32B37I1Z3D7C3F7C3B23L7V36C3K7s3G7L3D7T37K1G32F12B37F12B3H4B32F1C32F12F37I1W3C7L3G7z3Y36g3D7R37J1G32F12B371F2B3H4B3F21C32F12F37I1S3D7i36z3Y32V3H7L37I1z3D37I1M3F7z3z3I32b37N37G1z3D37H1M37c32z3R36]32W3B7P37D1z7E7H1M37X32^36z3_32T3B1F7S3B2C4K3C4B2L3B2C4K3C4B2S3F7B1T32z3z3F323C1D3B1D3B1D3H1K7D2L7B2D7B2V7B2D7B2L7D2K7H1D3B1D3B1D3C132z3`32X32F323D1B3D1B3D1C3H1B3C1z3Y3C1B3H1C3D1B3D1B3D132F32I32N32u36B3B1L32R323D1B3D1B3D1C3B1^3B1O3C1F3C1O3B1^3B1C3D1B3D1B3D132M32Q3B1C36s32a323D1D31C3D1C3B1T31J31i31J31T3B1C3D1C31D3D132a32z3I32F3B4B2J32N3B1B323B432K31F31z3E31F31K323B432B3B1N32J32C4C3B432z3V3C4C3B4L32R323B4C3I131F31V32P32V31F313I1C3B432R32L3B4C3B4z3X3C4Q32R323B1M31S3B2D3B2I32B32I3B2D3B2S31M3B132R32J32F3B4B32z3S32g32323B1M31N32L4V3L42N31M3B132z3z3E32X3C1B32B3C1C323B1M31S34H34R34H34S31M3B132C3C1B32B3C1X32z3V32H32L31413C1E3C1C323B13B4J3M13F143F13F131D413F13F134F13M1J3B43B132C3C1E3C13141N32x3C4B3F4C32f32B43B1C3123C1C323B1314J3M13F143F13F131D413F13F134F13M1J3413B132C3C1B31C3B13B42f32C3F4B3C4R3C4B3F4a32H3141O323B1314F31C31d31D41d31C31F3413B132G32G3141H32J32U3F4B3C4R3C4B3F4R36E32E36_3B1314J31d3F4d31J3413B1`36D3B2E36Q3F4B3C4R3C4B3F4B32z33B1L3B4C3G12F1C3F1323G1D4G1323F1C3F12G1C3B4L3B1T31f32B3F4B3C4W3F4B31d3C1H32K3B4E3132D3B4e3D4e3B4D3231E3B4K32H3C1d31B3F4W3C4J32o32K3B4E31a3F121L312F1a31E3B4K32o32J3C4R3C4C32X316N31I3B2C32I3B4E31h31L31h31E3B4M312H3212N31X32C3C4R3C4P3B4K36O32B3212H3212G3B4E31z3d31E3B4H321I312S36J3B4P3C4R3C4M32D4t3B4E31P31G2C32e32C3G21P31E3B4t3D42M3C4z3N31R3B4E31z3d31E3B4R32z3z3^3B12L3G1B3G1C3F1C3F1J3F1C3F1C3G1B3G1L32B1z3c3C1z3K3B1M3G123G1323F1C3F1J3F1C3F1323G132G1M3B1z3K3C1T3C1z3K3B1M31z3S31M3B1z3K3C1z3c3B1M31F3F1C43F1B3G1N3G1B3F13C4F1F31M3B1z3z3q3B1H3C1B31C31H3C13F1B3F1P3F1B3F13C1H31C31B3C1H3B1z3z3q3B1M31P3F1B3F1P3F1B3F1P31M3B1z3c3C1n32B136I32H3B1M31F32G31o31G32F31M3B1H32K3B12n3C1T3C1^31421B4H3E436I32H3C1214C1F31b32H32b31F3C1412C1H32J36E4H3B41241^3C1u31E4H3E4T3B1F41F31I3W4L3W4I31F31F4B1I32J3E4H3E41n32g32E4H3E4T3B1F42F31I3O41D41B4L3B41D41O4I31F32F4B1T3E4H3E42g32L3C4M32D4L32E4G36Y3B1F41F31I3O41D41B432B3D1B323B41D41O4I31F31F4B1Z36F3E42L3D42M3C4R3C4P3B4N3C4Y326G3B1F41F31I3J41D41D41B4D3D1D3B41D41D41J4I31F31F4B1G36Z3B4O3B4P3C4R3C4B3B2z3H3B1G4F31I3O41D41B4D3D1D3B41D41O4I31F3G4B1D32z3C3B2B3C4R3C4C32H32Z3B1R32C632D3B1412C41P3W4E3B1E3W4P31C4214B1D32W3B1I36P32H32C3C4W3F4D31Q36E3212K32G3B1I3B1W3B4C1G42J4E3B2E3J42G4C1B4W3B1J36S3212F3B6O31D3F4W3C4B3F4D32`32O3232F3B4K32K3G41O4E3B1E3O41G4K32K3B4B312T32`32D3F4B3C4R3C4B3F4V3D4d3B4W3G41G41D41B4E3B2E3B41D41G41G4W3B4B3B1C3B2Z3D4V3F4B3C4R3C4B3F4V3D4J36D41M32E3B43F1P3G41G41D41B42C3D1C32B41D41G41G4P3F13B4E32M31D436I3D4V3F4B3C4R3C4B3F4C32R3D4D36F3D41J32H3B1W342M41D41B4D3D1D3B41D41M424W3B1E3236K31D4G36C3D4R32C3F4B3C4t3D4D36D4B3D42N36D3B1H3B1C31I3I41E41D41B4D3D1D3B41D41E41I4I31C3B1H3B1G36K32D4B3D436C3D4z3[3D4E3D4B3C121S3B132F31D31I3W432C3B1C323W4I31D31F323B1S3124B1B3D4E3D4z3b32B3D4Z3B1H31D31I3D42R4L3R42D4I31D31H3B1Z3D4z3n3D4M312B1I3B1B3C4H31I3M42_42M4I31H3C4B3B1I3B121M3D4z3h3B1C3L2C1B23D4I3B1M31I3F42P4L3P42F4I31M3B1I3D43B2C1L2B31z3d3D13Q23D4I3B1M31z3S31M3B1I3D43Q23D1z3g3Q23D4I3B1a32G32J3B2J32G32a3B1I3D43Q2z3h3C14C1K3F1K3B4F32R3G1J3B14C1H3C14B1J3G1R32F3B4K3F1K3C14C1z3d321F2E12D3F1K3B4Y3G132E12B3F2H3F2B32E123G1Y3B4K3F1D32E1F212z3g32`3B4m32N32m3B4`32z3u32T3B4`3B2g3B2`3B4T32z3u3C12C13E212C3F1H3B4D32F12I3F1B31E2B32D12B3F1B3F1B32D12B3E21B3F1I32F12D3B4H3F1C321E23C12C1z3u32T3B4`3B2g3B2`3B4T32z3j37k3B1[32q32F32T3B1k37p3P7K3D7H32E32I32N3O1D4U1D4X1D4U1D4O1N32O32H3D7K3P7Q37O37J37C37Q3D1C32P3B1z4p4B1T3D1P3B7B37J37O3B7O37P37J3D7z3z3z3T3D7J37P3B7M37J3C7D37z3z3z3q37E3737I37M37I37C1D37z3z3z3q37D37141D32D3B7K37K3C4D37K3D4O36M32z3z3P32N36N3D4J37E3C4J37K37K3C4D37K3D4B32X31F31z3z3M31G31S3D4J37E3C4J37H32B37F367C3C4D37D312C1B3D4E3D4I3C1B31C31F31G32]31L32E31H31E32L31]32F3C1E31G31J3D4E3D4B3B12B1C37E3C4C3736D3B7B32F37G321J37D32D4B3D4E3D4N31C31F3132E32]31L32E31H31R31]32E32H31G31J3D4E3D4B3D42C37J3712F37I37S37D3E4K3D4N31L31E323D1C3C1B3D1K31B31B312G3C131H313C1G3B2B31B31K3D1B3C1C3D132E31[3D4D36F3E4C37S37I37N3B6C37D31D4G36C3D4J31G31B31B3C12E323D1B3D1B3D1N31G32C3C131H313C1C32G31N3D1B3D1B3D132E323B13B13B1C31N3D4D36F3D41C37E36M37I37G3D4H37J36I3D4J31B3C1B31B31B3C1F323D1C3B1C3D1M3B1G31G31H31G32B32D31N3D1C3B1C3D132F3C1B313C1B31N3D4J36H37I3D4F37G323B7F3E4G37I32X31B3B1C31B31K32B3B1I3D132I31o31I323D1I3B1B32K31F31]32H37H3E4F37B32G37F3E4G37O3212P31V32R32I31R31H31R31I32R32h3212N37H3E4E37K37F3D4H3B7L3B1I36G3231C31I3C1F32C3E2B3E2C32L3F1B4F1N3F1B4F1L32C3E2B3E2C32F3C1B31F31B3C12H36H3B1L37H3E4E37K3B7E3D4D36D37`3131C31E3C1B3B1F32P3C2L31L41N31L41L3232P32F3B1C31C32B31C3C1_37F36C3D4E37L37D37D1B3B2E37R3C4J32E31W3B1G31D32L3B4C1D4C141N314C1D4C1B4L32D31C32C3B1P31F31E32K3B4Q37F32B37D1D37M37R37Q3E42J31G31F31H3C13C1E3C1C32L3N4N3D42I4L32C3C1E3C13121H31F31G31J32E4P37R37M37R37D3E43B6E3E42J31C31C31B31C31H32B43C1E3C1C32L31D4C1F4N3B42J41L32C3C1E3C13B41H31F31C31C31J32E4G36E4C37R37M3B7Q37D3E4H3E41J31C31C31B31C31H3141E32123B1D32L31J4241N31L41L32D3B13212E3141H31B3C131C31C31J31E4H3E4C37R37N3F7L37D3E4H3B41241N31F31L3C4O32L31L41N31L41L32O3C4S31N31421B4H3E4C37M3E7N321D3G7F37C36B12z3V3631H42C41N31C42H41B36z3U32B13637G3F7E312X3E7B37C36z3z3z3k37C3D7j3E7z3z3z3n37B37p3737z3z3z3m37B37q3737z3z3z3m3737r3C7z3z3z3m3C7z3z3z3z3z3V32B32D36z3z3z3z336F32X34Q31R31P312z3G36E36z3F321P31E32L31L32D32X3B4L32C31L32E31E316Z3T1^36E36]3T1[316D31R31C32L3B4X3B4E32J31B31B312G3C131E3B6B32Y3G4B31E3B4z3I3B4E31B3G4Y31C3B6D313C1G321B31B31P3B432[32O31G32C3C131`3B6B3G4B31B32D4F31C4B36D3B6G32L32G3236D363C41F3D42B31B3G4C3B6T32I313C1C32G31O32Z32W31G32G31I32B32V3G4B31E3B4F3D4B36D36M3D7L32H3D4F3B4E31B3G4V32B32I31G31B32D31L32^32J32I31]31J32N3G4P31C4R3C7C3D7R3C41P3G4N32J32T32G31l3B4O31R31I31y3B4J3B7I3C7I3B4z3J31R31O3C4Y3B4R3F1B4F1n32V3E41F37M3B7F31E4V32n3F1B4F1M32D3C432W3B432P31L41N316V3B4E312R32B3E41E37O37F31E4V31E3B4g31L41P32b32O3I4C141W32N3B4Y31B3E41C3637O3B7B36B31E4B31Y3B4N32W314C1D4C1B4q32Q3N4M31X3B4Y32B3E41D37Q37E31E4B32Y3B4g3N4Q32d36L3142B4C1F4P32Z32D3C1M36M3B2P32O36L3C1`32B31M3F4C1D41M36u31L41M32^31G3D4V37R3B7W3D4G31^31M31L41f31]31L41S36W32G3D4V37S37W3D4G32X36R31L41]31Z36H3631H42C41f3D42I3D4V37S3B7V3D4I32D4f31C42H41B36H36h32C36r3B2J3B4L3C14B3B6Q37U37S3B634C1L3B4J3B2s36B31Z36G3631d36E36G36N3I1B3I1I36J37E3D7L3B7K36H3I1B3I1^36c32J36U3B2B31j36m32D32K37E37D1F32F37L3B2n32z3z3F3231K3B7h32I37F3D4E371F37T32B6[37N36n32W32132E32L31C4B36D362O32B3F73B7g316H37F3D4F32F37O31b3I7C32C36J3136D363C41O32B36312V313B2E32N31C4B36D36P3C72G37[32E36B32K37E37B141M37I3B2f37H3D7D362I32F363C41L3B6E3621X36U31C4T32C7D37F37B32Z31D32M37K3B2J37N3B1C32Z32372D32E3D71T3C41L32G3216V326C3B2X3B4M372373B23712E327X36C32D36M31W371M312C32D36W372F37B3B2B3727n36U36C32D3B1T3E41E36C37B361D3712F37C3B4D32B3C4O32P37W37K3132C326N3C4B32D3B4C37F32137C3236B7D36d321X36F32B31H3B6G32B3E41H37D32E32G37L3C4a3B7N3C7E37K31H3136J3C4K37H3271F3C7H32E4B32H3B6J32d3626Q31B3E41G37B3B2D32I327K32R32J32F37M37C1D37G32^32J3732N3713B7G31E4B31R32b3B2C3B6F36J32B3E41F372F32B32I37_32Q37U37P3B2C32Z37J32C32E32G31E4B32B32H36G3232b32S36O37E373B261I37^3263232M37U37O3232_37I3712C37D37J32B1D36z3a37D371B3262I3K7P3B632R37U37i3I7J32C371D37z3z3z3z3z3h3',
   forest:
-    '270x190:i3B63B6J37B36[36E37F36U36L3B6B36R36B3B6N37E36G36L36I37]36B3B6o37`37e37B3B6B3B63B6K3B63B6y37e3B7R36H3B6327R36Z3712U3B2F3B7J31R31F37B3B6E36G3B6C36B3B63D6t37G31E32L31J37G3B26H36K321L36E36C36P37[37F32C3C7H31L32B3B431F37]3B6v37D36B313B4O31H3B7E32C3B6E3B6D36P37E363B636T371Z371326I3C76E31342B3B2G3C231F37B32z3U3237D36B313C2G3B2B32431E3C7K32B37C3B63B6Q371D3B6B3636U32W32C3232637I3C7F342G32C3C431F37C32Z3B6I3B2f32B37G313B41C32G324F3737L32321732W32D36C36V371B32]37132C32B3713B7E342D32B32C3C431F37F3D2E3C2P36`3C2E3D2E37G313B4D32G324E37371D32B3B632B37C1V32371H3B6B3B6R32J32M32C37I32B371B37C31G32L3B2C37F32O37J3B6k32E37D3B2T31B37B371F3237C3713232C3B6H32J32J3B6S371[3212B3B2K37C31R3132D3B7G3B4C3B2B3424371I36]32B3424B32D3B4G37E3231R31B37K371C321H36R371C36J36S37X32B1D32B37B3C7C3B7E3F1B4F1J37G3B4G3C4L36`3C4C32C3B4F37K3F1B4F1E37D3C7Q37S37I3B6E3B6I37G3716Q32E32E3B637127B3C7B37E31L41I317[3C6t3731I31L41D37C3B7B3D7E326F3712M32C3716G3736O3712G3B6Q32L3627B1E37B37E3B4C1E4B141I327O32K3C6E3L7S32N3732I314B2E4C2B4D37B37G327E3B6F362R3B6F321B36P32S3B6R367H37B37E3N4J37K3C2F3C2I3767J36D7E3B6B3C2F3C2J37K3I42D4D37B37G32B7C32C3B6F3B6C3B6K32c32B32I3B6O32B37I3B737E3142B4C2F4J37_3B736K36C3C7C36Y3B7J3F4C2D41D37B37G3637C32B6N3B6J371J3637B36E32B372G371E36T3B2B3B27J3737E31J4241H3B7_37U3B7^3C7H3142J41D3737I3712C32W36C371E3B6323671B36E323712N3B6Y37B6H3737E31L41G37V32H37T3B63B7H32U3C7F31L41D3737J37D32C3B6E3B636H3B6M3B2B32w3D7G3737C3B61H42C41F37I36M32G37B6K3B6D36E37H32W37F31C42H413B6373B7G3B7J36E36B3B6S36C32z3C37F37B37X37D3B6D3B6T37B6O3736E3B7`37X37B3B7E37k363B6U32h37E37C37X3U7J3B6Q3716G3B7K3T7X37C37E37i32z3I37E37C37X37T1E3B6C376R3B6H3B7I37T17W37C37E37z3^3C2R37E37C3R7F37C3G4B324D3B4G36B37P36N37K3B4D341B3G4B3B7F3Q7C3B7D37S3C2D3B6E3C7J3637Z37J3B42K4B3B2C3B7C37U3C73C7B6B3G4B32432D4J37P3B6M37K3D42341B3G4C3B67B6B7U37D37D3B2B3K42B4J37C1J3B616Q32D3C41L32K4H37C37W3B7G3G4B324D3B4J37D36Z37K3B4D341B3G4F3B6W37C37I3K42M3C4D32G3B6Q36D3C42L32K4B3B2D37C37E36Z3G4T376C36E3D7Q37U3G4[36C3B7B37E3B2B3K42F3B6E3C4E36F3716P326B37B121J3B2C4E2D4H3D7P37l3B63B6E37D1F32H36376z3B3C7J3D4E2C4B2K3C4C37B6G3B6P3212P3B2K42[371W3B2R37C36F3D4E371H3637S327W32]32K4B2B3B636J3712p3K42B3B2S37E37O3B4D3712L3D6B37B3B6F3D4F32J37S371E3B4O37Y3B2B32K4E36S36T37G3B6L3K42V371D371O3B4U36C327E36B37B141Q372Y3B4I3B6C371E32W32K4M3B6N36D3B7I371C4O3B6M32E3B6Q32K36G3B4I3B4O3736C36H3B2M37P3B4I3B4S32R3B6D32N3B6M3D4H36B37B3B7H371C4O3B6S3B6P32D37G32L32D3C2O3B76[37P34B2D37L32G37D32g3B6M3D4J37D3B7H32C4R3232G3232[371B36B3B6L371G3D4L3B7Z376L3D4F371Q3B671]3232G3232H3C6E3E4I37F3B7H3C4R3232G3232E4Z36B3B6M32G3D4M3B7O3C4F3736L3D4G32Q3B6Y3E4232G3232G3B636E3E4H37H327G3C4D3B6E37L3B237C3E4g3D42I3D4N37O3C4E37O3D4I32D4g3E4C373B2L3B6E3B6B3D4G372I37F37B14C3B26D3C7C32I3712B3E4S32Q37B4F7B3D7B1B473B6E36D3B7V37C3B6G3B67B4B1D7B3F7B47Q32N3B6C3E4B321J32C3B7F32637D1F37K37T3737Z32U32J37I137I1I32D37U37B3C62H37I137I1b32Z3B7T37K3B7S3D6_32z3E3B7T37B3B6z3B32_373B6S37G32D37S3726j36j32K37S37L32k36h37326R37E3236E3B7R373C7h36v3C7P3B7x36g3B73B7R37N37J36F37D37z3g3E7H3D7z3g37D37Q37O3B7I36E37B6C37z3k3D7B3C7z3k37D37P37Q3B7F37H36D7B6_3B7I36z3B3C7z3M3B7_3F7I37E37C36F36D3B6B3B7D371G36B32B3B6M37B37L32B136G36z3E37B6z3D36D36B12L37B37Q32I37136C37C36P37L3B6B36P371421B4H3E436E32z3D3637136q36G36B3236D36E4H3B41241_36B37N32F37P363B6M371E4H3E4R36l36F36B2E36V3B7U36R3E4H3E41b37G323B6C32F37B6P3B6G36F32E4H3E4R3B6P37U36B3B6327B3B6B2323B62F36B36K37B12B37D3B6H3B6T3E4H3E42a3B6E3B62B36J3B7Z36F32E4F3B6J3B636B36373B632B67M371E4B3236B2B327E36E371C36C32362G36D372B32B362B3E41L36H36B3C6O3B6E3E42a367V37O36S3C4S3B636C371363D616L371E437136D371G36C371E32P371F371B3E41O36E362B676X3B4T36N37U367G32B32D3B6Y3B7L32E32D3B2B323B637J371E4B32J372C36F37J3B6E327M3E42K37C36C32B3B671E32I32B3B7Z3B6C3B232F37T32367G32S3B6D36F3B7B1Q32132D37E3712D3B6C371E4L371J371D32H36C371^371D32G371C36M37B137a34F37C32P32B37G3B4T36B3B6E3212O3B6D371C32136J36H3B4D37S37B1E3B6F3B6J37Y3236B3B26B32E36P3212F36W3B4F37C32S37G3B4E32L3636Q32J36G3B6B1B63B2B6S371B4K3B6B3B6212G3B2O371C4T36C3B6B323232C3B6K32g3B4F37W37L32M3B6E3D4O37J32B32C37B3B7B6E7N371B4O3B63B6D3B6E3B6L32C4H32K36E326B323B6B3B6F37O3D4a37N316G32D32]3D4J36D41F367C36D32172H3B7F3B6D363C4I3B6D36P36E3B6D371C4B36D362E3G7C3B236E32B37F371D436I3D4a372M3B616E37b3D4C3B6E36D42F3612B363237M3B7E3B6D3B6C1N3B6362D3B7G3B6D3B6K36D3B6D37F3C76C76D36B321B36D3E436E36C3D4Q32J32C37E3B6I3B6E37H3B4P36F3D4D36D4B3D42G32E327F36H3B6X3B6G36C37B1F3B6H3B6S37H3B6B37672F32B36D32D4B3D436C3D4W3B4G37E36Q37E32B3B4D32K3B6E3D4E3D4B3412B1L37C32M3B7Y36G36D36G36^37O3727C36H37B12B1B3D4E3D4W3B4B32D37R363B637H3B4N3B2P3D4K3B67D37I3B6H3B76]36C3B6B36E37H3B6R3C7R3C736P3D4Q32L323B4G37P32F37L32K32Q3D4L3716B37B36D36N3B6B7U3C7B6C76F76B716E3D6I3B6D3C7M363B6B36C3B7D3B6K3D4^32K37G3B2N37I32r3B637363B6C36Q3B7N3F7C36K36B7B6E3B6C3B6B3B6B3C6B37V3C6B3C7B3B6p32H37W37N3B6G3B6V36E36B36C3B7B36C3B6E3B6E316F37J372B7G3C6C3B63B6D3B636B7J3236E3637L36O363B7n3B6L37T3B637B6M36D3B6S36E3B6D363B6B37E3B63B6E3B6E3B6F37G3C7B32C3B2C36E3B63B6B363B6C36D3B23632B36G37L36I3636B3B6B3D6D36D3B6E36Y36M37O31E363B7Q3636K36H36I3B6D3B736L36E3B6B3B6E37F37[36F3B6F3B6C36C36C37N3B6F36H367B6D36D3B637C3B6I3B6[37H32F32G327P3B6B36I3B6T3D7C36B3636F3B6O37F37e37F37H36C3B7T3B6I3636D7G3716G3B6D3B6Z3732G32O3B7R3B6D36B3B6Q3E73B63B6C3B636D36Q367D3B67d367E376B7K37Q36G36E3636C3F7C3B6X36P37Z37T3B6R3B23C7N36G3B6N3C67D3B67B327I362S3B6E373B67E3B6B3B67Q3B6E3B63B6M37B673B2W3B6N37[37T3B6H32I3C7B3B6L3B6H36B36K36B37F3737B1C3B6D36U37C32716B37B3B2B36B3B67L3B6M36G36B3B6B3B63D7I32^3B7Q3B6F37W3B6M3276E3B6B36H36D3B6D36B3B6J3B637F37G362C32J32D42F3B7B323B6237F36D37J3D6B3B6C3B6H36C36B3B6B36E3C72B3B6O3B6P37Q3B6B321B37U3E6I3C7B36C3B2D3B6E3636U36C3B637F3B6V3C42B4G3B7C3B7B3B73B7B363B637J3B6C36F36C3B6L36C3B2C3B6D7c3B7B312L3B6E37B6T3B6G36D7R3B636B3B6C32P36E3B67E376V3F4H3B7C3B7B3B73B7F37M363B6G362N3B6C32H3F7_3B7U373632O3B6F36C3C6O3B6E363B636C32E3636C32K3D6D3B7E373B637276D3B6Q3C7B3D7C37F376K36M32H3B6E36P3B7[32B37N32F37L3B2C3D6F3B637B36G3B6G36U3B6Q376E3E7212367C1B6C76B7J3F7C173B7B1D7F37D6H36316N36K36G3B6H37Q3B2K3B7F32L37R3B6D36E3B6T36C3B6F36K36J363B23C7E3B737C12B7C1B37B123C7E3C7C1237D17D1B3B7F3B63B1C36F3B6C36F36C363B6D36U37R32L37L32F37X36F36H32K36C36D3B6B32E36D36I3B6312C3C7B37B1E371B2C3B7B12C3F7C32B137C3712371B37B1D3B763621B3B6P3C61B3D6D36M32G37K3B6R3B7F32J3732B6P363B6H37Z31B3D6B36B3B6E3B6D32F32D312C73G7B1C72B12B737G3C2C321D7B12E732B3721B3B6G3B6M36F36B32B6L32J37`327N36B372B36C32G3B2B3B63B6H37Z3132B32C36D3B6C3B6B3B6B1E36D3B123B7M3C13721E7B671D7B1K3E72B1F3B6B3B12B63B6G3B6B32B3262D36V37P3B2G32E3B2L3636B37P32E3B6H376J3C42E3B6B36B312D3B2E36J312]36F3B2D36G3232O36H3B6B3B1B3636G3636C37C3B6C36H32C4C3B432C37P32O3B7O37G3B6X376D3C4C3B4G36B3B6B3B1B3B2B32P36M36M3C6E3B6E36K316J3B6C32F3B62B3B6I36D3B72B762F3B6F3B4C3B4E37I3B6V37O37E36N3B6K37E3C4F32I3632371712B31K32D36G3B1J3B4F36B36D3B6E3636I3B6C3B4I32B1E3B6C3C6L37D3B732K32F3B4B32B37J36V37K3B6B37b37C32J32I36B3762B72Q3B6H3B1I31B41H3B6L3B6L31B41C36E3B1J3D6J3B2D32B7Z37b37K36C3F7N36E3632E37E32T37D372E3B6J3B6S3D4F32V32C36B3D4B3B6[36C3736B3B637C31C6N32D37F3236T3D7L36H3U7B36E32D32P36D37C3B2B7D3B6[3B6B31B41b3B631B41c37B3B63623B7B3B636F32L3723B6E3T7n37B36B36B37T3B6C36G372B6C3E7P3B6I3B4C3D6U3B636F3B4[3E7C373271B36367Y37B3B6D37b3636C3K1D3J137D3B6B37K32G32D3B6C36C3B7C327D37N3C6O3C6E32M3213D6c37D373237C323B63B6F32L32E37H37B3J1D3K1G3B6^37H37C36D32F3B6D36C376C3B6B37D37D37^3B2I3B2Q3B6D3B2F3B6T37D37C37I37J3B6D3B2E3637H37`3B636_37H37O36D3B6C37D363B67D37C3B7D3B21L321H36I36Q36M363B621236I31B2C3737B37C37I37K36M37H37`36J3C4B3F4L37H3C7R32D37G367B3637B3714S321G3B6C361K3D5B3B6B3B6B361H3C6B321B36O3741B37C3B7H37E32R3B7E3B637M3F4B3C4H36I3C4B3F4L37J3E7E32H32D37H3736B3736714V3B636F3B6L3D5C36F36B2B6E36H36O3741B37D37F3B6B7D32H32E3D7G36B37M3F4B3C4R3C4B3F4B32I37B3B6J3B7G36C3B6B3637I37B6B373B614I3C4K3B6C7R3D5M36N3B6D3C4I341B37D3B7H37R37N37J32B3F4B3C4E36E36F3C4B3F4B31I37M36327E3B6C3B63B63B7H3B7C37C37K3B4L36B37R3D5Z3B6B36C3B4J37C37E37H37Q372G3B6E37J31B3F4B3C4E3B6B36U32I37E36G36B37M3B6B3B76G37C37C3B4W3B67373B7D3B63H75B75H7G3B63B6G363B6O3B4B37E37G37Q3B7I36E37J32V36H3C4T37E36I37S3F7C37C36B3714G32H37C3B6C3B767373B2C37323B4B5J4327D3B2X32G341B37E3H7S3B7N37U3C4R3C4C32P37C3B6I37B6J3B6K3C737C36C3B4O3B7C3B6E36C7F37C32M4B37C3B6C316L3B6N3B4B37b3B7M37Q32C3C4R3C4M32D4B37H3B6C373B6E3B6C3636L3C7C37C37P3B7G31L37B371M4B37C36D3B6C31H3B6N37C37c3B7B3B6H37C3D42M3C4I36H3C4P3B4B37H3B6B37J36E36M3B7B3B7C37O3B2B6F32L37B371M4B37g37C37d3B63B6H37C3B4P3C4j37L37b3637C37O31B36S37C3N4B37M3B6D3B6B31N37B37e3B7K37z3H37D32F3B6I342U3B63B737h37C3N4B37M36F36Q3C7[3B4I3B7F32C37l3C2S3B7I3736H3B24H31P37372g37C3M41B37h327R32H34B2I3B7I37T3C2H3163B6_37H37V32P3737W312E3B2B316C37C3M41B37D36D32E321V3B7R32U37H37a3C636_37H37I312B3212V37B37V3B2F3B2B3B6C37C3M42B37D3B6B32G3B2U3B7N3212O32G3B7G37z3J37B3F7T312C312L37B37O32D321F32B3B6B36C3D7J4B5B4C7E3D6B32F31E32N3B7T321C321D32I3I7z3J3C7n3C732O32M3D63B62J35B35O36J32D32O327U32z3E36I3C2n32[3D4212L32J3B7C312J3D5J3B2C3B6Q36E3212D4z3P3C2z3c32D3E4L32P3B6K3D5O3B6L32C3B6G3E4D32z3Z3B6z3T32D3E4O36M3B6F32D3D5_3B6J3E4D32z3Z3B6E3C4P3B4[36E3B6M321316C342C4J3B7C36E3B2G32F3B2C3D5C312C316I3B2I3B7J3C424F3B2k3B6D3B4P3C4R3C4M32D4Z3B6E3B6P3B6I3B2F3737E31B4G36N3D5C36D3B6L3B41D3737G3B2z3E3D42M3C4J36G3C4W36J32U3B6E3632U3D7E3C41N36M3B6P31C4D3C7W32_32c3C4I316G3C4B32T36J32M321F3B6E3B6`3C41J32C36T32J31C4D36j312M32C32[32B3C4I3B6V32U32M32D3B63B6K316R3B6B36C3B1q3B1C3B67K36_32M32U32b3C4B3F4D31]3B6B32K36K3C6G3B6H3B6B26K321a312K3612K3B6a32a31D3F4B3C4R3C4B3F4D32Q3B4h36E3236F3B6C321E36l32H3B7B2z3B3B4Q32D3F4B3C4R3C4B3F4V324H3B6D36C3141X3B1G3B6I3B6C32L321L3B2e3B137V3141R342V3F4B3C4L3B6D3C4B3F4C32P323B4N36C3B42B36D362C3B6J3B1B36_35T35J36Q32D3B17B6L3136D3632B4R3B432P32C3F4B3C4I3B63B6R32P32D32P3B41B36D36O3B6B3B6E36X35T35J3B6U36W3631B4P32D32P32W36d3B6B32J3B6C3B6D3B41O316E3B6D3D7B3B6L3C2H35T35H3C2P3C7C36Y31B4U32i36E3K1D3J1O32E3C63B6L3B4H3B6E36D37C3B7M35C32H35T35H32C35M37B3C7n32O3J1D3K1r32B32F3B6M3E41Q372D3B7L35F3I53D5B36C3D53I5F35L37E32n32B32z3a32R32B3E41E3B636H373B2C37G32D35F35B3D5I3B6I3D5B35F35L37C3B27R31E4B32R32z3T37Z3B6E31B3E41E3B636H37C3B237L35H36f35L373B2B37R31E4B31b37a3E732U3D7a32B3E41F36J3B7D327H3G5B3C562]323C5B3G5H372D3732P32E4C3232^3D7U323E73736B3B72G36J3167C37B3B6C323B4N36E36O362D36B36B3F7D32I3B2R3F4I3E7D3B2I32D3E7K32J32B1D36S3B432F37C3B7T327D37C326363B7B3B6B36J3B6B3B6B7F323B4I36[32D3B636Q3B2G3B6N32C424B36E37D37I3B2S3B6D32f3B432F37D37S37E32G363B6B3B6N37D3B6F32R3B6W36E36G3B2L3B2C36D32I3F43B6E372C37D3B2M32I3C6n32E37E3B7Q37N36B373B6N37C36B37F3B2I316C36W3B6B36D3B6G3B236_342D4H37C3B7S32I36o3B2E37F37Q37M3B6B376B3B6B36I3B7E36Q3B6]36D36C316I36m3D7S3B6z3G37F37Q3B7O37E36B36J3B7D37^3B6I3B63B6G3B6B3B6T36B36C3B2363B2R3B2C3B2P3636F3B6z37E37S3B7M36C3B6C36K36736B37H36L3B6D3B6L31C6M3B6R363B6E3B6e36H36G36z337D37U37I3B6376C3B6C36B36I3B763B7E3B23C6X3B6D3B6E3B6E3B6B36D3B6g3B6R3B6H3B6m36N3B2D3C73B7U3C7E3E7M36K376B362H36N3B6D32C36B3B6z3G36W36j32I36S32B3B7Y3E7D32F36U3632N31I36E32E3B6Q3B6x36N3B6S3B6S32^32`32M36I3C1[36H36B3B6C3B6E7B67M36W3D4^36D3D4]36z3L32d3C4U3D4R376F3B6O7K3D4H3C42c32C4H3D4L3W7S3D4T31C4Y3B632K3C4U3D4B32L3B637W37K3D4H3C41J32L32D36E31C4H3D4K37V37P32B3D4T3D4E36E32M3B621F36D3C4N312C1B3D4E3D4F36B37J37L37b3B6T36a37L37I37J3D4E3D4B3B12B1M3D1D3B6E312N32G3212S32D4B3D4E3D4C3B6D37B3E4B321L37T32E32F3B6F3B6G3B6I32E32T37K3712B3E437J3D4E3D4B3D42S3212G32m32D4G36C3D4I37B3E4E3B2I37U31I3B6b31U37I3B2E3E4376E3B6B3D4D36F3D42N36X3163B6O3B6M31D436E3B6B3D4I37B3E4232G3232C37U32J36T36V32K37C3232G3232E437D36E3D4C3B6E36D41N3B6W3B6C36F31C4Y36I3D4I37G3232G3232C37c3B6D3B6o37C3232G3232F37D36E3D4J36W3D4Q3C6I31C4X32W37W37a3B636E36G36H36K32Q37V37G36P32V3E4R3B6I32C4_3212O373B6D32N367B32I3C4B32F3B4F3B6B3C6J763B6D3B6C3B4I3C4I32B37B6M32F37G36H3212]3E4U3B6G3C4]3B1I36G37B3B6E32K4B367L3C4I3B4H3B7676J3F7G3B4I3C4L37B63K42F3B6D3B6D36H3B1[3D4U3B6B36D3C4E36C32d3237E3B2B32K4C37O3212F3B4G37B6R37G3B4F3212O37C3K42B3B2C37C32d32D3B6B3D4P3B6L3212C312D32X3B4K3B7H32K4B237W3E2D37U3B7D3E2U36373B2K42G37L3C4X32D3B2B3D1O3B63B63B6l3E42I37H3D4E2C4B237`37K3B2J3B7`373B2C4E2D4G37J32E4t36C362321^3E43B6E3E42I37D3B2B3K42C37^3B7L3B2K3E7S36G37C32K4B3B2C37F36C32E4F3B6E4^31232J32B31^3E4H3E41I37H3K42C37Q36K7N3B2O3K7B36F36G37C32K4G37F36C31E4H3E4^32B32G3B6c3E4H3B41241I37D3B2B3K42B437N3B7B6Y3B2Y3C76N373B42K4B3B2C37D36E31421B4H3E4u32V36B12Y37S3C237L3B7^3B2]3C7L373C2R3736X32B136U32S3636^36]37W37K3B6_3B2_3B7K37V3736]36g36G3B6w3N7J37J37a3B2`3B7J3X7z3S321z3K3K7J37b3B2a37z3b3B2J3B6B32B3B6M3B1B3C1z3L37c3B2a3B7z3M3C1B3B1N36B323B67373B732J36z3Y37c3B2b37z3[36C3B636B323767B363B7T3D4z3M37z3L3B7z3N3C4I36C36F37E36B37C6G3D1B4B1B3C1Y32]31O37z3N37P31F3B6T32O36I3C2B3B1B4D1C36E37J36E36C3G41z3B32O37b37B32c37P32F36H3B6[36N31G4H37K3B7H3E4241z3R37a371f37H36W3B6Y36P31G4H376J3C7G3E4241D32I31M312K32b37z3N3B7G3B6T36C32B3B6G321K3631I32D31G4F36736I37167G3E4241D32d32P32P37b37C32d37Q32K3B6C32d32D31G4F36M3B67B36D3C42C41U31u37a371h37S32b31R3B231G4F37M3B673B6B2B3C42D4z3Q37z3P37I36O3B6Z32U3H4B3B2B36E3B63B6E37363B2B3C42D4U31B32]323B4C3B4B2J3B7f37c37K32C4C3B4F36C316B3B6N32B31U3H4B31C37H3D6C373B6D3G41B3B2Q32J32V3B4C3B4M37c32371b37N3B4C3B4J3B6J32J32Q321B31G4F37K36C37G32F41U32b3B4F32K37z3N37L32F3B4b31U31F42E3B73B6I32B37G3E4241E3B2n32V3B7z3M37L32J32F36C3B6X3B6G32F3142E4F373B62K37G3C424241W316t37c3B2b37B6T32H36C3B6K32D316F3B6N314242C4F37O37G3G41B3B424Q3B6d3232M3B7b3B2b3736N32F32K3B6B36D32H3B6P342B4B31G4F37E3B6H37G3C1B4C1B3B424_36i3C7`3B2`3B7e36C3D6K31P342B4B3C1B4C1F37L36B37Q34B2Q31M36D3E7I32W3D7]3B2]3C7S32H36E3B7B67E3B6H32B31P342B4P37D3B6F36B37C36b31B32B36K37D3B7D3B6D3B2E3B6P3B7[3B2[37R3B6E32E3B6C37B3B67M36D31d367D3B6I37B3B6K313E1U3B6J37E37Q3B6Q3C7N3X7N3B7S3B6O36E37C36H3B6T3E131M3B6C3B6J37B36u37E37g3E7I37W3B7I3D7g36E37x3B7M37C36R3B2a37E37k3D7E37Y37F3C7U3B6S3B7B3637c32U37M37W32B6G3T1C37D37o3B7D37O32I37E37X36J36J37B3B676C3T1C3B6D3B2F363B6E36E37B6K37D3B6R3B6I3G4B324D3B4D37D37p37D37E314E3B4F32D37D37e3B6I37D37B6C3B4D342B3G4E3B6E3B6E36E36B36B3B637B6K37D3B6F32B3C6M3B6B3G4B32432D4D37D37p3B7C37E3143C43B4F32D316C37U3B6X3B6C37B6C3D42342B3G4C3B6H36G32C3B6G37C36I37E3B62G3236I3B6F3G4B324D3B4D37D37q3D7F3143C43B4B32C3232B3B6C7q376C37E3B4D342B3G4G3636E316B32C362321F37B67B6H3B732C362V36D3G4N37B3237c32B12T3B4E3B4F3431R32e37B3237O3G4G3636E3B6F3B63B6D32373616J37E3D6B32Q36X3B67C37D3D2E3C2O31E4D361O324E3B4B3B4B3232L32B36C3B41241E36I3C2E3D2C3B7C3B6e3162B3162C3B6C3637C3B63B6G376F32F32Z3B2M37B37E32Z32E4B3136P3243C23B4B314B32Q361B3E41E36T32D37B37N3B2P3B63B63B6B32B6C36E3637G36G3B6F3B136B1M3B616D3B4E3B2L32D7G3B4G3424M31E4B32R3B43C43B4B314B34R32B3E42J32B3424B32D3B4F3D732M32E3B4I3B6B3B6E362B3B61C31637P37I361P3B6D3B4`3B4G3C4M31E4a3B4B34U3D4B2M3C4G3B4`3B4N3D6236B3B6E3B67I3632E3B7B6E32X3B4I3B4M36y3D2B32J31I3B6K3C4e36L34H3B4J3B6F31E36B312C37B3B6B323B63B2E376I3B2B1E36C3B6L32D3C2]32j31C4B32E3C2B31a36J32N363B6J3C2D32N3C6I32I37D363B2K37F316K36Q31G3D4T3C2F3C2R3C41F3B6D32E32E3C4B34N31C4N3B6B3C2F3C2J36I3D4G31R3C6O36S37F3B6^32G3D4j32H3C41E3236F314E3B4K36C32E32C4s3D4G32M36C3B6H31C3B6C36E3B6L372E32C32F3B6L3D42I3D4D36f3B6D363B121N314B32B3B4B3243C2C3B6H3D1B36D3B6j3D4I32D4G36M32B32B6C3236Q37M3C236B3B6C3B6D3B4L3B124B3D6c3E2B3B2S314B32B341B3243B4S3B2B3E2B36c3B634C1L3B4O3C2H36C373B6D3B6J37Y3B6C3I1B3I1E36x3B6H32F324u36Q3I1B3I1E36D3B636J3B6C37B36h36h363B6N36`36z3E36F36j3B6G36F36F3B6D3B6E3',
+    '270x190:i3B63B6J37B36E37U367D37F36U36L3B6B36R36B3B6N37D376G36L36B7G37]36B3B6o37`37G37B37R3737D37B3B6B3B63B6K3B63B6y37D37B37R3737G3B7R36H3B6327R36Z3712U3B2F3B7G37371Q37137D37B3B6E36G3B6C36B3B63D6t37D37371E32K37137H37G3B26H36K321L36E36C36P37[37F32C3C7E37371L32B3B47137D37]3B6v37D363713B4N37137F3B7E32C3B6E3B6D36P37E363B636T371Z371326I3C76C7371342B3B2G3C27137D37z3Z37D363713C2G3B2B324713G7K32B37C3B63B6Q371D3B6B3636U32[3232637R342G32C3C47137D37_3B6I3B2i37D373713B41C32G324U323217Y32D36C36V371B32]37132C32J37342D32B32C3C47137D37F3D2E3C2P36`3C2E3D2E37D373713B4D32G32437K32B3B632B37C1V32371H3B6B3B6R32J32Q37I32I371G32J373B2C37F32O37J3B6k32E37D3B237Q371M3237C37132E3B6H32J32J3B6S371[3212B3B2N371B3F7B3F737132D3B7G3B4C3B2B3424371I36]32B3424B32D3B4G37D37271B3F7B3F7371N371C321H36R371C36J36S37X32B1D32B37B3C7I37F1B4F1D37E37G3B4G3C4L36`3C4C32C3B4F37E37D37F1B4F1J3C7Q37S37I3B6E3B6I37G3716Q32E32E3B637127B3C7G371L41D37D317[3C6t3731C37D371L41H3B7B3D7E326F3712M32C3716G3736O3712G3B6Q32L3627B1E37H3B4C1E4B141D37D327O32K3C6E3L7S32N3732C37D3714B2E4C2B4G37G327E3B6F362R3B6F321B36P32S3B6R367H3B7G3N4D37E37K3C2F3C2I3767J36D7E3B6B3C2F3C2J37E37E3I42D4G37G32B7C32C3B6F3B6C3B6K32c32B32I3B6O32B37J37F37142B4C2F4D37E37_3B736K36C3C7C36Y37E37E3F4C2D41F37H3637C32B6N3B6J371J3637B36E32B372G371E36T3B2B3B27J37F371J4241D3G7^37U3B7]3F7E37142J41F37I3712C32W36C371E3B6323671B36E323712N3B6Y37B6H37F371L41_32F3237T3B63B732F32^371L41F37J37D32C3B6E3B636H3B6M3B2B32x3C7G37E3B61H42C41P36M32G37B6K3B6D36E37H32^371C42H413B6C3B7G3B7J36E36B3B6S36C32z3C37F37a3B6D3B6T37B62N3736C323B7z3B3B7E37k363B6z3D37E37^3T7J3B6Q3716G3B7K3T7]37E37z3s37E37]37T1E3B6C376R3B6H3B7I37T1]37E37z3^3C2R3B7C37a3G4B324D3B4G36B37P36N37K3B4D341B3G4_3B7C37T3C2D3B6E3C7J3637Z37J3B42K4B3B2D37C37]3B6B3G4B32432D4J37P3B6M37K3D42341B3G4C3B63B6W37C37E3B2B3K42B4J37C1J3B616Q32D3C41L32K4H37C37a3G4B324D3B4J37D36Z37K3B4D341B3G4F3B6W37C37I3K42M3C4D32G3B6Q36D3C42L32K4B3B2D3B7B37E36Z3G4T376C36E3D7Q37U3G4[36C3B7B37E3B2B3K42F3B6E3C4E36F3716P326B37B121J3B2C4E2D4I3C7P37l3B63B6E37D1F32H36376z3B3C7J3D4E2C4B2K3C4C37B6G3B6P3212P3B2K42[371W3B2R37C36F3D4E371H3637S327W32]32K4B2B3B636J3712p3K42B3B2S37E37O3B4D3712L3D6B37B3B6F3D4F32J37S371E3B4O37Y3B2B32K4E36S36T37G3B6L3K42V371D371O3B4U36C3B7E36B37B141Q37Z3B4I3B6C371E32W32K4M3B6N36D3B7I371C4O3B6M32E3B6Q32K36G3B4I3B4O3736C36H3B2M37P3B4I3B4S32R3B6D32N3B6M3D4H36B37B3B7H371C4O3B6S3B6P32D37G36L32D3C2O3B76[37P34B2D37T37D32g3B6M3D4J37D3B7H32C4R3232G3232[371B36B3B6L371G3D4L3B7Z376L3D4F371Q3B671]3232G3232H3C6E3E4I37F372H3C4R3232G3232E4Z36B3B6M32G3D4M3B7O3C4F3736L3D4G32Q3B6Y3E4232G3232G3B636E3E4H32H3B7G3C4D3B6R3B237C3E4g3D42I3D4N37O3C4E37O3D4I32D4g3E4C373B2L3B6E3B6B3D4G37J37F37B14C3B26E37D32I3712B3E4S32Q37B4F7B3D7B1B473B6E36D3B7V37C3B6G3B67B4B1D7B3F7B47Q32N3B6C3E4B321J32D37F32637D1F37K37T3B7[32U32J37I137I1I32D37U37B3C62H37I137I1b32Z3B7T37K3B7S3D6z3e3B7T37B3B6z3c37B6S37G32D37S3726j36v37S37x36i3726R37E3236E3B7R373B7i36v3C7P3B7x36h373B7R37N37J36F37C3B7z3g3E7H3D7z3h37C37Q37O3B7I36E37B6C37z3k3D7B3C7z3k37D37P37Q3B7F37H36D7B6_3B7I36z3B3C7z3M3B7_3F7I37E37C36F36D3B6B3B7D371G36B32B3B6M37B37L32B136G36z3E37B6z3D36D36B12L37B37Q32I37136C37C36P37L3B6B36P371421B4H3E436E32z3D3637136q36G36B3236D36E4H3B41241_36B37U37P363B6M371E4H3E4R36l36F36B2E36V3B7U36R3E4H3E41b37I3B6C32F37B6P3B6G36F32E4H3E4R3B6P37U36B3B6327B3B6B2323B62F36B36K37B12B37D3B6H3B6T3E4H3E42a3B6E3B62B36J3B7Z36F32E4F3B6J3B636B36373B632B67M371E4B3236B2B327E36E371C36C32362G36D372B32B362B3E41L36H36B3C6O3B6E3E42a367V37O36S3C4S3B636C371363D616L371E437136D371G36C371E32P371F371B3E41O36E362B676X3B4T36N37U367G32B32D3B6Y3B7L32E32D3B2B323B637J371E4B32J372C36F37J3B6E327M3E42K37C36C32B3B671E32I32B3B7Z3B6C3B232F37T32367G32S3B6D36F3B7B1Q32132D37E3712D3B6C371E4L371H32371D32D32C36C371^371D32G371C36M37B137a34F37C32P32B37G3B4T36B3B6E3212O3B6D371C32136J36H3B4D37S37B1E3B6F3B6J37Y3236B3B26B32E36P3212F36W3B4F37C32S37G3B4E32L3636Q32J36G3B6B1B63B2B6S371B4K3B6B3B6212G3B2O371C4T36C3B6B323232C3B6K32g3B4F37W37L32M3B6E3D4O37J32B32C37B3B7B6E7N371B4O3B63B6D3B6E3B6L32C4H32K36E326B323B6B3B6F37O3D4a37N316G32D32]3D4J36D41F36D36D32172H3B7F3B6D363C4I3B6D36P36E3B6D371C4B36D362E3G7C3B236E3236G371D436I3D4a372M3B616E37b3D4C3B6E36D42F36D363237M3B7E3B6D3B6C1N3B6362D3B7G3B6D3B6K36D3B6D37F3C76C76D36B36C36D3E436E36C3D4Q32J32C37E3B6I3B6E37H3B4P36F3D4D36D4B3D42M327F36H3B6X3B6G36C37B1F3B6H3B6S37H3B6B37672I36D32D4B3D436C3D4W3B4G37E36Q37E32B3B4D32K3B6E3D4E3D4B3412B1L37C32M3B7Y36G36D36G36^37O3727C36B36E37B12B1B3D4E3D4W3B4B32D37R363B637H3B4N3B2P3D4K3B67D37I3B6H3B76]36C3B6B36E37H3B6R3C7R3C736B36M3D4Q32L323B4G37P32F37L32K32Q3D4L3716B37B36D36N3B6B7U3C7B6C76F76B716E3D6I3B6D3C7M363B6B36C3B7D3B6K3D4^32K37G3B2N37I32r3B637363B6C36Q3B7N3F7C36K36B7B6E3B6C3B6B3B6B3C6B37V3C6B3C7B3B6p32H37W37N3B6G3B6V36E36B36C3B7B36C3B6E3B6E316F37J3D7G3C6C3B63B6D3B636B7D32G36E3637L36O363B7n3B6L37T3B637B6M36D3B6S36E3B6D363B6B37E3B63B6E3B6E3B6F37G3C7F3B2C36E3B63B6B363B6C36E32363B236G37L36I3636B3B6B3D6D36D3B6E36Y36M37O31E363B7Q3636K36H36I3B6D3B736L36E3B6B3B6E37F37[36F3B6F3B6C36C36C37N3B6F36H367B67C36D3B637C3B6I3B6[37H32F32G327P3B6B36I3B6T3D7C36B3636F3B6O37F37e37F37H36C3B7T3B6I3636E7F3716G3B6D3B6Z3732G32O3B7R3B6D36B3B6Q3E73B63B6C3B636D36Q367D3B67d367E376B7K37Q36G36E3636D3E7C3B6X36P37Z37T3B6R3B23C7N36G3B6N3C67D3B67B327I362S3B6E373B67E3B6B3B67Q3B6E3B63B6M37B673B2W3B6N37[37T3B6H32I3C7B3B6L3B6H36B36K36B37F3737B1C3B6D36U37C32716B37B3B2B36B3B67L3B6M36G36B3B6B3B63D7I32^3B7Q3B6D3B67W3B6M3B76E3B6B36H36D3B6D36B3B6J3B637F37G362C32J32D42F3B7B323B6B37F36D37J3D6B3B6C3B6H36C36B3B6B36E3D7B3B6O3B6P37Q3B6D3637U3E6I3C7B36C3B2D3B6E3636U36C3B637F3B6V3C42B4G3B7C3B7B3B73B7B363B637J3B6C36F36C3B6L36C3B2C3B6D7c3B7P3B6E37B6T3B6G36D7R3B636B3B6B32Q36E3B67E376V3F4H3B7C3B7B3B73B7F37M363B6G362N3B6C32H3F7_3B7U373632O3B6F36C3C6O3B6E363B636D32D3636C32K3D6D3B7E373B637276D3B6Q3C7B3D7C37F376K36M32H3B6E36P3B7[32B37N32F37L3B2C3D6F3B637B36G3B6G36U3B6Q376E3E7212367C1B6C76B7J3F7C173B7B1D7F37D6H36316N36K36G3B6H37Q3B2K3B7F32L37R3B6D36E3B6T36C3B6F36K36J363B23C7E3B737C12B7C1B37B123C7E3C7C1237D17D1B3B7F3B63B1C36F3B6C36F36C363B6D36U37R32L37S37X36F36H32K36C36D3B6B32E36D36I3B6312C3C7B37B1E371B2C3B7B12C3F7C32B137C3712371B37B1D3B763621B3B6P3C61B3D6D36M32G37K3B6R3B7Q3732B6P363B6H37Z31B3D6B36B3B6E3B6D32F32D312C73G7B1C72B12B737G3C2C321D7B12E732B3721B3B6G3B6M36F36B32B6L32J37`327N36B372B36K3B2B3B63B6H37Z3132B32C36D3B6C3B6B3B6B1E36D3B123B7M3C13721E7B671D7B1K3E72B1F3B6B3B12B63B6G3B6B32B3262D36V37P3B2M3B2L3636B37P32E3B6H376J3C42E3B6B36B312D3B2E36J312]36F3B2D36G3232O36H3B6B3B1B3636G3636C37C3B6C36H32C4C3B432C37P32O3B7O37G3B6X376D3C4C3B4G36B3B6B3B1B3B2B32P36M36M3C6E3B6E36K316J3B6C32F3B62B3B6I36D3B72B762F3B6F3B4C3B4E37I3B6V37O37E36N3B6K37E3C4F32I3632371712B31K32D36G3B1J3B4F36B36D3B6E3636I3B6C3B4I32B1E3B6C3C6L37D3B732K32F3B4B32B37J36V37K3B6B37b37C32J32I36B3762B72Q3B6H3B1I31B41H3B6L3B6L31B41C36E3B1J3D6J3B2D32B7Z37b37K36C3F7N36E3632E37E32T37D372E3B6J3B6S3D4F32V32C36B3D4B3B6[36C3736B3B637C31C6N32D37F3236T3D7L36H3U7B36E32D32P36D37C3B2B7D3B6Q32I3B6B31B41b3B631B41c37B3B63623B7B3B636F32L3723B6E3T7n37B36B36B37T3B6C36G372B6C3E7N323B6I3B4C3D6U3B636F3B4[3E7C373271B36367Y37B3B6D37b3636C3K1D3J137D3B6B37K32L3B6C36C3B7C327D37N3C6O3C6E32M3213D6c37D37C27C323B63B6G36K32E37H37B3J1D3K1G3B6^37H37C36D32F3B6D36C376C3B6B37D37D37_3B6H3B2Q3B6L3B6T37D37C37I37G36B3B6D3B2E3637H37`3B636_37H37O36D3B6C37D363B67D37C3B7D3B21L321H3C6G36Q36M363B621236I31B2C3737B37C37I37K36M37H37`36J3C4B3F4L37H3C7R32D37G367B3637B3714S321G3B6C361K3D5B3B6B3B6B361H3C6B321B36O3741B37C3B7H37E32R3B7E3B637M3F4B3C4H36I3C4B3F4L37J3E7E32H32D37H3736B3736714V3B636F3B6L3D5C36F36B2B6E36H36O3741B37D37F3B6B7D32H32E3D7G36B37M3F4B3C4R3C4B3F4B32I37B3B6J3B7G36C3B6B3627I37B6B373B614I3C4K3B6C7R3D5M36N3B6D3C4I341B37D3B7H3732P37N37J32B3F4B3C4E36E36F3C4B3F4B31I37M36327E3B6C3B63B63B7H3B7C37C37K3B4I36B36B37R3D5Z3B6B36C3B4J37C37E37H37Q372G3B6E37J31B3F4B3C4E3B6B36U32I37E36G36B37M3B6B3B76G37C37C3B4U363B67373B7D3B63H75B75H7G3B63B6G363B6O3B4B37E37G37Q3B7I36E37J32V36H3C4T37E36I37S3F7C37C36B3714G32H37C3B6C3B767373B2C37323B4B5J4327D3B2X32G341B37E3H7S3B7N37U3C4R3C4C32P37C3B6I37B6J3B6K3C737C36C3B4O3B7C3B6E36C7F37C32M4B37C3B6C316L3B6N3B4B37b3B7M37Q32C3C4R3C4M32D4B37H3B6C373B6E3B6C3636L3C7C37C37P3B7G31L37B371M4B37C36D3B6C31H3B6N37C37c3B7B3B6H37C3D42M3C4I36H3C4P3B4B37H3B6B37J36E36M3B7B3B7C37O3B2B6F32L37B371M4B37g37C37d3B63B6H37C3B4P3C4j37L37b3637C37O31B36S37C3N4B37M3B6D3B6B31N37B37e3B7K37z3H37D32F3B6I342U3B63B737h37C3N4B37M36F36Q3C7[3B4I3B7F32C37l3C2S3B7I3736H3B24H31P37372g37C3M41B37h327R32H34B2I3B7I37T3C2H3163B6_37H37V32P3737W312E3B2B316C37C3M41B37D36D32E321V3B7R32U37H37a3C636_37H37I312B3212V37B37V3B2F3B2B3B6C37C3M42B37D3B6B32G3B2U3B7N3212O32G3B7G37z3J37E3C7T312C312L37B37O32D321F32B3B6B36C3D7J4B5B4C7E3D6B32F31T3B7T321C321D32I3D7D37z3J373D7k3C732O32M3D63B62J35B35O36J32T327U32V3F7c36I3C2T3B7W32[3D4212W3B7C312J3D5J3B2C3B6Q36E3212D4z3P3C2z3c32D3E4^3B6K3D5O3B6J32E3B6G3E4D32z3Z3B6z3T32D3E4O36M3B6F32D3D5T32I3B6J3E4D32z3Z3B6E3C4P3B4[36E3B6M321316C342C4J3B7C36E3B2G32F3B2C3D5C312C316J32I3B7J3C424F3B2k3B6D3B4P3C4R3C4M32D4Z3B6E3B6P3B6I3B2F3737E31B4G36N3D5C36D3B6L3B41D3737G3B2z3E3D42M3C4J36G3C4W36J32U3B6E3632U3D7E3C41N36M3B6P31C4D3C7W32_32c3C4I316G3C4B32T36J32M321F3B6E3B6`3C41J32C36T32J31C4D36j312M32C32[32B3C4I3B6V32U32M32D3B63B6K316R3B6B36C3B1q3B1C3B67K36_32M32U32b3C4B3F4D31]3B6N36K3C6G3B6H3B6B26K321a312K3612K3B6z3H31D3F4B3C4R3C4B3F4D32Q3B4h36E3236F3B6C321E36l32H3B7B2z3B3B4Q32D3F4B3C4R3C4B3F4V324H3B6D36C3141X3B1G3B6I3B6C32L321L3B2e3B137V3141R342V3F4B3C4L3B6D3C4B3F4C32P323B4N36C3B42B36D362C3B6J3B1B36_35T35J36Q32D3B17B6L3136D3632B4R3B432P32C3F4B3C4I3B63B6R32P32D32P3B41B36D36O3B6B3B6E36X35T35J3B6U36W3631B4P32D32P32W36d3B6B32J3B6C3B6D3B41O316E3B6D3D7B3B6L3C2H35T35H3C2P3C7C36Y31B4U32i36E3K1D3J1O32E3C63B6L3B4H3B6E36D37C3B7M35C32H35T35H32C35M37B3C7n32O3J1D3K1r32B32F3B6M3E41Q372D3B7L35F3I53D5B36C3D53I5F35L37E32n32B32z3a32R32B3E41E3B636H373B2C37G32D35F35B3D5I3B6I3D5B35F35L37C3B27R31E4B32R32z3T3B7Y3B6E31B3E41E3B636H37C3B237L35o35L373B2B37R31E4B31a3B7a3E732U3B737a32B3E41F36J3B7D327H3G5B3C532]323C5B3G5H372D3732P32E4C3232]373C7U323E73736B3B72G36J3167C3B73B6C323B4N36E36O362D36B36B3F7D32I3B2R3F4I3E7D3B2I32D3E7K32J32B1D36S3B432F37C3B7T327D37C326363B7B3B6B36J3B6B3B637F323B4I36[32D3B636Q3B2G3B6N32C424B36E37D37_3B6D32f3B432E37E37S37E32G363B6B3B6N37D3B6F32R3B6W36E36G3B2L3B2C36N3F43B6E37D37D3B2M32I3C6n32E37E3B7Q37N36B373B6N37C36B37F3B2I316C36W3B6B36D3B6G3B236_342D4H37C3B7S32I36o3B2E37F37Q37M3B6B376B3B6B36I3B7E36Q3B6]36D36C316I36m3D7S3B6z3G37F37Q3B7O37E36B36J3B7D37^3B6I3B63B6G3B6B3B6T36B36C3B2363B2W3B2P3636F3B6z37E37S3B7M36C3B6C36K367D37F3236L3B6D3B6L31C6M3B6R363B6E3B6e36H36G36u32E37D37U37I3B6376C3B6C36B36I3C73B7F323C6T316B3B6D3B6E3B6E3B6B36D3B6g3B6R3B6H3B6m36N32E3C73B7U3C7E3E7M36K376B362D32C36N3B6D3B6B36B3B6z3G36W36t36N32D32B3B7Y3E7D32F36U3632N31I36K3B6Q3B6x36N3B6S3B6r32`32M36I3C1[36H36B3B6C3B6E7B67M36W3D4^36D3D4]36z3L32d3C4U3D4R376F3B6O7K3D4H3C42c32C4H3D4L3W7S3D4T31C4Y3B632K3C4U3D4B32L3B637W37K3D4H3C41]36E31C4H3D4K37V37P32B3D4T3D4E36E32M3B621F36D3C4N312C1B3D4E3D4F36B37J37L37b3B6T36a37L37I37J3D4E3D4B3B12B1M3D1D3B6E312N32G3212S32D4B3D4E3D4C3B6D37B3E4B321L37T32E32F3B6F3B6G3B6I32E32T37K3712B3E437J3D4E3D4B3D42S3212G32m32D4G36C3D4I37B3E4E3B2I37U31I3B6b31U37I3B2E3E4376E3B6B3D4D36F3D42N36X3163B6O3B6M31D436E3B6B3D4I37B3E4232G3232C37U32J36T36V32K37C3232G3232E437D36E3D4C3B6E36D41N3B6W3B6C36F31C4Y36I3D4I37G3232G3232C37c3B6D3B6o37C3232G3232F37D36E3D4J36W3D4Q3C6I31C4X32W37W37a3B636E36G36H36K32Q37V37G36P32V3E4R3B6I32C4_3212O373B6D32N367B32I3C4B32F3B4F3B6B3C6J763B6D3B6C3B4I3C4I32B37B6M32F37G36H3212]3E4U3B6G3C4]3B1I36G37B3B6E32K4B367L3C4I3B4H3B7676J3F7G3B4I3C4L37B63K42F3B6D3B6D36H3B1[3D4U3B6B36D3C4E36C32d3237E3B2B32K4C37O3212F3B4G37B6R37G3B4F3212O37C3K42B3B2C37C32d32D3B6B3D4P3B6L3212C312D32X3B4K3B7H32K4B237W3E2D37U3B7D3E2U36373B2K42G37L3C4X32D3B2B3D1O3B63B63B6l3E42I37H3D4E2C4B237`37K3B2J3B7`373B2C4E2D4G37J32E4t36C362321^3E43B6E3E42I37D3B2B3K42C37^3B7L3B2K3E7S36G37C32K4B3B2C37F36C32E4F3B6E4^31232K3231^3E4H3E41I37H3K42C37Q36K7N3B2O3K7B36F36G37C32K4G37F36C31E4H3E4^3232H3B6c3E4H3B41241I37D3B2B3K42B437N3B7B6Y3B2Y3C76N373B42K4B3B2C37D36E31421B4H3E4u32V36B12Y37S3C237I32B3B7^3B2]3C7B32I373C2R3736X32B136U32S3636^36]37W37K3B6_3B2_3B7K37V3736]36g36G3B6w3N7J37J37a3B2`3B7J3X7z3S321z3K3K7J37b3B2a37z3b3B2J3B6B32B3B6M3B1B3C1z3L37c3B2a3B7z3M3C1B3B1N36B323B67373B732J36z3Y37c3B2b37z3[36C3B636B323767B363B7T3D4z3M37z3L3B7z3N3C4I36C36F37E36B37C6G3D1B4B1B3C1Y32]31O37z3N37P31F3B6T32O36I3C2B3B1B4D1C36E37J36E36C3G41z3B32O37b37B32c37P32F36H3B6[36N31G4H37K3B7H3E4241z3R37a371f37H36W3B6Y36P31G4H376J3C7G3E4241D32I31M312K32b37z3N3B7G3B6T36C32B3B6G321K3631I32D31G4F36736I37167G3E4241D32d32P32P37b37C32d37Q32K3B6C32d32D31G4F36M3B67B36D3C42C41U31u37a371h37S32b31R3B231G4F37M3B673B6B2B3C42D4z3Q37z3P37I36O3B6Z32U3H4B3B2B36E3B63B6E37363B2B3C42D4U31B32]323B4C3B4B2J3B7f37c37K32C4C3B4F36C316B3B6N32B31U3H4B31C37H3D6C373B6D3G41B3B2Q32J32V3B4C3B4M37c32371b37N3B4C3B4J3B6J32J32Q321B31G4F37K36C37G32F41U32b3B4F32K37z3N37L32F3B4b31U31F42E3B73B6I32B37G3E4241E3B2n32V3B7z3M37L32J32F36C3B6X3B6G32F3142E4F373B62K37G3C424241W316t37c3B2b37B6T32H36C3B6K32D316F3B6N314242C4F37O37G3G41B3B424Q3B6d3232M3B7b3B2b3736N32F32K3B6B36D32H3B6P342B4B31G4F37E3B6H37G3C1B4C1B3B424_36i3C7`3B2`3B7e36C3D6K31P342B4B3C1B4C1F37L36B37Q34B2Q31M36D3E7I32W3D7]3B2]3C7S32H36E3B7B67E3B6H32B31P342B4P37D3B6F36B37C36b31E36K37D3B7D3B6D3B2E3B6P3B7[3B2[37R3B6E32E3B6C37B3B67M36D31d367D3B6I37B3B6K313E1U3B6J37E37Q3B6Q3C7N3X7N3B7S3B6O36E37C36H3B6T3E131M3B6C3B6J37B36u37E37g3E7I37W3B7I3D7g36E37x3B7M37C36R3B2a37E37k3D7E37Y37F3C7U3B6S3B7B3637c32U37M37W32B6G3T1C37D37o3B7D37O32I37E37X36J36J37B3B676C3T1C3B6D3B2F363B6E36E37B6K37D3B6R3B6I3G4B324D3B4D37D37p37D37E314E3B4F32D37D37e3B6I37D37B6C3B4D342B3G4E3B6E3B6E36E36B36B3B637B6K37D3B6F32B3C6M3B6B3G4B32432D4D37D37p3B7C37E3143C43B4F32D316C37U3B6X3B6C37B6C3D42342B3G4C3B6H36G32C3B6G37C36I37E3B62G3236I3B6F3G4B324D3B4D37D37q3D7F3143C43B4B32C3232B3B6C7q376C37E3B4D342B3G4G3636E316B32C362321F37B67B6H3B732C362V36D3G4N37B3237c32B12T3B4E3B4F3431R32e37B3237O3G4G3636E3B6F3B63B6D32373616J37E3D6B32Q36X3B6D37D3D2E3C2O31E4D361O324E3B4B3B4B3232L32B36C3B41241E36I3C2E3D2C3B7C3B6e3162B3162C3B6C3637C3B63B6G376F32F32Z3B2L3B7B37E32Z32E4B3136P3243C23B4B314B32Q361B3E41E36T32D37C37M3B2P3B63B63B6B32B6C36E3637G36G3B6F3B1B3B1M3B616D3B4E3B2M3D7G3B4G3424M31E4B32R3B43C43B4B314B34R32B3E42J32B3424B32D3B4F3D7O32E3B4I3B6B3B6E362B3B61C31637P37J31P3B6D3B4T36J3B4G3C4M31E4a3B4B34U3D4B2M3C4G3B4`3B4N3D6236B3B6E3B67I3632E3B7B6E32X3B4I3B4I36C36y3D2B32J31I3B6K3C4e36L34H3B4J3B6F31E36B312C37B3B6B323B63B2E376I3B2B1E36C3B6L32D3C2]32j31C4B32E3C2B31a36J32N363B6J3C2D32N3C6I32I37D363B2K37F316K36Q31G3D4T3C2F3C2R3C41F3B6D32E32E3C4B34N31C4N3B6B3C2F3C2J36I3D4G31R3C6O36S37F3B6^32G3D4j32H3C41E3236F314E3B4K36C32E32C4s3D4G32M36C3B6H31C3B6C36E3B6L372E32C32F3B6L3D42I3D4D36f3B6D363B121N314B32B3B4B3243C2C3B6H3D1B36D3B6j3D4I32D4G36M32B32B6C3236Q37N32B36B3B6C3B6D3B4L3B124B3D6c3E2B3B2S314B32B341B3243B4S3B2B3E2B36c3B634C1L3B4P32I36C373B6D3B6J37Y3B6C3I1B3I1E36x3B6H32F324u36Q3I1B3I1E36D3B636J3B6C37B36h36h363B6N36`36z3E36F36j3B6G36F36F3B6D3B6E3',
   neon: '262x172:z3z3z3z3z3z332M3212z3J3B2z3y32z3z3z3w32v31z3z3z3R31f32z3k32y32z3k32z3z3z3z3z3z3z3z3z3V31L41j3212z3z3O312k3M4R31L41z3B3B1D3B1D3B1O32N36I36H32N36E3B1D3B1D3B1z3C3M4R3142C4C1B4241m3213B1I3D1C3C1B3D1L3632G31G32Q32G31G32C3D1B3D1B3D1K3D1m3M4R3F4C1D41N3C2F3C2a3D1C3C1B3E1G3B2B3632J3B2C32K3B2D32J3B2C32C3E13D1B3E1`3D2E3C2O3M4R3I42D4N32C32[32K3D1C3B1C3D1N32O32K36E32O32C3D1C3B1D3C1T32N32W3D42C42B414R31H4C1B4n3B2L3B1J3C1O3D4W36F3D4P3C1J31M32o34C1E4C14R31L41L3B4C32C3B4C32z3E3B424C32V32C3D4^32b32B3C4F3C4L3M4m3B4G3B4T32B3B21K3F23E2Q3D4_3D4Q3E2B3F2L312V3C4F3C4i31R31c36E31_32N3D4K32R3D4K32B3B2`32D36z3P32J31I3C2E3C232U32N3C1F3B1J36E32K36C32K36E32K36C32F3B1B32C3B1g3C2D323C2Q32B32S313C1C31G31z33B43C1B32B3C1P32O32Q32O32E3D1D3D13B4H36q31H31C3C1M31G32G31B31e32D3B121J3B43C1C323C1N3632G3B6F32O3632G36G32E3C1F3B1B3B4I3C12E32g31H32S313C1G3B2B31B31x3B4F31C31a36b36J3212F3B4z31B3212G3C1M31R31w3J2B3G2D3I2E3H2L3I2E3H2E3G2B3J2z3]3H1D3H1z3M32C14z3C3B4C12z3M3H1C3H1W3C2K1z4z4z4^4K1D2b3C2K1E41I41I41I41I41I41I41I41I41I41I41I41I41I41I41I41I41I41I41I41D4K1D2b3C2K1E41I41I41I41I41I41I41I41I41I41I41I41I41I41I41I41I41I41I41I41D4K1D2b3C2K1z4z4z4^4K1D2z3a32C14z3r3B4C12z3z3z3z3z3z3N32B136G36N36V36G36M36z3P36N36F36V36N36H36B12[31421B4H3E4S3B2m32O3B1212B1B3B1D3B4P3C4D31C3C1212O3B2m32T3E4G314B124L31E4H3E4N3E4i3F4M36B3G4B3B13C1B4E321B212E3B4C1231C3F4D36L3E4V32Q3E4O3E4G31E4L31E4H3E4I3B2D1D4C1b32E1B4E1M3G4B3B1^31C3F4N3C1E4C132a3D1D4C132J3E4G31E4L31E4G36P3D1D4C1K3B43B13D41B4J3D1D4D1M3124D1f3B142B1N3C1E4C1J3B43B43B4313B4K3D1D4C1R36E31E4N3B4U32D3D1D4C1c3D1D4D1z3F32M3C1E4C1c3D1D4C1E32S3C4[32P3D1D4C132a3D1D4D1T3B2b32S323C1E4C1X31I3D1D4C1P3B2w3D1D4C1c3D1D4D1M3B4X32O32E3B4N3C1E4C1c3D1D4C1Q32B32J36P3212U3D1D4C1^32D3D1D4D1M3B4o3B4N3C1E4C132B32^3D1D4C132H32K321q3D1D4C1Y31H3D1D4D1M3B4I3B1Y3C1G3B4N3C1E4C132a3D1D4C132j3C1C3B2O32E3D1D4C1K3423B23B2C342J3D1D4D1S32C3C1Y3C1C32S3C1E4C1J3B2D32B424B2K3D1D4C1U3C2B3B121M3C4J36D41J3D1D4C1K3B43B43B4C3B4J3D1D4D1S31F32B42Q3C4G31S3C1E4C1J3B4D3G4K3D1D4C1K3D41J32C4M3C4D36F3D41M3E4i3F4O3C4C32G31B41Q3C4G32D3B4K32D3E4i3E4N3D41G36B31C4M3C4E3C4C3E4g3B2D32c3D41I31B42Q3C4I32D4c32E32D3B2b3D41B3C41D3D4M3C4E3C4z3_3C4R36J36G32I3B4z3_3D4D31C4U3C4P36V36U31N31z3P36N36U36G36_3C41z3b312z3r3212Z36z3z3z3z3z3b31l31z3z3k31J31a31h3B1S32^32V32z3o32T31G31w3B1z3L31X31G31X31H32z3C31z3E3B1z3f32G32z3f31z3v3P1E3]1F3]1E3Q1z3Z3V4u3P1E3]1F3]1E3Q1u3V4I31E42G41G4b3B421G4H3P1E3]1F3]1E3Q1H3F4B12B4b3B42C41C41C42F41I31E42G42G4L32B1F32K3K4H3P1E3]1F3]1E3Q1H3K4R3B12L3B41C42C42C41C42B41I32U4I3F4B3236B2K3K4H3P1E3]1F3]1E3Q1H3K4K32B32C3E4J3U42I3V4I3F4B31C32K3E4B2D4H3P1E4]1F4]1E4Q1H3D42F4N3B2B3E4J3U4J3B41C4B2B4B2C42C42B4I3F4B32C32K3K42G3D1T3T4P3T4K31H3E1H3K4R3E4J3B41K42C42B4J3R42C4b3K42G3D1F31D32H3T4G3232F3P42C4K3131E32E1H3I424b3B42C42N4J3V4b3K4H3D1N32C321T4B12K321T4B12B32E34H3E1H3K4b3U4W3B2D1C4R3C4`3D1D32]32]3B2V321D32B32E1_3D4I32H3C4C1C2d3B2D1C4I32H3C4]32B3D1z3_31H3E132]3D4H3B2H3C4C1C2z3E3C4z3z3H31l3D4I32z3T363C1I3B2B3C2D3C1z3k31T3C1D3D2321T3632j32l3212k32T31L3B1M31B32G32M34B32_32D321l32M36O36y3D1[3B2h32R34H3E1y36P36S32I32v3D12z3^31F3B2E1v32I32^313212E31v3D12z3^31F312E1v31E3B2B31^32I32v3D1e32B341C4H3D41B3B2Z31F313E1v32I32z3e3D1I4C323T4E3E4H3E4E3I42J4E31H4E1d32z31f32Y3D1I4E3C4141B41K4B1B23E4F313E43B2B1L414141C4E31H4E1z3F31^31G32x3E1H4E3C4141B41K4B1B23B41B4H3B41B43B2B1L414141C4E3I4E1z3F31^31D3B232c3C2G3D2G3D1I4E3C4141B41I424E3B41L41B4E3H42C414141C4E3I4E1G3C2G3D2M32C32Q3212D31T3C4B3B12B12D32W32Q3B1N3E1H4B31B3O41D4C323B41B4H3B41B4E3E41N4B31B31H4E1N31j3B2C3F1C3B4L3C4B3F4U3C4B3C42a3D1F42B4E3R42K4C3B2C3_4E31H4E1b3B4C3B4U3F4C3B4L3C4B3F4S323C4B3C4U3B2J3D1G3C4D3414141B41K4E3E4H3E4E3L414141414D3414G3E1J32V3B4C3B432S3F4C3B4L3C4B3F4B31P323C4L3212B34D3C2D3B4G3D1G3C432B1414141B41K4G3B4B32D32C34G3L414141414B123414F32E1G34D3C2D341B312F32F3B4R31B3F4C3B4Z32O32U34E3B2D3B4G3D1G3C432B1T4G3B4K34G3T4B123414G3E1G34E3B2D3B4J32Z3232W3C4r34F32I32C3D1E32B1B4D3T4E31E41K4E3T4D341412E3E1C32J32D3B4J32g3B4L3212c31B32]31C3D1G3C4M3B4N3R4N3B4M3C41F3E1C31_32F32I32R3121K3C4F32I3B4J32E32O32I3B2H3D1G3z4W4141F3E1H32I3B2`3C4I32F3B41K3C4F31I3B4Q32M3C2G3D2G3D1G3d43412B343B21c414G3E1G3C2G3D2_3C4I31F3B41S31G32R3C2d3D1G3d4F34E3b414G3E1_31F3B2D36D32O31J32a32Q36_3D1G3C4M3B432E31F3C4B3B42B4B24B3C4G31D323B4M3414G3E1q32e3C1z3V32C4J31B3B4G31F31B4B3H4B3C4G31F3B4C31I3414z3E32C32M3C1N3B2c31E32s32E3B4J32C3C4B3B4E34B3C4C3B2E32C3B4y32i3212Y32^31M3B2d32E341N3C4B3B4E34B3C4J32C341K31_32l3B2z3J32f31R341N3G4B32B3F4N341K31z3p32z3a32E3B4N3C4B3B4E34B3C4J32C3B4K31z3m3C1z3V32B31M3B4N3C432B4E3423C4N3B4N31z3J32M3C1W32M32q3D1F32C4D32E31B3B4G31F3C4B3G41B3C4G31F3B4C31D3B2C3414G3E1w32G32n32q3D1G3C4M3B4N3C4F34E3C4N3B4M3414G3E1o32s3B2D3B4V36G36D3E4L3D1G3d43412B343B21c414G3E1F36D3E4M36U31B4D32Y3C4M32D4H3B4D3G4J32D1D4C1I3D1C32C3Y4B1T41H41W414D32B3E1H3D1D4C132I3B43B43B4C3B4H32C41N3B41G32C3C4P3B4H3B2D32B424B2K3D1D4C1E32123D1G3C4E3214E3B4J34B12R4321B4I3B4F3B12D3C41F3E1312E3D1D4C1K3423B23B2C342H3C4P34B1C32G3C4B32I3B2e3D1D4C132G3D1G3C4M3B4N3R4N3B4M3C4G3E1H3D1D4C1Y31J321I32C3B41K3C4M32T32O3D1D4C132G3D1E32B1B4D3S42G3B4K34G3T4D341412E3E1H3D1D4C1W3231K32M3B4Q3E14D31`31E3D14B24C1I3D1G3C432B1414141B41K4B3B2C3B4K34D32B3L414141414B123414F32E1H3D14B24C1S32Q31D314D1Q3C4B3F4D32[31C31E3D1D4C1I3D1G3C432B1414141B41K4E3E4H3E4E3L414141414B123414G3E1H3D1D4C132d32D3B41C4C3B4L3C4B3B41C43C1g3D1D4C1I3D1I4E3414141B41I42K4C3B2C3R42C414141414E31H4E1H3D1D4C1g3C13F4C3B4L3C4B3F4C31N3B43B43B4323B4K3D1D4C1I3D1I4E3O41K41B4H3B41L41N4E31H4E1H3D1D4C1K3B43B23D41B4N31C3F4C3B4L3C4v3E4L3E1H4E3R424C323B41L41B4E3T4E31H4E1K3E4w3B4H32]3B2]32Q3E1H4E3C4141B41K4B1B23B41L41B43B2B1H42C414141C4E3F42B4E1P3B2]32z3H36V36U3D1I4E3C4141B41K4B1B23B41B4F313B41B43B2B1L414141C4E31H4E1F36N3B6U3632z3i32L3D1I4C323T4E3E4F313E4E3T4E31H4E1L32z3z3Q32I32B3D1E4B1B4C323T4E3E4H3E4E3T4E31B41E4E132J32z3I321z3S3D1p3232f31F313E1z3R3212v3B2X3D12J32z3P3231F3B2E1X32z3v3O4G3D1R31Z32D3B2Z31H34H3E1F3O4z3F3I2B3G232K3K4H3D42C42G4X32T31D32Q32D31J32M34B32P3B42D42D42C4I3K4J32B3G23I2`31K3B421E424H31C41C41G4X32F32m32G32M31B32P3G41D41B41I342D4B12B4J31s32D3212D3K4H32C42C42G4z3j31S3C42C42D42B42I3K4D312D32a3I23G2M3E4B2D4I31N4z3j31S31N4J3K4L3G2B3H2m3K42H3C42H42B4G3D1b32]3B2W31H3E1F3G42D42B4J3D42F4z3B3B4L3K42H3C42C4B2C41B4G3D1D32E32C32E3T4E32D3B2D3T4F32C324D32C3E1F3G41D41B4J3K4K3C4]3I2B3C2C3B4L3K4I3C42H42B4G3D1F31K321T4B12K321P42C4B12H3431F3E1F3G42D42B4J3K4K3C4B3D23I2^341D32G3K4E32J3B2C1C4G3D132I32H3T4P3T4K31F3B2E1F3C4D1B2J32E3K4l3I43G4i3B2C1C4G3P1E3]1F3]1E3Q1F3C4D1B2h3G4B3H4N3I23G2i3B2C1C4G3P1E4]1F4]1E4Q1F3C4D1B2h3G2B3H2a32I32B3C2D3C1`3P1E3]1F3]1E3Q1`3B1D3D2B32i3I1B3G132H3B2I3C1`3P1E3]1F3]1E3Q1_3C1J31I323G13I1l3B2C3B2O32O32123P1E3]1F3]1E3Q1321O3B2O32D32z3Q32S36J36J3P1E3]1F3]1E3Q1U36z3z3U3P1E3]1F3]1E3Q1z3W3B2K32C3B2X3212z3K32]32z3L312Y32P32H32H32h32z3O32E32J31z3C32i32z3L31Y32K3212U32J31E31J32U312F32D32Y32z3v32z3O32E32z3O32z3z3z3z3z3z3[32z3z3i32z3W36Y31C36d32B136z3L3B12T36Q31Z36V36V32b32M3B2H31421B4H3E4F3C2R3D2I3C2R3D2F3E4G314B124I32M32b3B2`3F4l3E4J31E4H3E4G32T3B2K32T3B2G3E4G31E4J3E4m3E4V32E1B4E1N3F1F32H323D1D4C1G31E4H3E4W36p3E4G31E4G3D1D4C1R3E1O3C1E4C132R3D1D4D1N3F4B313632J3D1D4C1G31E4z3b36E31E4G3D1D4C1N362B3E4O3C1E4C1T3D1D4D1N3F4B32C32J3D1D4C1I3B4h32U32g3C4H3D1D4C1N32C3E4O3C1E4C1T3D1D4D1N3F4F32J3D1D4C132R32V3C2I3B4I34J3C2U321S3D1D4C1R3E4M323C1E4C1T3D1D4D1f3D1D4C1a34J3C2I3B4I34J3C2I3B4K32B32J36E3D1D4C1g3C1E4C1T3D1D4D1f3D1D4C1M3212J32E34J3C2I341I34J3C2I3B4D32K321M3D1D4C132e3C1E4C132R3D1D4D1W3C4K3D1D4C1i3B2h32i3D1D4C132I3D4I32M3C1E4C132R3D1D4D1N32H3C4K3D1D4C1H34B1C3B2c3B2I31I32c3C2B3D1G3D1D4C1K3D4G3C2M3C1E4C1T3D1D4D1U363C4K3D1D4C1H3C4J36D41z3L3D41J3D4G3D1D4C1K3D4G3632M3C1E4C1W3F4C32_321G3E4K3C4D36F3D41L3B6a32I36L3D41G36B31C4E32D3E4G3212O3632P3E4k3B2p3C4E3C4C3E4Q3B1`31R3E4B3C41D32C4o3212z3r3C4E3C4M3C2R3D2I3C2R3D2L3C42D31C4z3z3r3C4z3[3C41M36m36V36z3z3z3z3z3O3N5J3L5J3L5I3X5J3X5J3K5J3M5J3N5z3L3N5J3B53I5J3C53H5I3B53Q53C5J3E53R5J3H53B5J3M5J3N5z3L3H53E5J3H53C5J3H53C5I3I53N5J3E53O53B5J3K5J3C53E53C5J3K53B5z3L3H53E5J3L5J3L5I3X5J3X5J3K5J3M5J3N5z3z3z3z3z3z3H32z3z3z3g31C32z3Q3B1F31F31K3C42I4U3H412C4J31N31z3Q32D31G32B3B1D3B1D3B1Q3C2O36H32C36I3B1B31C31F31K3M4B36R3M4J31F3C1E31S32C36N3232R31E31E3B1N323D1B3D1B3D1N32E32V32D32H3B1B31C31B3B2B31K3M4U3M4J31C32E3C1B31S3236B32K32T3E1B3C1C3D1M323D1B3D1B3D1M32E31B4U32D32L31L32I3E4C1B42B4U3D4C1F4H32e3236B32J32B4E32M3E1B3C1C3D1M323D1C3B1C3D1G31F3C4B3C4B2S32D32H3B1F31F3131I3M4U3M4H3131F3B1Z32D32I31C4C3B432E31F3E1B3B1D3D1M32B3B1I3D132E32F3C4B3C4Q3D4N3B131D31F31K34C1D42C14U34C1E4C14J31C31B3B1B31C32O3D4Q3B4C3B4G32G3C1J31O32R32J323C4V3D432G32D3B13C1B31B3C131K3B4B1E4C14U34C1F4B14J31C31B3B1B31H32H32342B4V3B4P32[32C3E2B3E2C32J32B32W3D4I31`3M4U3M4N31F31H31J3D4O32X3E2B3F2a3C2f3D4E32L31F3B131z3L31C31J3132M3D4E32I32G3B2M32c3C1B32B3B1D32K32B3B232B32T32D32F31E31F3B13C1K32k32L31C31E3C1B3131Q32D32O32C32O3B1B3B2B3B1R31413C1E3C1C32S32U32D32F32E31F3B1R32B32E31]32N31C31E3C1B3132Q32D32R32P3C1B32B3C13B4N31B43B1F3C1C32D32H32T3B6E3236B32H3B1M31I3C1C31G3B1S31H31B3C1I31F3B1F31L36F3236B32L32C32H32I3C132C3B1B3B4N3141F3B2B31D32D31Q36I36L36I3B1B31G31B31I3C1C32E323B1S31C31D32B3C1I31F3B1B31C31J36L36V36C31N32F3B4M3K2B3G2D32V32E3C2E3C2K3B1B31F3B1B31I3B1C32D3B2C31S31B32H3C1I31B3C13B1B31C31K3C2E3C2F32U32E3G2B3J2z3`31B31F3B1P32z3H31z3w32V3C1D32K32z3z3W32D3C1V32[3C1M321F31V3B1J32w32]32o32H32I3C1V31E3212M3C1[32B321E312p32C31Z31]31z3U3212D3212B32W31z3x31D32]32z3z3z3z3z3z3e3',
 };
 
